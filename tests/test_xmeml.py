@@ -158,5 +158,5 @@ def test_subclip():
 
 def test_snapshot():
     """Si cambia, revisar el diff a mano y, si es correcto, regenerar referencia.xml."""
-    esperado = (DATOS / "referencia.xml").read_bytes()
+    esperado = (DATOS / "referencia.xml").read_bytes().replace(b"\r\n", b"\n")  # git puede poner CRLF
     assert escribir_xmeml(proyecto_base()) == esperado
