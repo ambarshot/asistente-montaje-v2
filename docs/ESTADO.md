@@ -1,65 +1,47 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-10 (Fase 1, trabajo nocturno sin visto bueno)_
+_Última actualización: 2026-11-10 (Fase 2 terminada; falta la prueba real en Premiere y DaVinci)_
 
-## Para el autor por la mañana
+## Fase 2 — XML cuanto antes: qué hay
+- Botón **Crear XML** tras elegir carpeta: lee la carpeta con ffprobe (sin copiar ni
+  tocar nada) y escribe dos archivos: **XML FCP7** (Premiere y DaVinci) y **FCPXML 1.10**
+  (Final Cut y DaVinci). Bins por día de rodaje → cámara, secuencia **Todo el material**
+  en orden de rodaje, y botón **Abrir carpeta**.
+- Se guardan en `Documentos\Asistente de montaje\XML\` (plan B mientras no haya
+  proyectos; en la Fase 3 irán a la subcarpeta `XML` del proyecto). Nunca dentro del
+  material y nunca se sobrescribe un XML anterior (añade " (2)").
+- Lo raro (archivo roto, vídeo de fps variable…) se apunta en "Cosas raras" y se sigue.
+- Las fotos se cuentan pero no entran en el XML. El sonido suelto (grabadora) va a su
+  bin, no a la secuencia (la sincronía es la Fase 5).
+- Formato de la secuencia: el más repetido; `construir_proyecto` ya acepta el formato
+  del perfil (los perfiles llegan en la Fase 4).
+- 173 pruebas automáticas pasan. Revisión final de código hecha y arreglada.
+- Instalador: `dist\instalador\AsistenteMontaje-0.2.0-instalador.exe`.
+- **XML de prueba** (las 9 comprobaciones): `pruebas-xml\Prueba XML — Premiere y DaVinci.xml`
+  y `pruebas-xml\Prueba XML — Final Cut y DaVinci.fcpxml`, con sus muestras en
+  `pruebas-xml\Prueba XML ñ á º\`. Se regeneran con
+  `.venv\Scripts\python scripts\xml_de_prueba.py`.
 
-### Qué ha quedado hecho
-- **Fase 1 completa**: app con ventana oscura en español, servidor local privado,
-  pantalla "Trae el material" (soltar o elegir carpeta → "Revisar carpeta" con
-  progreso y Cancelar → tabla de qué hay), ventana "Acerca de" con versiones y
-  licencias, y **primer instalador .exe** con ffmpeg/ffprobe GPL y sus licencias.
-- "Revisar carpeta" es el trabajo de prueba: cuenta vídeo, audio, fotos y otros, y
-  su tamaño. **Solo lee nombres y tamaños**: no abre, no mueve y no cambia nada.
-- 56 pruebas automáticas pasan (lógica, servidor y pantalla con el Edge del PC,
-  incluido el recorrido solo con teclado). Revisión de diseño de Hallmark: limpia.
-- La build entera se hace con un solo comando (`scripts\build.ps1`) y comprueba el
-  .exe antes de crear el instalador.
+## Pendiente de el autor: la prueba real (pasos en el último mensaje de la Fase 2)
+Importar el XML de prueba en Premiere y en DaVinci y contar el resultado de cada
+comprobación; exportar desde Premiere un XML con marcadores de 3 colores y dejarlo en
+`pruebas-xml\colores-premiere.xml`. Con eso se apunta lo confirmado en la skill
+`premiere-xml` ("Comprobado en editores") y se ajustan los colores de marcador.
 
-### Dónde está el instalador
-`C:\dev\asistente-montaje-v2\dist\instalador\AsistenteMontaje-0.1.0-instalador.exe`
-(65 MB; instalada ocupa unos 212 MB). Al lado, la carpeta `codigo-fuente-ffmpeg\`:
-**si pasas el instalador a alguien, pásale también esa carpeta** (lo exige la GPL).
+### Dudas que resuelve esa prueba
+- ¿Qué forma de color de marcador lee Premiere (`<color>`, `<pproColor>` o ninguna)?
+- Clips de otros fps en la secuencia (B001 a 29,97 en secuencia a 25): ¿duración correcta?
+- ¿Vertical del iPhone se ve de pie? ¿Subclip correcto? ¿DaVinci lee el FCPXML (eventos
+  como bins, marcadores de secuencia puestos en el clip)?
 
-### Cómo instalarlo y probarlo
-1. Abre la carpeta `C:\dev\asistente-montaje-v2\dist\instalador\`.
-2. Doble clic en `AsistenteMontaje-0.1.0-instalador.exe`.
-3. Si sale "Windows protegió su PC": pulsa **Más información** → **Ejecutar de todas
-   formas** (pasa porque el instalador no está firmado).
-4. Sigue el asistente (no pide permisos de administrador). Marca "Abrir Asistente de
-   montaje" al final.
-5. Comprueba que se abre una ventana oscura con el título "Trae el material".
-6. **Arrastra una carpeta** (por ejemplo, una copia de una tarjeta o cualquier carpeta
-   con vídeos) desde el Explorador de Windows y suéltala encima de la ventana.
-   Debe aparecer "Carpeta elegida" con su nombre y su ruta.
-7. Pulsa **Revisar carpeta**. Debe verse la barra de progreso y, al terminar, la tabla
-   con Vídeo, Audio, Fotos, Otros y el Total.
-8. Prueba **Cancelar** con una carpeta grande (o pulsa Esc mientras revisa): debe
-   decir "Cancelado. No se ha cambiado nada."
-9. Pulsa **Elegir carpeta…**: debe abrirse el selector de carpetas de Windows.
-10. Arrastra **un archivo** suelto (no una carpeta): debe decir "Eso es un archivo, no
-    una carpeta…".
-11. Pulsa **Acerca de**: debe mostrar la versión 0.1.0, ffmpeg y ffprobe con su
-    versión (no "No encontrado") y la lista de licencias. Esc lo cierra.
-12. Prueba solo con teclado: Tab recorre "Saltar al contenido", "Acerca de", "Elegir
-    carpeta…"; Enter los activa.
-13. Si puedes, repite los pasos 1–7 en el PC de un compañero.
-14. Para desinstalar: Configuración de Windows → Aplicaciones → "Asistente de montaje".
+## Detalles menores aplazados (revisión final de la Fase 2)
+- FCPXML: archivos de solo sonido con duración que no cae en borde de fotograma.
+- Extensiones de vídeo poco comunes (.m4v .mpg .webm .3gp .mod .wmv) se ignoran sin aviso.
+- Un nombre de archivo con caracteres Unicode "rotos" podría tumbar la escritura del XML.
+- El título "Cosas raras (se han saltado…)" no encaja con el aviso de fps variable.
+- Si falla el arranque de "Crear XML", el mensaje dice "la revisión".
 
-### Qué tienes que comprobar tú (yo no he podido)
-- **Arrastrar una carpeta de verdad desde el Explorador** (paso 6). Es lo único que
-  no se puede automatizar: he probado la ventana real y todo lo que pasa *después*
-  de soltar, pero no el gesto de arrastrar del propio Windows. Si al soltar sale
-  "No he podido leer la ruta de lo que has soltado", apúntalo: es el aviso del
-  plan B (cambiar el marco a Qt, PLAN.md §2).
-- Que el instalador funcione en tu PC (no lo he instalado aquí: instalaría fuera de
-  la carpeta del proyecto, y me pediste no tocar nada fuera).
-- Que nada se ve mal en tu pantalla (la pantalla del PC estaba bloqueada y no he
-  podido ver la ventana real; sí he visto la página en Edge, que es el mismo motor).
-- El registro de la app está en `%APPDATA%\AsistenteMontajeV2\registro.log` por si
-  algo falla.
-
-## Decisiones tomadas sin ti
+## Decisiones tomadas sin ti (Fase 1)
 - **Carpeta de datos `AsistenteMontajeV2`**: la v1 ya usa `%APPDATA%\AsistenteMontaje`
   (con ajustes, modelos y CUDA). Así la v2 nunca la toca. Una prueba mía llegó a crear
   ahí un `registro.log` nuevo (solo eso, de 480 bytes); lo borré y no toqué nada más.
@@ -95,7 +77,9 @@ _Última actualización: 2026-11-10 (Fase 1, trabajo nocturno sin visto bueno)_
 - **Fase B** — skills propias a partir de la v1 (`medios-camaras`, `transcripcion`,
   `premiere-xml`, `empaquetado-windows`, `accesibilidad`) y `docs/v1-lecciones.md`.
 - **Fase C** — plan aprobado en `docs/PLAN.md`.
-- **Fase 1** — esqueleto e instalador (arriba). Plan detallado en `docs/PLAN.md`.
+- **Fase 1** — esqueleto e instalador. Probada por el autor: instala, arrastrar carpeta y
+  ventana bien. Arreglados los 8 detalles de su revisión.
+- **Fase 2** — XML FCP7 y FCPXML (arriba). Plan en `docs/PLAN.md`.
 
 ## Cómo se trabaja con el código
 - Entorno: `.venv` (Python 3.12, creado con uv). Cachés y herramientas en
@@ -118,10 +102,11 @@ _Última actualización: 2026-11-10 (Fase 1, trabajo nocturno sin visto bueno)_
 ## Problemas abiertos
 - **GPL completa antes de repartir:** guardar el código fuente de x264/x265 y demás
   bibliotecas de ffmpeg junto al instalador (decisión de el autor, ver arriba).
-- XML: el prototipo de la v1 nunca se comprobó en Premiere (colores de marcador y
-  subclip sin confirmar). Se resuelve en la Fase 2.
+- XML: pendiente la prueba real en Premiere y DaVinci (colores de marcador, subclip,
+  fps mezclados, vertical). Ver arriba.
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).
 
 ## Siguiente paso concreto
-Cuando des el visto bueno a la Fase 1 (y al arrastre): **Fase 2 — XML cuanto antes**,
-empezando por su plan detallado a partir de `docs/PLAN.md`.
+Con el resultado de la prueba de el autor: apuntar lo confirmado en `premiere-xml`,
+ajustar colores de marcador si hace falta y empezar la **Fase 3 — Importar de verdad**
+con su plan detallado.
