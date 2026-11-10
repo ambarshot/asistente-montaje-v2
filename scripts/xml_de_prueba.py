@@ -37,6 +37,10 @@ def imagen(fps, segundos, texto):
     return ["-f", "lavfi", "-i", filtro]
 
 
+FILTRO_VERTICAL = ("testsrc2=size=1080x1920:rate=30:duration=6,"
+                   "drawtext=text='IMG DE PIE':fontsize=96:fontcolor=white:x=60:y=60:box=1:boxcolor=black")
+
+
 def sonido(frecuencia, segundos):
     return ["-f", "lavfi", "-i", f"sine=frequency={frecuencia}:duration={segundos}:sample_rate=48000"]
 
@@ -48,13 +52,15 @@ def crear_muestras():
            "-timecode", "10:00:00:00", *hora(0), str(MUESTRAS / "A001 Sony 25p.mp4"))
     ffmpeg(*imagen("30000/1001", 6, "B001 29,97 DF"), *sonido(550, 6), *X264, "-c:a", "aac", "-ac", "2",
            "-timecode", "00:59:58;00", *hora(1), str(MUESTRAS / "B001 29,97 DF.mov"))
+    # Como un iPhone grabando en vertical: la imagen se guarda tumbada (1920x1080) con una marca
+    # de giro; bien interpretada se ve DE PIE (1080x1920) y con el rótulo derecho. Una sola pista
+    # estéreo: la pista espacial «apac» de un iPhone real no la ve Premiere, y aquí no se puede
+    # imitar (una pista AAC de 4 canales sí la vería y falsearía la prueba).
     base = SALIDA / "vertical_base.mov"
-    ffmpeg(*imagen(30, 6, "IMG vertical"), *sonido(660, 6),
-           "-f", "lavfi", "-i", "anoisesrc=duration=6:sample_rate=48000:amplitude=0.05",
-           "-map", "0:v", "-map", "1:a", "-map", "2:a", *X264, "-c:a", "aac", "-ac:a:0", "2",
-           "-filter:a:1", "pan=quad|c0=c0|c1=c0|c2=c0|c3=c0",
-           "-metadata", "make=Apple", "-metadata", "model=iPhone de prueba", *hora(2), str(base))
+    ffmpeg("-f", "lavfi", "-i", FILTRO_VERTICAL + ",transpose=2", *sonido(660, 6), *X264,
+           "-c:a", "aac", "-ac", "2", str(base))
     ffmpeg("-display_rotation", "-90", "-i", str(base), "-map", "0", "-c", "copy",
+           "-metadata", "make=Apple", "-metadata", "model=iPhone de prueba", *hora(2),
            str(MUESTRAS / "IMG_0001 vertical.mov"))
     base.unlink()
     ffmpeg(*imagen(25, 4, "Plano y toma"), *sonido(330, 4), *X264, "-c:a", "aac", "-ac", "2", *hora(3),

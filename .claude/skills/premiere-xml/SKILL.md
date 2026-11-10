@@ -102,6 +102,25 @@ XML de prueba de `scripts/xml_de_prueba.py` con `<project>` + bins + clips maest
 También importaron sueltos: un clip maestro sin bins, una `<sequence>` directamente
 bajo `<xmeml>` y un `<clip>` sin `<project>`.
 
+### Premiere Pro 27.0 — formato nuevo "como Premiere" (2026-11-10): importa y suena
+`7-completo.xml` con la forma nueva importó sin error y con sonido. Los clips estéreo
+en dos pistas (`premiereChannelType="stereo"`) se unen en un solo clip en A1.
+**Pendiente de confirmar por el autor:** marcadores verde/rojo/azul en A001, subclip, y
+el vídeo vertical con giro (ver lecciones abajo).
+
+### Lecciones de las muestras de prueba (no repetir)
+- Una pista AAC de 4 canales **no** imita la `apac` del iPhone: Premiere sí la ve y el
+  clip sale con audio en A1 y A2. La muestra "iPhone" lleva solo la pista estéreo.
+- La muestra vertical debe tener contenido realmente vertical (generar 1080×1920,
+  `transpose=2`, y luego `-display_rotation -90 … -c copy`); si no, no se distingue
+  "giro respetado" de "giro ignorado". Comprobar con el filtro `psnr` contra el origen.
+- `-c copy` en ese segundo paso pierde `creation_time`: volver a pasar `-metadata`.
+- Los marcadores y el subclip de prueba van en el primer clip **de la secuencia** (el
+  primero rodado), no en el primero del primer bin (orden alfabético).
+- Si alguien ve una secuencia que no cuadra, comprobar antes su duración contra el
+  XML: Premiere crea una secuencia nueva con el nombre del primer elemento si se
+  arrastra una selección al panel de línea de tiempo o al botón "Nuevo elemento".
+
 ### Colores de marcador reales (leídos de un XML exportado por Premiere 26.3)
 Premiere **solo escribe `<pproColor>`** (entero ABGR sin signo) y nunca `<color>`:
 - Rojo: `4281740498` (la suposición de la v1 era correcta).

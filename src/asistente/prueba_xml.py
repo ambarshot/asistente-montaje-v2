@@ -12,22 +12,23 @@ from asistente.tiempo import fotogramas_completos, segundos_a_fotogramas
 FPS_VERTICAL = Fraction(30)
 
 
-def _primer_video(bins: list[Bin]) -> tuple[Bin, Clip] | None:
+def _bin_de(bins: list[Bin], clip: Clip) -> Bin | None:
     for b in bins:
-        for hijo in b.hijos:
-            if isinstance(hijo, Clip) and hijo.ficha.tipo == "video" and hijo.subclip is None:
-                return b, hijo
-        encontrado = _primer_video([h for h in b.hijos if isinstance(h, Bin)])
+        if any(hijo is clip for hijo in b.hijos):
+            return b
+        encontrado = _bin_de([h for h in b.hijos if isinstance(h, Bin)], clip)
         if encontrado:
             return encontrado
     return None
 
 
 def anadir_marcas_de_prueba(p: Proyecto) -> None:
-    encontrado = _primer_video(p.bins)
-    if encontrado is None:
+    """Las marcas van en el PRIMER clip de «Todo el material» (el primero rodado): es el que
+    se ve nada más abrir la secuencia, y no depende del orden alfabético de los bins."""
+    if not p.secuencias or not p.secuencias[0].items:
         raise ValueError("El XML de prueba necesita al menos un vídeo")
-    bin_, clip = encontrado
+    clip = p.secuencias[0].items[0].clip
+    bin_ = _bin_de(p.bins, clip)
     fps = clip.ficha.fps
     s = lambda segundos: segundos_a_fotogramas(Fraction(segundos), fps)  # noqa: E731
 

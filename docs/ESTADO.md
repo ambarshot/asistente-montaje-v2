@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-10 (Fase 2 probada en Premiere 27.0; pendientes abajo)_
+_Última actualización: 2026-11-10 (Fase 2 pendiente de la confirmación de el autor en Premiere 27.0)_
 
 ## Fase 2 — XML cuanto antes: qué hay
 - Botón **Crear XML** tras elegir carpeta: lee la carpeta con ffprobe (sin copiar ni
@@ -28,11 +28,16 @@ _Última actualización: 2026-11-10 (Fase 2 probada en Premiere 27.0; pendientes
   acotar la causa: se actualizó a la 27.0 antes de probar los XML numerados.
 
 ## Pendiente de probar (por orden de importancia)
-1. **Volver a importar en Premiere 27.0 el XML nuevo** (`C:\prueba\7-completo.xml` o
-   `pruebas-xml\Prueba XML — Premiere y DaVinci.xml`). Después de la prueba se cambió la
-   forma del XML para parecerse al que exporta Premiere (por la 26.x): ese formato nuevo
-   **todavía no lo ha importado nadie**. Mirar sobre todo que suena y que los marcadores
-   salen verde / rojo / azul.
+1. **Fase 2 SIN CERRAR hasta que el autor confirme** en Premiere 27.0, con
+   `C:\prueba-completo.xml` (regenerado; forma nueva "como Premiere"). Ya importa y
+   suena. En su prueba salieron cosas raras; causas encontradas en las *muestras de
+   prueba* (corregidas): marcadores y subclip estaban en el clip del iPhone y no en A001;
+   la muestra del iPhone llevaba una pista falsa de 4 canales (audio en A1 y A2), había
+   perdido su fecha y no tenía contenido vertical de verdad. Sin explicar todavía: una
+   segunda "Todo el material" de 1:12:00 con ZOOM0001.WAV dentro (el XML solo trae una, de
+   22 s y sin ZOOM; 1:12 = las dos secuencias + los 5 clips, como si se hubiera creado en
+   Premiere al arrastrar una selección). Falta también saber si Premiere respeta el giro
+   del vídeo vertical al importarlo directamente.
 2. **Premiere 26.x** (PC del instituto o de un compañero): importar, cada uno en un
    proyecto nuevo, `C:\prueba\1-un-clip.xml` … `7-completo.xml` (y `A`, `B` si falla el 1).
    Si alguno falla, probar también `0-formato-antiguo-rechazado-por-26.3.xml` y apuntar el
@@ -113,5 +118,5 @@ Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en edito
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).
 
 ## Siguiente paso concreto
-**Fase 3 — Importar de verdad**, empezando por su plan detallado. Antes, si el autor puede,
-el pendiente 1 de arriba (reimportar el XML nuevo en Premiere 27.0: son dos minutos).
+Esperar el resultado de el autor (pendiente 1). Si confirma, cerrar la Fase 2 y empezar la
+**Fase 3 — Importar de verdad** con su plan detallado.

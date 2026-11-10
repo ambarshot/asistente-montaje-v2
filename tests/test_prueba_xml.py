@@ -35,3 +35,23 @@ def test_marcas_de_prueba_en_xml():
     assert len(vertical.findall("marker")) == 2
     assert vertical.find("media/video/track/clipitem/marker") is not None
     assert [s.findtext("name") for s in raiz.iter("sequence")][0] == "Todo el material"
+
+
+def test_marcas_en_el_primer_clip_rodado_no_en_el_primero_por_orden_alfabetico():
+    """El bin «Apple…» va antes que «Sony…», pero las marcas son para el primer clip de la
+    secuencia (A001), que es el que se le pide mirar a quien hace la prueba."""
+    from dataclasses import replace
+    iphone = replace(ficha("IMG_0001.mov", 5), camara="Apple iPhone",
+                     ruta=Path("D:/Prueba XML ñ á º/IMG_0001.mov"))
+    p = construir_proyecto([iphone, ficha("A001.mp4", 0)], "Prueba XML")
+    anadir_marcas_de_prueba(p)
+    raiz = ET.fromstring(escribir_xmeml(p))
+    por_nombre = {c.findtext("name"): c for c in raiz.iter("clip")}
+    assert len(por_nombre["A001.mp4"].findall("marker")) == 3
+    assert len(por_nombre["IMG_0001.mov"].findall("marker")) == 0
+    subclips = [n for n in por_nombre if "subclip" in n]
+    assert subclips == ["A001.mp4 (subclip: 3 s desde el segundo 2)"]
+    sub = por_nombre[subclips[0]]
+    assert sub.findtext("masterclipid") == por_nombre["A001.mp4"].get("id")
+    for secuencia in raiz.iter("sequence"):
+        assert secuencia.find("media/video/track/clipitem").findtext("name") == "A001.mp4"
