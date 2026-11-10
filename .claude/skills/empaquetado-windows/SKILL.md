@@ -89,4 +89,11 @@ de todas formas". Comprar certificado es decisión del usuario (coste anual).
 5. Anotar tamaño del instalador y de la carpeta instalada.
 
 ## Comprobado
-- (vacío: rellenar tras la primera build real)
+- Fase 1 (2026-11-10): PyInstaller 6.22 onedir + pywebview 6.2 (WebView2) + Inno Setup
+  6.7.3 portátil. Instalador 65 MB, carpeta instalada 212 MB (181 MB son ffmpeg
+  gpl-shared). `AsistenteMontaje.exe --comprobar x.json` prueba la build sin ventana.
+- En la app sin consola: `sys.stdout` es None → `log_config=None` en uvicorn y
+  redirigir stdout/stderr a devnull al arrancar.
+- Avisos sin importancia de PyInstaller: hidden import `pycparser.lextab`, `yacctab`,
+  `tzdata` no encontrados.
+- Pendiente: instalar en un PC limpio y desinstalar (lo prueba el usuario).
