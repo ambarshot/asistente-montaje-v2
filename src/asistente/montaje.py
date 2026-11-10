@@ -1,0 +1,135 @@
+"""Línea de tiempo neutra: bins, clips, secuencias y marcadores, en fotogramas exactos.
+
+Los escritores (xmeml, fcpxml) solo traducen este modelo; aquí no se escribe XML.
+"""
+
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from fractions import Fraction
+
+from asistente.fichas import Ficha
+from asistente.tiempo import segundos_a_fotogramas
+
+INICIO_DEL_DIA = timedelta(hours=5)  # lo grabado de madrugada cuenta como el día anterior
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+@dataclass
+class Marcador:
+    nombre: str
+    comentario: str = ""
+    entrada: int = 0
+    salida: int = -1            # -1 = marcador de un solo punto
+    color: str | None = None    # nombre de COLORES en los escritores ("rojo", "verde"…)
+    codificacion_color: str = "ambas"   # "fcp" (<color>), "ppro" (<pproColor>) o "ambas"
+
+
+@dataclass
+class Clip:
+    id: str
+    ficha: Ficha
+    nombre: str
+    marcadores: list[Marcador] = field(default_factory=list)
+    subclip: tuple[int, int] | None = None   # (entrada, salida) en fotogramas del clip
+
+
+@dataclass
+class Item:
+    """Un clip colocado en la secuencia. Todo en fotogramas de la secuencia."""
+    clip: Clip
+    inicio: int
+    entrada: int
+    salida: int
+    marcadores: list[Marcador] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Formato:
+    ancho: int
+    alto: int
+    fps: Fraction
+
+
+@dataclass
+class Secuencia:
+    id: str
+    nombre: str
+    fps: Fraction
+    ancho: int
+    alto: int
+    items: list[Item] = field(default_factory=list)   # vídeo, con su audio enlazado si lo tiene
+    marcadores: list[Marcador] = field(default_factory=list)
+
+    @property
+    def duracion(self) -> int:
+        return max((i.inicio + i.salida - i.entrada for i in self.items), default=0)
+
+
+@dataclass
+class Bin:
+    nombre: str
+    hijos: list = field(default_factory=list)   # Bin | Clip
+
+
+@dataclass
+class Proyecto:
+    nombre: str
+    bins: list[Bin] = field(default_factory=list)
+    secuencias: list[Secuencia] = field(default_factory=list)
+
+
+def _clave_rodaje(f: Ficha):
+    return (f.fecha, f.tc_inicio or "", f.ruta.name.lower(), str(f.ruta).lower())
+
+
+def _dia_de_rodaje(f: Ficha) -> date:
+    return (f.fecha - INICIO_DEL_DIA).date()
+
+
+def _nombre_dia(numero: int, dia: date) -> str:
+    return f"Día {numero} — {dia.day} {MESES[dia.month - 1]} {dia.year}"
+
+
+def _formato_mayoritario(videos: list[Ficha]) -> Formato:
+    cuenta = Counter((f.ancho, f.alto, f.fps) for f in videos)
+    mas_repetido = max(cuenta.values())
+    for f in videos:  # en empate, el del primer clip rodado
+        if cuenta[(f.ancho, f.alto, f.fps)] == mas_repetido:
+            return Formato(f.ancho, f.alto, f.fps)
+    raise ValueError("sin vídeos")
+
+
+def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None = None) -> Proyecto:
+    utiles = sorted((f for f in fichas if f.tipo in ("video", "audio")), key=_clave_rodaje)
+    clips = [Clip(f"clip-{n}", f, f.ruta.name) for n, f in enumerate(utiles, start=1)]
+
+    proyecto = Proyecto(nombre)
+    dias: dict[date, dict[str, list[Clip]]] = {}
+    for clip in clips:
+        dias.setdefault(_dia_de_rodaje(clip.ficha), {}).setdefault(clip.ficha.camara, []).append(clip)
+    for numero, dia in enumerate(sorted(dias), start=1):
+        camaras = dias[dia]
+        proyecto.bins.append(Bin(_nombre_dia(numero, dia),
+                                 [Bin(c, camaras[c]) for c in sorted(camaras, key=str.lower)]))
+
+    videos = [c for c in clips if c.ficha.tipo == "video" and c.ficha.fps]
+    if videos:
+        formato = formato or _formato_mayoritario([c.ficha for c in videos])
+        secuencia = Secuencia("secuencia-1", "Todo el material", formato.fps, formato.ancho, formato.alto)
+        inicio = 0
+        for clip in videos:
+            f = clip.ficha
+            largo = f.fotogramas if f.fps == formato.fps else segundos_a_fotogramas(f.duracion, formato.fps)
+            if largo <= 0:
+                continue
+            secuencia.items.append(Item(clip, inicio, 0, largo))
+            inicio += largo
+        proyecto.secuencias.append(secuencia)
+    return proyecto
+
+
+def incidencias_de(fichas: list[Ficha]) -> list[str]:
+    return [f"«{f.ruta.name}» tiene velocidad de fotogramas variable (típico de móviles): en el "
+            "editor el sonido puede desfasarse. Más adelante la app podrá convertirlo."
+            for f in sorted(fichas, key=_clave_rodaje) if f.tipo == "video" and f.vfr]
