@@ -48,3 +48,6 @@ tools/
 .superpowers/
 .hallmark/shots/
 .hallmark/before/
+
+# XML y muestras de prueba (se generan con scripts/xml_de_prueba.py)
+pruebas-xml/
