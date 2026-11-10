@@ -15,7 +15,7 @@
 
 .contenido { display: grid; gap: var(--space-lg); max-width: var(--ancho-contenido); margin-inline: auto; padding: var(--space-xl) var(--space-lg) var(--space-2xl); }
 .contenido:focus { outline: none; }
-.contenido:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.contenido:focus-visible { outline: var(--grosor-foco) solid var(--color-focus); outline-offset: var(--separacion-foco); }
 .entrada { color: var(--color-muted); }
 
 h2 { font-size: var(--text-section); }
@@ -24,7 +24,7 @@ h3 { font-size: var(--text-md); font-weight: 500; letter-spacing: 0; }
 /* --- Botones: ocho estados --- */
 .boton { display: inline-flex; align-items: center; justify-content: center; min-height: var(--alto-control); padding: 0 var(--space-md); border: var(--borde-control) solid transparent; border-radius: var(--radius-pill); font-weight: 500; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); position: relative; }
 .boton::after { content: ""; position: absolute; inset: calc((var(--alto-control) - var(--objetivo-toque)) / 2) 0; }
-.boton:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; transition: none; }
+.boton:focus-visible { outline: var(--grosor-foco) solid var(--color-focus); outline-offset: var(--separacion-foco); transition: none; }
 .boton:disabled, .boton[aria-busy="true"] { opacity: 0.55; cursor: not-allowed; }
 
 .boton--primario { background: var(--color-accent); color: var(--color-accent-ink); }
@@ -41,9 +41,10 @@ h3 { font-size: var(--text-md); font-weight: 500; letter-spacing: 0; }
 
 /* --- Zona de soltar (la firma) --- */
 .zona { display: grid; justify-items: start; align-content: center; gap: var(--space-sm); min-height: var(--alto-zona); padding: var(--space-xl) var(--space-lg); background: var(--color-paper-2); outline: var(--rule-hair) dashed var(--color-rule-2); outline-offset: calc(-1 * var(--space-xs)); transition: background-color var(--dur-short) var(--ease-out); }
-.zona.esta-encima { background: var(--color-paper-3); outline: 2px solid var(--color-accent); }
+.zona.esta-encima { background: var(--color-paper-3); outline: var(--grosor-foco) solid var(--color-accent); }
 .zona__titulo { font-size: var(--text-display); }
 .zona__ayuda { color: var(--color-muted); }
+.zona__nota { color: var(--color-muted); font-size: var(--text-sm); max-width: 60ch; }
 
 .manual { display: grid; gap: var(--space-2xs); width: 100%; margin-block-start: var(--space-sm); }
 .manual label { color: var(--color-muted); font-size: var(--text-sm); }
@@ -51,20 +52,21 @@ h3 { font-size: var(--text-md); font-weight: 500; letter-spacing: 0; }
 .manual input { flex: 1 1 var(--ancho-campo); min-width: 0; min-height: var(--alto-control); padding: 0 var(--space-sm); background: var(--color-paper); color: var(--color-ink); border: var(--borde-control) solid var(--color-muted); border-radius: var(--radius-pill); }
 .manual input::placeholder { color: var(--color-muted); }
 .manual input:hover { border-color: var(--color-ink-2); }
-.manual input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.manual input:focus-visible { outline: var(--grosor-foco) solid var(--color-focus); outline-offset: calc(-1 * var(--separacion-foco)); }
 
 /* --- Aviso de error: qué pasa, qué hacer, detalle plegado --- */
 .aviso { display: grid; gap: var(--space-xs); padding: var(--space-md) var(--space-lg); background: var(--color-paper-3); border-inline-start: var(--space-2xs) solid var(--color-error); }
 .aviso:focus { outline: none; }
-.aviso:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.aviso__texto::before { content: "⚠ "; color: var(--color-error); }
+.aviso:focus-visible { outline: var(--grosor-foco) solid var(--color-focus); outline-offset: var(--separacion-foco); }
+.aviso__texto::before { content: "⚠ " / ""; color: var(--color-error); }
 .aviso__detalle summary { cursor: pointer; color: var(--color-muted); font-size: var(--text-sm); }
-.aviso__detalle summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.aviso__detalle summary:focus-visible { outline: var(--grosor-foco) solid var(--color-focus); outline-offset: var(--separacion-foco); }
 .aviso__detalle pre { margin: var(--space-xs) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); color: var(--color-muted); }
 
 /* --- Carpeta elegida --- */
 .elegida { display: grid; justify-items: start; gap: var(--space-xs); }
 .elegida__nombre { font-size: var(--text-xl); font-weight: 500; overflow-wrap: anywhere; }
+.elegida__nota { color: var(--color-ink-2); }
 .elegida__ruta { color: var(--color-muted); font-size: var(--text-sm); overflow-wrap: anywhere; margin-block-end: var(--space-xs); }
 
 /* --- Trabajo en marcha: el medidor --- */
@@ -74,14 +76,14 @@ h3 { font-size: var(--text-md); font-weight: 500; letter-spacing: 0; }
 .medidor::-webkit-progress-value { background: var(--color-accent); }
 .trabajo__fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .trabajo__estado { font-variant-numeric: tabular-nums; }
-.trabajo[data-estado="cancelado"] .trabajo__estado::before { content: "■ "; color: var(--color-muted); }
-.trabajo[data-estado="terminado"] .trabajo__estado::before { content: "✓ "; color: var(--color-success); }
-.trabajo[data-estado="error"] .trabajo__estado::before { content: "⚠ "; color: var(--color-error); }
+.trabajo[data-estado="cancelado"] .trabajo__estado::before { content: "■ " / ""; color: var(--color-muted); }
+.trabajo[data-estado="terminado"] .trabajo__estado::before { content: "✓ " / ""; color: var(--color-success); }
+.trabajo[data-estado="error"] .trabajo__estado::before { content: "⚠ " / ""; color: var(--color-error); }
 
 /* --- Resultado --- */
 .resultado { display: grid; gap: var(--space-md); }
 .resultado h2:focus { outline: none; }
-.resultado h2:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.resultado h2:focus-visible { outline: var(--grosor-foco) solid var(--color-focus); outline-offset: var(--separacion-foco); }
 .tabla { width: 100%; border-collapse: collapse; }
 .tabla th, .tabla td { padding: var(--space-xs) var(--space-sm); border-block-end: var(--rule-hair) solid var(--color-rule); text-align: start; white-space: nowrap; }
 .tabla thead th { color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; }

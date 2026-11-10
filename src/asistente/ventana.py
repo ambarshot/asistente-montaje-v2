@@ -39,7 +39,8 @@ def _al_soltar(ventana, evento) -> None:
     rutas = [a.get("pywebviewFullPath") for a in archivos if a.get("pywebviewFullPath")]
     registro.info("Soltados %d elementos, %d con ruta", len(archivos), len(rutas))
     if rutas:
-        ventana.evaluate_js(f"window.asistente.recibirCarpeta({json.dumps(rutas[0])})")
+        # El segundo dato es cuántas se han quedado fuera, para decírselo al usuario.
+        ventana.evaluate_js(f"window.asistente.recibirCarpeta({json.dumps(rutas[0])}, {len(rutas) - 1})")
     else:
         ventana.evaluate_js("window.asistente.soltadoSinRuta()")
 
@@ -51,13 +52,24 @@ def _preparar_soltar(ventana) -> None:
     documento.events.drop += DOMEventHandler(lambda e: _al_soltar(ventana, e), True, False)
 
 
+def _mensaje(texto: str) -> None:
+    """Aviso de Windows, para cuando la ventana de la app no puede abrirse."""
+    ctypes.windll.user32.MessageBoxW(None, texto, NOMBRE_APP, 0x10)
+
+
 def _aviso_sin_webview2(error: Exception) -> None:
-    texto = (
+    _mensaje(
         "La app necesita Microsoft Edge WebView2, que no está en este equipo.\n\n"
         "Instálalo desde https://go.microsoft.com/fwlink/p/?LinkId=2124703 y vuelve a abrir la app.\n\n"
         f"Detalle: {error}"
     )
-    ctypes.windll.user32.MessageBoxW(None, texto, NOMBRE_APP, 0x10)
+
+
+def esperar_servidor(servidor, hilo, limite: float = 15) -> bool:
+    fin = time.monotonic() + limite
+    while not servidor.started and time.monotonic() < fin and hilo.is_alive():
+        time.sleep(0.05)
+    return bool(servidor.started)
 
 
 def main() -> None:
@@ -69,11 +81,15 @@ def main() -> None:
     servidor = uvicorn.Server(config_servidor(crear_app(clave, GestorTrabajos()), puerto))
     hilo = threading.Thread(target=servidor.run, daemon=True, name="servidor")
     hilo.start()
-    limite = time.monotonic() + 15
-    while not servidor.started and time.monotonic() < limite and hilo.is_alive():
-        time.sleep(0.05)
-    if not servidor.started:
+    if not esperar_servidor(servidor, hilo):
         registro.error("El servidor local no ha arrancado")
+        _mensaje(
+            "La app no ha podido arrancar su parte interna.\n\n"
+            "Ciérrala y vuelve a abrirla. Si se repite, reinicia el equipo.\n\n"
+            f"Detalle en el registro: {ruta_log}"
+        )
+        servidor.should_exit = True
+        return
 
     api = ApiVentana()
     ventana = webview.create_window(

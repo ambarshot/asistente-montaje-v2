@@ -39,7 +39,8 @@ class Contexto:
 
 
 class GestorTrabajos:
-    def __init__(self):
+    def __init__(self, guardar_terminados: int = 20):
+        self._guardar = guardar_terminados
         self._lock = threading.Lock()
         self._trabajos: dict[str, dict] = {}
         self._contextos: dict[str, Contexto] = {}
@@ -80,6 +81,15 @@ class GestorTrabajos:
         with self._lock:
             self._trabajos[id_].update(campos)
 
+    def _olvidar_viejos(self, recien_acabado: str) -> None:
+        """Solo se recuerdan los últimos trabajos acabados, por orden de llegada al final."""
+        with self._lock:
+            self._trabajos[recien_acabado] = self._trabajos.pop(recien_acabado)
+            acabados = [i for i, t in self._trabajos.items() if t["estado"] != "en_marcha"]
+            for id_ in acabados[: max(0, len(acabados) - self._guardar)]:
+                del self._trabajos[id_]
+                self._contextos.pop(id_, None)
+
     def _anadir_incidencia(self, id_: str, texto: str) -> None:
         with self._lock:
             self._trabajos[id_]["incidencias"].append(texto)
@@ -98,3 +108,5 @@ class GestorTrabajos:
             )
         else:
             self._actualizar(id_, estado="terminado", resultado=resultado, texto="Terminado.")
+        finally:
+            self._olvidar_viejos(id_)

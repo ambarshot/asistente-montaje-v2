@@ -27,7 +27,10 @@ def _listar(ctx, carpeta: Path, encontrados: list) -> None:
         with os.scandir(carpeta) as entradas:
             for entrada in entradas:
                 try:
-                    if entrada.is_dir(follow_symlinks=False):
+                    if entrada.is_junction() or entrada.is_symlink():
+                        ctx.incidencia(f"«{entrada.path}» es un acceso directo a otra carpeta: "
+                                       "no lo sigo para no contar dos veces (ni dar vueltas en bucle).")
+                    elif entrada.is_dir(follow_symlinks=False):
                         _listar(ctx, Path(entrada.path), encontrados)
                     elif entrada.is_file(follow_symlinks=False):
                         encontrados.append(entrada)

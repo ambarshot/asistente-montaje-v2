@@ -25,7 +25,8 @@
     <section class="zona" id="zona" aria-labelledby="zona-titulo">
       <h2 id="zona-titulo" class="zona__titulo">Suelta aquí una carpeta</h2>
       <p class="zona__ayuda" id="zona-ayuda">O elígela con el botón.</p>
-      <button type="button" class="boton boton--secundario" id="elegir">Elegir carpeta…</button>
+      <button type="button" class="boton boton--secundario" id="elegir" aria-describedby="elegir-nota">Elegir carpeta…</button>
+      <p class="zona__nota" id="elegir-nota">En esta ventana solo se ven carpetas: entra en la del material y pulsa «Seleccionar carpeta».</p>
 
       <form class="manual" id="manual" hidden>
         <label for="ruta-manual">Ruta de la carpeta</label>
@@ -37,7 +38,7 @@
       </form>
     </section>
 
-    <div class="aviso" id="aviso" role="alert" tabindex="-1" hidden>
+    <div class="aviso" id="aviso" role="group" aria-labelledby="aviso-texto" tabindex="-1" hidden>
       <p class="aviso__texto" id="aviso-texto"></p>
       <details class="aviso__detalle" id="aviso-detalle" hidden>
         <summary>Ver detalles</summary>
@@ -49,6 +50,7 @@
       <h2 id="elegida-titulo">Carpeta elegida</h2>
       <p class="elegida__nombre" id="elegida-nombre"></p>
       <p class="elegida__ruta" id="elegida-ruta"></p>
+      <p class="elegida__nota" id="elegida-nota" hidden></p>
       <button type="button" class="boton boton--primario" id="revisar">Revisar carpeta</button>
     </section>
 

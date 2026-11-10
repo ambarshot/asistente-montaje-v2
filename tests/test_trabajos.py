@@ -78,3 +78,17 @@ def test_id_desconocido():
     gestor = GestorTrabajos()
     assert gestor.obtener("nada") is None
     assert gestor.cancelar("nada") is False
+
+
+def test_trabajos_viejos_se_olvidan():
+    gestor = GestorTrabajos(guardar_terminados=3)
+    seguir = threading.Event()
+    lento = gestor.lanzar("lento", lambda ctx: seguir.wait(5))
+    ids = []
+    for n in range(6):
+        ids.append(gestor.lanzar("suma", lambda ctx, a: a, n))
+        esperar(gestor, ids[-1])
+    assert [gestor.obtener(i) is not None for i in ids] == [False, False, False, True, True, True]
+    assert gestor.obtener(lento)["estado"] == "en_marcha"  # el que sigue en marcha no se toca
+    seguir.set()
+    esperar(gestor, lento)

@@ -49,3 +49,10 @@ def test_sin_permiso(tmp_path, monkeypatch):
     with pytest.raises(CarpetaNoValida) as e:
         validar_carpeta(str(tmp_path))
     assert e.value.mensaje == "No tengo permiso para abrir esa carpeta."
+
+
+@pytest.mark.parametrize("ruta", [".", "D:", "Rodaje\Tarjeta A"])
+def test_ruta_relativa_se_rechaza(ruta):
+    with pytest.raises(CarpetaNoValida) as error:
+        validar_carpeta(ruta)
+    assert error.value.mensaje.startswith("Escribe la ruta completa")

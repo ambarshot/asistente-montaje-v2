@@ -70,11 +70,10 @@ _Última actualización: 2026-11-10 (Fase 1, trabajo nocturno sin visto bueno)_
 - **ffmpeg BtbN 9.0.2 "gpl-shared"** en vez del estático: ffmpeg y ffprobe comparten
   las DLL y la descarga baja de 195 a 86 MB. Tiene libx264, libx265, NVENC, Quick Sync y AMF.
 - **Copia del código fuente de ffmpeg** (y de los scripts de BtbN que fijan cada
-  biblioteca) junto al instalador. **Decisión tuya pendiente:** la revisión final
-  señala que, para cumplir la GPL del todo, faltaría o bien guardar también el código
-  de x264/x265 y demás bibliotecas, o bien poner en el aviso a quién pedirlo (un
-  correo o nombre concreto). Mientras solo lo uséis tú y compañeros cercanos no es
-  urgente; antes de repartirlo más, dime cuál prefieres.
+  biblioteca) junto al instalador. **Decidido por el autor (2026-11-10):** guardar
+  también el código fuente de x264, x265 y demás bibliotecas que lleva ffmpeg.
+  **Pendiente: hacerlo antes de repartir el instalador fuera del círculo cercano**
+  (ampliar `preparar_herramientas.py` para descargar y fijar esos códigos).
 - **Seguridad del servidor local**: además de la clave de sesión, solo acepta
   peticiones dirigidas a `127.0.0.1` (lo pidió la revisión final).
 - **Inno Setup portátil** (paquete NuGet `Tools.InnoSetup` 6.7.3 de V. Slavik) dentro
@@ -117,15 +116,8 @@ _Última actualización: 2026-11-10 (Fase 1, trabajo nocturno sin visto bueno)_
   y agrupar tomas repetidas.
 
 ## Problemas abiertos
-- Arrastre real de carpetas desde el Explorador: pendiente de tu prueba (arriba).
-- Detalles menores de la revisión final, aplazados (ninguno rompe nada hoy):
-  un bucle de "unión" NTFS en una tarjeta tumbaría la revisión entera en vez de
-  anotarlo; rutas escritas a mano relativas (`.` o `D:`) no se rechazan; si el
-  servidor interno no arranca, la ventana sale en blanco sin aviso; al soltar varias
-  carpetas se usa la primera sin decirlo; los trabajos terminados no se borran de
-  memoria; el instalador no limpia archivos viejos al actualizar; un aviso de error
-  puede leerse dos veces con lector de pantalla; quedan algunos px sueltos en el CSS.
-  Propuesta: arreglarlos al empezar la Fase 2 (son pequeños).
+- **GPL completa antes de repartir:** guardar el código fuente de x264/x265 y demás
+  bibliotecas de ffmpeg junto al instalador (decisión de el autor, ver arriba).
 - XML: el prototipo de la v1 nunca se comprobó en Premiere (colores de marcador y
   subclip sin confirmar). Se resuelve en la Fase 2.
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).

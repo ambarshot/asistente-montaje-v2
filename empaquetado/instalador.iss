@@ -34,6 +34,10 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Tasks]
 Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; Flags: unchecked
 
+[InstallDelete]
+; Al actualizar, borrar las bibliotecas de la versión anterior para que no se mezclen.
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
 Source: "..\dist\AsistenteMontaje\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 

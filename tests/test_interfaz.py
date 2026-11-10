@@ -104,7 +104,7 @@ def test_revisar_y_ver_resultado(pagina, carpeta):
 def test_carpeta_inexistente_mensaje(pagina, tmp_path):
     expect = sync_api.expect
     elegir(pagina, tmp_path / "no existe")
-    aviso = pagina.get_by_role("alert")
+    aviso = pagina.locator("#aviso")
     expect(aviso).to_be_visible()
     expect(aviso).to_contain_text("No encuentro esa carpeta.")
     expect(aviso).to_be_focused()
@@ -220,8 +220,37 @@ def test_servidor_no_responde(pagina, carpeta, monkeypatch):
     elegir(pagina, carpeta)
     pagina.route("**/api/trabajos/*", lambda r: r.fulfill(status=500, body="{}"))
     pagina.get_by_role("button", name="Revisar carpeta").click()
-    aviso = pagina.get_by_role("alert")
+    aviso = pagina.locator("#aviso")
     expect(aviso).to_contain_text("He perdido el contacto con la revisión", timeout=10000)
     expect(pagina.get_by_role("button", name="Revisar carpeta")).to_be_enabled()
     expect(pagina.get_by_role("button", name="Cancelar")).to_be_hidden()
     pagina.unroute("**/api/trabajos/*")
+
+
+def test_aviso_se_lee_una_sola_vez(pagina, tmp_path):
+    """El aviso recibe el foco (y así se lee); si además fuera role=alert se leería dos veces."""
+    expect = sync_api.expect
+    elegir(pagina, tmp_path / "no existe")
+    aviso = pagina.locator("#aviso")
+    expect(aviso).to_be_focused()
+    assert pagina.get_by_role("alert").count() == 0
+    expect(aviso).to_have_accessible_name(
+        "No encuentro esa carpeta. Puede que se haya desconectado el disco o la tarjeta.")
+
+
+def test_boton_elegir_explica_que_solo_se_ven_carpetas(pagina):
+    expect = sync_api.expect
+    boton = pagina.get_by_role("button", name="Elegir carpeta…")
+    expect(boton).to_have_accessible_description(
+        "En esta ventana solo se ven carpetas: entra en la del material y pulsa «Seleccionar carpeta».")
+    expect(pagina.get_by_text("En esta ventana solo se ven carpetas")).to_be_visible()
+
+
+def test_soltar_varias_carpetas_avisa(pagina, carpeta):
+    expect = sync_api.expect
+    pagina.evaluate("r => window.asistente.recibirCarpeta(r, 2)", str(carpeta))
+    expect(pagina.locator("#elegida-nombre")).to_have_text("Tarjeta Año 2º")
+    expect(pagina.locator("#elegida-nota")).to_have_text(
+        "Has soltado 3 carpetas y solo uso la primera. Para revisar otra, suéltala sola.")
+    pagina.evaluate("r => window.asistente.recibirCarpeta(r, 0)", str(carpeta))
+    expect(pagina.locator("#elegida-nota")).to_be_hidden()

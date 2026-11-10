@@ -56,7 +56,8 @@
   }
 
   // ---------- Carpeta ----------
-  async function recibirCarpeta(ruta) {
+  // «otras»: cuántas carpetas más se soltaron a la vez (solo se usa la primera).
+  async function recibirCarpeta(ruta, otras = 0) {
     if (estado.trabajo) { anunciar("Espera a que termine la revisión o cancélala."); return; }
     ocultarAviso();
     const r = await api("POST", "/api/carpeta", { ruta: String(ruta || "") });
@@ -68,11 +69,15 @@
     estado.carpeta = r.datos.ruta;
     $("elegida-nombre").textContent = r.datos.nombre;
     $("elegida-ruta").textContent = r.datos.ruta;
+    const nota = otras > 0
+      ? `Has soltado ${otras + 1} carpetas y solo uso la primera. Para revisar otra, suéltala sola.` : "";
+    $("elegida-nota").textContent = nota;
+    $("elegida-nota").hidden = !nota;
     $("elegida").hidden = false;
     $("resultado").hidden = true;
     $("trabajo").hidden = true;
     $("manual").hidden = true;
-    anunciar(`Carpeta elegida: ${r.datos.nombre}`);
+    anunciar(`Carpeta elegida: ${r.datos.nombre}. ${nota}`.trim());
     $("revisar").focus();
   }
 

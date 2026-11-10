@@ -77,3 +77,16 @@ def test_subcarpeta_sin_permiso_es_incidencia(tarjeta, monkeypatch):
 def test_se_puede_cancelar(tarjeta):
     with pytest.raises(Cancelado):
         inventario.revisar_carpeta(CtxFalso(cancelar_en=2), tarjeta)
+
+
+def test_union_ntfs_en_bucle_es_incidencia(tmp_path):
+    """Una «unión» NTFS que apunta a su carpeta padre no debe tumbar la revisión."""
+    _winapi = pytest.importorskip("_winapi")
+    raiz = tmp_path / "Tarjeta"
+    (raiz / "DCIM").mkdir(parents=True)
+    (raiz / "DCIM" / "C0001.MP4").write_bytes(b"v" * 10)
+    _winapi.CreateJunction(str(raiz), str(raiz / "DCIM" / "bucle"))
+    ctx = CtxFalso()
+    resultado = inventario.revisar_carpeta(ctx, raiz)
+    assert resultado["por_tipo"]["video"]["archivos"] == 1
+    assert any("bucle" in aviso for aviso in ctx.avisos)

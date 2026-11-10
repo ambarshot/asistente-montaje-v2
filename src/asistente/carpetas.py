@@ -16,6 +16,12 @@ def validar_carpeta(ruta: str) -> Path:
     if not limpia:
         raise CarpetaNoValida("No has indicado ninguna carpeta.")
     carpeta = Path(limpia)
+    if not carpeta.is_absolute():
+        raise CarpetaNoValida(
+            "Escribe la ruta completa de la carpeta, empezando por la unidad "
+            "(por ejemplo, D:\Rodaje\Tarjeta A).",
+            f"Ruta recibida: {limpia}",
+        )
     if not carpeta.exists():
         raise CarpetaNoValida(
             "No encuentro esa carpeta. Puede que se haya desconectado el disco o la tarjeta.",
