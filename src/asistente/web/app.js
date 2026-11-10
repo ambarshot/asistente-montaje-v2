@@ -7,7 +7,7 @@
   const formatoNumero = new Intl.NumberFormat("es-ES");
   const NOMBRES_TIPO = { video: "Vídeo", audio: "Audio", foto: "Fotos", otros: "Otros archivos" };
 
-  const estado = { carpeta: null, trabajo: null, sondeo: null };
+  const estado = { carpeta: null, trabajo: null, sondeo: null, fallos: 0 };
 
   // ---------- API ----------
   async function api(metodo, ruta, cuerpo) {
@@ -133,7 +133,7 @@
   }
 
   function terminarTrabajo(info) {
-    window.clearInterval(estado.sondeo);
+    window.clearTimeout(estado.sondeo);
     estado.sondeo = null;
     estado.trabajo = null;
     $("cancelar").hidden = true;
@@ -154,12 +154,37 @@
     }
   }
 
-  async function consultar() {
-    if (!estado.trabajo) return;
-    const r = await api("GET", `/api/trabajos/${estado.trabajo}`);
-    if (!r.ok) return;
-    if (r.datos.estado === "en_marcha") pintarProgreso(r.datos);
-    else terminarTrabajo(r.datos);
+  // Sondeo: una sola petición a la vez (la siguiente se programa al llegar la
+  // respuesta) y se descarta cualquier respuesta de un trabajo que ya no es el actual.
+  const PAUSA_SONDEO = 300;
+  const FALLOS_MAXIMOS = 5;
+
+  function programarConsulta(id) {
+    estado.sondeo = window.setTimeout(() => consultar(id), PAUSA_SONDEO);
+  }
+
+  async function consultar(id) {
+    if (estado.trabajo !== id) return;
+    const r = await api("GET", `/api/trabajos/${id}`);
+    if (estado.trabajo !== id) return;
+    if (!r.ok || !r.datos) {
+      estado.fallos += 1;
+      if (estado.fallos >= FALLOS_MAXIMOS) {
+        terminarTrabajo({ estado: "error", hecho: 0, total: null, texto: "Sin respuesta.",
+          error: { mensaje: "He perdido el contacto con la revisión. Vuelve a pulsar «Revisar carpeta»; si se repite, cierra y abre la app.",
+                   detalle: (r.datos && r.datos.detalle) || `Respuesta ${r.status || "sin conexión"}` } });
+        return;
+      }
+      programarConsulta(id);
+      return;
+    }
+    estado.fallos = 0;
+    if (r.datos.estado === "en_marcha") {
+      pintarProgreso(r.datos);
+      programarConsulta(id);
+    } else {
+      terminarTrabajo(r.datos);
+    }
   }
 
   async function revisar() {
@@ -183,7 +208,8 @@
     pintarProgreso({ estado: "en_marcha", hecho: 0, total: null, texto: "Empezando…" });
     anunciar("Revisando la carpeta…");
     $("cancelar").focus();
-    estado.sondeo = window.setInterval(consultar, 300);
+    estado.fallos = 0;
+    programarConsulta(estado.trabajo);
   }
 
   async function cancelar() {

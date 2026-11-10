@@ -11,6 +11,7 @@ import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel
 
 from asistente import __version__, acerca
@@ -34,6 +35,9 @@ class PeticionTrabajo(BaseModel):
 def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     app = FastAPI(title="Asistente de montaje", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.gestor = gestor
+    # Solo se acepta "127.0.0.1" como Host: frena el "DNS rebinding" (una web externa
+    # que resuelva a 127.0.0.1 para leer la clave de la página).
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
     carpeta_web = ruta_recurso("web")
 
     def exigir_clave(x_clave: str | None = Header(default=None)):

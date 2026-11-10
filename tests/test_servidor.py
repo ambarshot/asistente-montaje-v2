@@ -13,7 +13,7 @@ CLAVE = "clave-de-prueba"
 @pytest.fixture
 def cliente():
     app = crear_app(CLAVE, GestorTrabajos())
-    with TestClient(app) as c:
+    with TestClient(app, base_url="http://127.0.0.1") as c:
         c.headers["X-Clave"] = CLAVE
         yield c
 
@@ -31,7 +31,7 @@ def test_sin_clave_403(cliente):
     for metodo, ruta in [("get", "/api/salud"), ("post", "/api/carpeta"), ("get", "/api/acerca")]:
         r = getattr(cliente, metodo)(ruta, headers={"X-Clave": "otra"})
         assert r.status_code == 403
-    sin = TestClient(cliente.app)
+    sin = TestClient(cliente.app, base_url="http://127.0.0.1")
     assert sin.get("/api/salud").status_code == 403
 
 
@@ -40,11 +40,11 @@ def test_salud(cliente):
 
 
 def test_index_lleva_clave(cliente):
-    r = TestClient(cliente.app).get("/")
+    r = TestClient(cliente.app, base_url="http://127.0.0.1").get("/")
     assert r.status_code == 200
     assert f'<meta name="clave" content="{CLAVE}">' in r.text
     assert "{{CLAVE}}" not in r.text
-    assert TestClient(cliente.app).get("/web/app.js").status_code == 200
+    assert TestClient(cliente.app, base_url="http://127.0.0.1").get("/web/app.js").status_code == 200
 
 
 def test_carpeta_ok_y_ko(cliente, tmp_path):
@@ -119,3 +119,11 @@ def test_solo_localhost():
     config = config_servidor(crear_app(CLAVE, GestorTrabajos()), puerto)
     assert config.host == "127.0.0.1"
     assert config.port == puerto
+
+
+def test_rechaza_otro_host(cliente):
+    """Defensa contra 'DNS rebinding': una web que se haga pasar por 127.0.0.1 no
+    puede leer la página (ni su clave) ni usar la API."""
+    for ruta in ("/", "/api/salud"):
+        assert cliente.get(ruta, headers={"Host": "evil.test"}).status_code == 400
+    assert cliente.get("/api/salud", headers={"Host": "127.0.0.1:8765"}).status_code == 200

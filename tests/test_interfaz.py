@@ -173,3 +173,55 @@ def test_acerca_esc_devuelve_foco(pagina):
     pagina.keyboard.press("Escape")
     expect(dialogo).to_be_hidden()
     expect(boton).to_be_focused()
+
+
+def test_sondeo_una_peticion_a_la_vez(pagina, carpeta, monkeypatch):
+    """Si el servidor tarda en responder, no se acumulan peticiones ni se vuelve atrás."""
+    expect = sync_api.expect
+
+    def lento(ctx, ruta):
+        for i in range(20):
+            ctx.comprobar_cancelado()
+            ctx.progreso(i, 20, f"Revisando {i} de 20")
+            time.sleep(0.05)
+        return {"archivos": 0, "bytes": 0, "por_tipo": {"otros": {"archivos": 0, "bytes": 0}}}
+
+    monkeypatch.setitem(servidor.TRABAJOS, "revisar", lento)
+    vuelo = {"ahora": 0, "maximo": 0}
+
+    def retrasar(ruta):
+        vuelo["ahora"] += 1
+        vuelo["maximo"] = max(vuelo["maximo"], vuelo["ahora"])
+        respuesta = ruta.fetch()
+        pagina.wait_for_timeout(700)
+        vuelo["ahora"] -= 1
+        ruta.fulfill(response=respuesta)
+
+    pagina.route("**/api/trabajos/*", retrasar)
+    elegir(pagina, carpeta)
+    pagina.get_by_role("button", name="Revisar carpeta").click()
+    expect(pagina.locator("#trabajo")).to_have_attribute("data-estado", "terminado", timeout=15000)
+    pagina.wait_for_timeout(1500)
+    expect(pagina.locator("#trabajo")).to_have_attribute("data-estado", "terminado")
+    assert vuelo["maximo"] == 1
+
+
+def test_servidor_no_responde(pagina, carpeta, monkeypatch):
+    """Si el servidor deja de responder, se avisa y se desbloquean los botones."""
+    expect = sync_api.expect
+
+    def eterno(ctx, ruta):  # acaba solo a los 15 s para no dejar hilos vivos
+        fin = time.monotonic() + 15
+        while time.monotonic() < fin:
+            ctx.comprobar_cancelado()
+            time.sleep(0.01)
+
+    monkeypatch.setitem(servidor.TRABAJOS, "revisar", eterno)
+    elegir(pagina, carpeta)
+    pagina.route("**/api/trabajos/*", lambda r: r.fulfill(status=500, body="{}"))
+    pagina.get_by_role("button", name="Revisar carpeta").click()
+    aviso = pagina.get_by_role("alert")
+    expect(aviso).to_contain_text("He perdido el contacto con la revisión", timeout=10000)
+    expect(pagina.get_by_role("button", name="Revisar carpeta")).to_be_enabled()
+    expect(pagina.get_by_role("button", name="Cancelar")).to_be_hidden()
+    pagina.unroute("**/api/trabajos/*")
