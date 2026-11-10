@@ -41,7 +41,7 @@ def muestras(tmp_path_factory):
     temporal = raiz.parent / "vertical_base.mov"
     _ffmpeg(ffmpeg, *[a.format(fps=30) for a in _BASE],
             "-f", "lavfi", "-i", "anoisesrc=duration=2:sample_rate=48000",
-            "-map", "0:v", "-map", "1:a", "-map", "2:a", *_X264[:-2],
+            "-map", "0:v", "-map", "1:a", "-map", "2:a", *_X264[:-2], "-ac:a:0", "2",
             "-filter:a:1", "pan=quad|c0=c0|c1=c0|c2=c0|c3=c0", str(temporal))
     _ffmpeg(ffmpeg, "-display_rotation", "-90", "-i", str(temporal), "-map", "0", "-c", "copy",
             str(raiz / "vertical.mov"))
