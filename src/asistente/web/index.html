@@ -51,7 +51,11 @@
       <p class="elegida__nombre" id="elegida-nombre"></p>
       <p class="elegida__ruta" id="elegida-ruta"></p>
       <p class="elegida__nota" id="elegida-nota" hidden></p>
-      <button type="button" class="boton boton--primario" id="revisar">Revisar carpeta</button>
+      <div class="acciones">
+        <button type="button" class="boton boton--primario" id="crear-xml" aria-describedby="crear-xml-nota">Crear XML</button>
+        <button type="button" class="boton boton--secundario" id="revisar">Revisar carpeta</button>
+      </div>
+      <p class="elegida__nota" id="crear-xml-nota">Crea las secuencias para Premiere, DaVinci y Final Cut. Los archivos se quedan donde están.</p>
     </section>
 
     <section class="trabajo" id="trabajo" aria-labelledby="trabajo-titulo" hidden>
@@ -77,6 +81,25 @@
       <div class="incidencias" id="incidencias" hidden>
         <h3>Cosas raras (se han saltado y se ha seguido)</h3>
         <ul id="incidencias-lista"></ul>
+      </div>
+    </section>
+
+    <section class="resultado" id="xml" aria-labelledby="xml-titulo" hidden>
+      <h2 id="xml-titulo" tabindex="-1">XML creado</h2>
+      <dl class="archivos">
+        <dt>Para Premiere Pro y DaVinci Resolve</dt>
+        <dd id="xml-archivo"></dd>
+        <dt>Para Final Cut Pro y DaVinci Resolve</dt>
+        <dd id="fcpxml-archivo"></dd>
+      </dl>
+      <p class="elegida__ruta" id="xml-carpeta"></p>
+      <p id="xml-resumen"></p>
+      <div class="acciones">
+        <button type="button" class="boton boton--secundario" id="abrir-salida">Abrir carpeta</button>
+      </div>
+      <div class="incidencias" id="xml-incidencias" hidden>
+        <h3 id="xml-incidencias-titulo">Cosas raras (se han saltado y se ha seguido)</h3>
+        <ul id="xml-incidencias-lista" aria-label="Cosas raras"></ul>
       </div>
     </section>
 

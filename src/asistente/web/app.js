@@ -7,7 +7,8 @@
   const formatoNumero = new Intl.NumberFormat("es-ES");
   const NOMBRES_TIPO = { video: "Vídeo", audio: "Audio", foto: "Fotos", otros: "Otros archivos" };
 
-  const estado = { carpeta: null, trabajo: null, sondeo: null, fallos: 0 };
+  const estado = { carpeta: null, trabajo: null, tipo: null, sondeo: null, fallos: 0 };
+  const TITULOS = { revisar: "Revisión", xml: "Creando el XML" };
 
   // ---------- API ----------
   async function api(metodo, ruta, cuerpo) {
@@ -58,7 +59,7 @@
   // ---------- Carpeta ----------
   // «otras»: cuántas carpetas más se soltaron a la vez (solo se usa la primera).
   async function recibirCarpeta(ruta, otras = 0) {
-    if (estado.trabajo) { anunciar("Espera a que termine la revisión o cancélala."); return; }
+    if (estado.trabajo) { anunciar("Espera a que termine el trabajo en marcha o cancélalo."); return; }
     ocultarAviso();
     const r = await api("POST", "/api/carpeta", { ruta: String(ruta || "") });
     if (!r.ok) {
@@ -75,10 +76,11 @@
     $("elegida-nota").hidden = !nota;
     $("elegida").hidden = false;
     $("resultado").hidden = true;
+    $("xml").hidden = true;
     $("trabajo").hidden = true;
     $("manual").hidden = true;
     anunciar(`Carpeta elegida: ${r.datos.nombre}. ${nota}`.trim());
-    $("revisar").focus();
+    $("crear-xml").focus();
   }
 
   async function elegirCarpeta() {
@@ -141,11 +143,19 @@
     window.clearTimeout(estado.sondeo);
     estado.sondeo = null;
     estado.trabajo = null;
+    estado.tipoTerminado = estado.tipo;
+    estado.tipo = null;
     $("cancelar").hidden = true;
     $("revisar").disabled = false;
+    $("crear-xml").disabled = false;
     $("elegir").disabled = false;
     pintarProgreso(info);
-    if (info.estado === "terminado") {
+    if (info.estado === "terminado" && estado.tipoTerminado === "xml") {
+      pintarXml(info);
+      const raros = info.incidencias.length ? ` ${info.incidencias.length} cosas raras anotadas.` : "";
+      anunciar(`XML creado con ${formatoNumero.format(info.resultado.clips)} vídeos.${raros}`);
+      $("xml-titulo").focus();
+    } else if (info.estado === "terminado") {
       pintarResultado(info);
       const raros = info.incidencias.length ? ` ${info.incidencias.length} cosas raras anotadas.` : "";
       anunciar(`Revisión terminada: ${formatoNumero.format(info.resultado.archivos)} archivos.${raros}`);
@@ -192,29 +202,58 @@
     }
   }
 
-  async function revisar() {
+  async function lanzar(tipo) {
     if (!estado.carpeta || estado.trabajo) return;
     ocultarAviso();
-    $("revisar").disabled = true;
-    $("elegir").disabled = true;
-    const r = await api("POST", "/api/trabajos", { tipo: "revisar", ruta: estado.carpeta });
+    for (const id of ["revisar", "crear-xml", "elegir"]) $(id).disabled = true;
+    const r = await api("POST", "/api/trabajos", { tipo, ruta: estado.carpeta });
     if (!r.ok) {
-      $("revisar").disabled = false;
-      $("elegir").disabled = false;
+      for (const id of ["revisar", "crear-xml", "elegir"]) $(id).disabled = false;
       const d = r.datos || {};
       mostrarAviso(d.mensaje || "No he podido empezar la revisión.", d.detalle || "");
       return;
     }
     estado.trabajo = r.datos.id;
+    estado.tipo = tipo;
+    $("trabajo-titulo").textContent = TITULOS[tipo];
     $("resultado").hidden = true;
+    $("xml").hidden = true;
     $("trabajo").hidden = false;
     $("cancelar").hidden = false;
     $("cancelar").disabled = false;
     pintarProgreso({ estado: "en_marcha", hecho: 0, total: null, texto: "Empezando…" });
-    anunciar("Revisando la carpeta…");
+    anunciar(tipo === "xml" ? "Creando el XML…" : "Revisando la carpeta…");
     $("cancelar").focus();
     estado.fallos = 0;
     programarConsulta(estado.trabajo);
+  }
+
+  function nombreDeArchivo(ruta) {
+    return String(ruta).split(/[\\/]/).pop();
+  }
+
+  function pintarXml(info) {
+    const r = info.resultado;
+    $("xml-archivo").textContent = nombreDeArchivo(r.xml);
+    $("fcpxml-archivo").textContent = nombreDeArchivo(r.fcpxml);
+    $("xml-carpeta").textContent = `Guardados en ${r.carpeta}`;
+    const partes = [`${formatoNumero.format(r.clips)} vídeos en la secuencia «Todo el material»`];
+    if (r.audios) partes.push(`${formatoNumero.format(r.audios)} de solo sonido en su bin`);
+    if (r.fotos) partes.push(`${formatoNumero.format(r.fotos)} fotos que no entran en el XML`);
+    $("xml-resumen").textContent = partes.join(" · ") + ".";
+    $("xml-incidencias-lista").replaceChildren(...info.incidencias.map((texto) => {
+      const li = document.createElement("li");
+      li.textContent = texto;
+      return li;
+    }));
+    $("xml-incidencias").hidden = info.incidencias.length === 0;
+    $("xml").hidden = false;
+  }
+
+  async function abrirSalida() {
+    const r = await api("POST", "/api/abrir-salida", {});
+    if (r.ok) anunciar("Abriendo la carpeta en el Explorador…");
+    else mostrarAviso("No he podido abrir la carpeta.", (r.datos && r.datos.detalle) || "");
   }
 
   async function cancelar() {
@@ -271,7 +310,9 @@
   // ---------- Enlaces ----------
   $("elegir").addEventListener("click", elegirCarpeta);
   $("manual").addEventListener("submit", (e) => { e.preventDefault(); recibirCarpeta($("ruta-manual").value); });
-  $("revisar").addEventListener("click", revisar);
+  $("revisar").addEventListener("click", () => lanzar("revisar"));
+  $("crear-xml").addEventListener("click", () => lanzar("xml"));
+  $("abrir-salida").addEventListener("click", abrirSalida);
   $("cancelar").addEventListener("click", cancelar);
   $("abrir-acerca").addEventListener("click", abrirAcerca);
   $("acerca").addEventListener("close", () => $("abrir-acerca").focus());

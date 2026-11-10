@@ -83,6 +83,8 @@ def test_recorrido_con_teclado(pagina, carpeta):
         orden.append(pagina.evaluate("document.activeElement.textContent.trim()"))
     assert orden == ["Saltar al contenido", "Acerca de", "Elegir carpeta…"]
     pagina.keyboard.press("Enter")  # Elegir carpeta…
+    expect(pagina.get_by_role("button", name="Crear XML")).to_be_focused()
+    pagina.keyboard.press("Tab")
     expect(pagina.get_by_role("button", name="Revisar carpeta")).to_be_focused()
     pagina.keyboard.press("Enter")  # Revisar carpeta
     expect(pagina.get_by_role("heading", name="Qué hay en la carpeta")).to_be_focused()
@@ -254,3 +256,46 @@ def test_soltar_varias_carpetas_avisa(pagina, carpeta):
         "Has soltado 3 carpetas y solo uso la primera. Para revisar otra, suéltala sola.")
     pagina.evaluate("r => window.asistente.recibirCarpeta(r, 0)", str(carpeta))
     expect(pagina.locator("#elegida-nota")).to_be_hidden()
+
+
+def test_crear_xml_con_teclado(pagina, muestras):
+    expect = sync_api.expect
+    pagina.evaluate("r => { window.__ruta = r; }", str(muestras))
+    for _ in range(3):
+        pagina.keyboard.press("Tab")
+    pagina.keyboard.press("Enter")  # Elegir carpeta…
+    expect(pagina.get_by_role("button", name="Crear XML")).to_be_focused()
+    pagina.keyboard.press("Enter")
+    titulo = pagina.get_by_role("heading", name="XML creado")
+    expect(titulo).to_be_focused(timeout=20000)
+    expect(pagina.locator("#anuncio")).to_contain_text("XML creado")
+
+
+def test_xml_resultado_y_abrir_carpeta(pagina, muestras, monkeypatch):
+    expect = sync_api.expect
+    abiertas = []
+    monkeypatch.setattr(servidor, "abrir_en_explorador", abiertas.append)
+    elegir(pagina, muestras)
+    pagina.get_by_role("button", name="Crear XML").click()
+    resultado = pagina.locator("#xml")
+    expect(resultado.get_by_role("heading", name="XML creado")).to_be_visible(timeout=20000)
+    expect(resultado).to_contain_text("Rodaje día 1 — Premiere y DaVinci.xml")
+    expect(resultado).to_contain_text("Rodaje día 1 — Final Cut y DaVinci.fcpxml")
+    expect(resultado).to_contain_text("Premiere Pro y DaVinci Resolve")
+    expect(resultado.get_by_role("list", name="Cosas raras")).to_contain_text("roto.mp4")
+    resultado.get_by_role("button", name="Abrir carpeta").click()
+    expect(pagina.locator("#anuncio")).to_contain_text("Abriendo la carpeta")
+    assert len(abiertas) == 1
+
+
+def test_xml_error_sin_videos(pagina, tmp_path):
+    expect = sync_api.expect
+    (tmp_path / "Notas").mkdir()
+    (tmp_path / "Notas" / "guion.txt").write_text("hola", encoding="utf-8")
+    elegir(pagina, tmp_path / "Notas")
+    pagina.get_by_role("button", name="Crear XML").click()
+    aviso = pagina.locator("#aviso")
+    expect(aviso).to_be_focused(timeout=10000)
+    expect(aviso).to_contain_text("No he encontrado vídeos en esta carpeta.")
+    expect(pagina.locator("#xml")).to_be_hidden()
+    expect(pagina.get_by_role("button", name="Crear XML")).to_be_enabled()
