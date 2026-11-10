@@ -30,45 +30,35 @@ cada fase: los fallos de empaquetado salen antes y son baratos de arreglar.
 - Herramientas externas en `tools/` dentro de la app: ffmpeg, ffprobe, exiftool +
   `exiftool_files/` **(v1)**. Buscar primero en `tools/`, luego en el PATH. `tools/`
   fuera de git (se descarga en el script de build y se comprueba su SHA-256).
-- Licencia de ffmpeg: **decidido: build LGPL** (p. ej. BtbN `ffmpeg-n*-win64-lgpl`
-  o `lgpl-shared`). Incluir su aviso de licencia en el instalador. Ver la tabla de
-  codificadores abajo: la LGPL **no trae libx264 ni libx265**.
+- Licencia de ffmpeg: **decidido (Fase C): build GPL como programa aparte.** En la
+  Fase 1 se fijó BtbN `win64-gpl-shared` rama 9.0 (`empaquetado/herramientas.json`,
+  con URL y SHA-256). `shared` porque ffmpeg y ffprobe comparten las DLL: 86 MB de
+  descarga en vez de 195 MB. `scripts/preparar_herramientas.py` lo deja en `tools/`
+  (sin ffplay) y copia su `LICENSE.txt` a `licencias/GPL-3.0.txt`;
+  `scripts/licencias.py` escribe `ffmpeg-AVISO.txt` (origen, versión, huellas y
+  dónde está el código fuente) y `terceros.txt`.
+- Obligaciones GPL: texto de la licencia + aviso en el instalador y "Acerca de", y
+  una copia del código fuente (ffmpeg del mismo commit + scripts de compilación de
+  BtbN, que fijan cada biblioteca) junto a cada instalador que se reparta.
 
-## Codificadores con ffmpeg LGPL
-Comprobado sobre la build GPL de este equipo (gyan 9.0.2) y las reglas de licencia:
-libx264 y libx265 son GPL, así que una build LGPL no los incluye. El resto sí.
+## Codificadores con ffmpeg GPL
+Comprobado con `tools/ffmpeg.exe -encoders` (BtbN n9.0.2, Fase 1): están `libx264`,
+`libx265`, `h264_nvenc`, `hevc_nvenc`, `h264_qsv`, `hevc_qsv`, `h264_amf`, `hevc_amf`.
 
-| Uso | Codificador | ¿En LGPL? | ¿Sin NVIDIA? |
-|---|---|---|---|
-| Proxy | `prores_ks` (ProRes Proxy) | Sí (nativo de ffmpeg) | Sí, CPU |
-| Proxy | `h264_nvenc` | Sí | No |
-| Proxy | `libx264` | **No** | — |
-| VFR→CFR | `hevc_nvenc` | Sí | No |
-| VFR→CFR | `libx265` | **No** | — |
-| Alternativas | `hevc_qsv`/`h264_qsv` (Intel), `hevc_amf`/`h264_amf` (AMD) | Sí | Solo si hay esa GPU/iGPU |
-| Alternativas | `h264_mf`/`hevc_mf` (Media Foundation de Windows) | Sí | H.264 sí (Windows lo trae); HEVC depende de las "Extensiones HEVC" o de GPU |
-| Alternativas | `dnxhd` (DNxHR), `prores_ks` 422 | Sí | Sí, CPU |
+| Uso | Orden recomendado (el primero que funcione, probado una vez y guardado) |
+|---|---|
+| Proxies | `h264_nvenc` → `h264_qsv` → `h264_amf` → `libx264` (CPU, siempre disponible) |
+| VFR→CFR | `hevc_nvenc` → `hevc_qsv` → `hevc_amf` → `libx264` (8 bits) / `libx265` (10 bits/HDR) |
 
-**Orden recomendado (se elige probando cada uno una vez y guardando el resultado):**
-- **Proxies:** `h264_nvenc` → `h264_qsv` → `h264_amf` → `prores_ks` perfil Proxy
-  (CPU, siempre disponible; archivos algo mayores pero ligeros para montar).
-  `h264_mf` queda como opción, pero su calidad/control es pobre.
-- **VFR→CFR:** `hevc_nvenc` → `hevc_qsv` → `hevc_amf` → `prores_ks` 422 HQ por CPU
-  (siempre funciona, máxima compatibilidad con Premiere, pero ~25× el tamaño del
-  original). En ese último caso, avisar del espacio necesario antes de empezar.
-  10 bits/HDR: `hevc_qsv`/`hevc_amf` admiten `main10` en GPUs recientes; ProRes ya es
-  de 10 bits.
-- Un PC sin ninguna GPU (raro: casi todos los Intel llevan iGPU con Quick Sync) cae
-  siempre en ProRes. Si eso resultara un problema real, la alternativa sería llevar
-  un ffmpeg GPL como programa aparte, que tiene obligaciones de licencia similares
-  (aviso + oferta del código fuente de ffmpeg) — decisión del usuario.
-- Test obligatorio del build: `ffmpeg -encoders` del ffmpeg empaquetado debe contener
-  `prores_ks`, `h264_nvenc`, `hevc_nvenc`, `h264_qsv`, `hevc_qsv`, `h264_amf`,
-  `hevc_amf`.
+- ProRes deja de ser necesario: con libx264/libx265 el archivo ocupa parecido al
+  original en vez de ~25 veces más.
+- Test obligatorio del build: `ffmpeg -encoders` del ffmpeg empaquetado contiene los
+  ocho de arriba.
 - Módulos que se cargan dinámicamente (perfiles de cámara, plugins internos) necesitan
   lista explícita o `hiddenimports` **(v1: lista `MODULOS`)**.
-- Datos de usuario: ajustes, modelos, CUDA y log en `%APPDATA%\<App>` **(v1)**. Nunca
-  escribir dentro de la carpeta de instalación.
+- Datos de usuario: ajustes, modelos, CUDA y log en `%APPDATA%\AsistenteMontajeV2`.
+  **Ojo:** `%APPDATA%\AsistenteMontaje` es de la v1 y no se toca. Nunca escribir
+  dentro de la carpeta de instalación.
 - Probar siempre con el proyecto y el material en rutas con espacios, tildes, `ñ`, `º`
   y en otra unidad (D:, disco externo, unidad de red).
 

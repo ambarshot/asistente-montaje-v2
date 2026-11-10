@@ -240,7 +240,8 @@ de BtbN (rama 9.0) · tokens de Hallmark, tema Midnight, ámbito "app".
   `X-Clave` con la clave de sesión.
 - La lógica nunca abre, mueve ni modifica archivos del material: el trabajo de prueba
   solo lista y lee tamaños (`os.scandir` + `stat`).
-- Datos de usuario en `%APPDATA%\AsistenteMontaje` (o en `ASISTENTE_DATOS` si está
+- Datos de usuario en `%APPDATA%\AsistenteMontajeV2` (la v1 usa `AsistenteMontaje`: no
+  tocarla) (o en `ASISTENTE_DATOS` si está
   definida, para tests). Nunca en la carpeta de instalación.
 - Textos al usuario en español sencillo: qué ha pasado / qué hacer / detalle plegado.
 - CSS: solo tokens (`tokens.css`); primera línea, el sello de Hallmark.
