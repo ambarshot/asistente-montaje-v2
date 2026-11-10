@@ -90,3 +90,9 @@ def test_union_ntfs_en_bucle_es_incidencia(tmp_path):
     resultado = inventario.revisar_carpeta(ctx, raiz)
     assert resultado["por_tipo"]["video"]["archivos"] == 1
     assert any("bucle" in aviso for aviso in ctx.avisos)
+
+
+@pytest.mark.parametrize("nombre", ["00001.MTS", "C0001.MXF", "a.MOV", "a.mp4", "a.M4V", "a.mpg", "a.mpeg",
+                                    "a.3gp", "a.m2ts", "a.webm", "a.wmv", "a.MOD", "a.ts"])
+def test_formatos_de_video_reconocidos(nombre):
+    assert inventario.tipo_de(nombre) == "video"

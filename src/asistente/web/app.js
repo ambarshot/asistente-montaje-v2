@@ -152,7 +152,7 @@
     pintarProgreso(info);
     if (info.estado === "terminado" && estado.tipoTerminado === "xml") {
       pintarXml(info);
-      const raros = info.incidencias.length ? ` ${info.incidencias.length} cosas raras anotadas.` : "";
+      const raros = info.incidencias.length ? ` ${info.incidencias.length} cosas a revisar.` : "";
       anunciar(`XML creado con ${formatoNumero.format(info.resultado.clips)} vídeos.${raros}`);
       $("xml-titulo").focus();
     } else if (info.estado === "terminado") {
@@ -210,7 +210,8 @@
     if (!r.ok) {
       for (const id of ["revisar", "crear-xml", "elegir"]) $(id).disabled = false;
       const d = r.datos || {};
-      mostrarAviso(d.mensaje || "No he podido empezar la revisión.", d.detalle || "");
+      mostrarAviso(d.mensaje || (tipo === "xml" ? "No he podido empezar a crear el XML."
+        : "No he podido empezar la revisión."), d.detalle || "");
       return;
     }
     estado.trabajo = r.datos.id;

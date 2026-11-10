@@ -22,11 +22,8 @@ def test_marcas_de_prueba_en_xml():
 
     maestro = next(c for c in raiz.iter("clip") if c.findtext("name") == "A001.mp4")
     marcas = maestro.findall("marker")
-    assert len(marcas) == 4
-    assert marcas[0].find("color") is None and marcas[0].find("pproColor") is None
-    assert marcas[1].find("color") is not None and marcas[1].find("pproColor") is None
-    assert marcas[2].find("color") is None and marcas[2].find("pproColor") is not None
-    assert marcas[3].find("color") is not None and marcas[3].find("pproColor") is not None
+    assert [m.findtext("pproColor") for m in marcas] == [None, "4281740498", "4294741314"]
+    assert (marcas[2].findtext("in"), marcas[2].findtext("out")) == ("75", "100")
 
     sub = next(c for c in raiz.iter("clip") if c.findtext("ismasterclip") == "FALSE")
     assert (sub.findtext("in"), sub.findtext("out")) == ("50", "125")  # 3 s desde el segundo 2

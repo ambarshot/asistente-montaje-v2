@@ -52,7 +52,7 @@ def test_rate_ntsc(raiz):
 
 def test_end_menos_start_igual_out_menos_in(raiz):
     items = raiz.findall(".//sequence//clipitem")
-    assert len(items) == 6  # 3 vídeos + su audio
+    assert len(items) == 9  # 3 vídeos + su audio estéreo en dos pistas, como lo exporta Premiere
     for item in items:
         valores = [int(item.findtext(k)) for k in ("start", "end", "in", "out")]
         assert all(v >= 0 for v in valores)
@@ -119,26 +119,77 @@ def test_tc_df(raiz):
 def test_enlace_video_audio(raiz):
     video = raiz.find(".//sequence/media/video/track/clipitem")
     refs = [l.findtext("linkclipref") for l in video.findall("link")]
-    assert len(refs) == 2 and video.get("id") in refs
-    audio = next(c for c in raiz.iter("clipitem") if c.get("id") == refs[1])
-    assert audio.findtext("sourcetrack/mediatype") == "audio"
+    assert len(refs) == 3 and video.get("id") in refs  # vídeo + canal izquierdo + canal derecho
+    audios = [next(c for c in raiz.iter("clipitem") if c.get("id") == ref) for ref in refs[1:]]
+    assert [a.findtext("sourcetrack/trackindex") for a in audios] == ["1", "2"]
+    assert all(a.get("premiereChannelType") == "stereo" for a in audios)
+    for clipitem in [video, *audios]:
+        assert [l.findtext("linkclipref") for l in clipitem.findall("link")] == refs
 
 
-def test_marcadores_y_colores():
+def test_marcadores_y_colores_reales_de_premiere():
+    """Valores leídos de un XML exportado por Premiere 26.3: solo <pproColor>; el verde va sin color."""
     p = proyecto_base()
     clip = p.bins[0].hijos[0].hijos[0]
-    clip.marcadores.append(Marcador("Rojo FCP", "c", 10, -1, "rojo", "fcp"))
-    clip.marcadores.append(Marcador("Rojo PPro", "", 20, 30, "rojo", "ppro"))
+    clip.marcadores.append(Marcador("Rojo", "c", 10, -1, "rojo"))
+    clip.marcadores.append(Marcador("Azul", "", 20, 30, "azul"))
+    clip.marcadores.append(Marcador("Verde", "", 40, color="verde"))
+    clip.marcadores.append(Marcador("Sin color", "", 50))
     p.secuencias[0].marcadores.append(Marcador("Secuencia", entrada=5))
     p.secuencias[0].items[0].marcadores.append(Marcador("En el clip", entrada=3))
     raiz = ET.fromstring(escribir_xmeml(p))
     maestro = next(c for c in raiz.iter("clip") if c.findtext("name") == clip.nombre)
-    m1, m2 = maestro.findall("marker")
-    assert (m1.findtext("in"), m1.findtext("out")) == ("10", "-1")
-    assert m1.find("color/red").text == "210" and m1.find("pproColor") is None
-    assert m2.find("color") is None and m2.findtext("pproColor") == "4281740498"
+    rojo, azul, verde, sin_color = maestro.findall("marker")
+    assert (rojo.findtext("in"), rojo.findtext("out")) == ("10", "-1")
+    assert rojo.findtext("pproColor") == "4281740498"
+    assert azul.findtext("pproColor") == "4294741314"
+    assert verde.find("pproColor") is None and sin_color.find("pproColor") is None
+    assert [e.tag for e in rojo] == ["comment", "name", "in", "out", "pproColor"]
+    assert list(raiz.iter("color")) == []  # Premiere nunca escribe <color> en un marcador
     assert raiz.find(".//sequence/marker/name").text == "Secuencia"
     assert raiz.find(".//sequence//clipitem/marker/name").text == "En el clip"
+
+
+def test_secuencia_con_la_forma_que_exporta_premiere(raiz):
+    seq = raiz.find(".//sequence")
+    assert seq.get("explodedTracks") == "true"
+    assert [e.tag for e in seq] == ["uuid", "duration", "rate", "name", "media", "timecode"]
+    assert len(seq.findtext("uuid")) == 36
+    for pista in seq.iter("track"):
+        assert pista.findtext("enabled") == "TRUE" and pista.findtext("locked") == "FALSE"
+        assert [e.tag for e in pista][-2:] in (["enabled", "locked"], ["locked", "outputchannelindex"])
+    pistas_audio = seq.findall("media/audio/track")
+    assert [p.findtext("outputchannelindex") for p in pistas_audio] == ["1", "2"]
+    assert [p.get("premiereTrackType") for p in pistas_audio] == ["Stereo", "Stereo"]
+    assert [p.get("currentExplodedTrackIndex") for p in pistas_audio] == ["0", "1"]
+    assert [g.findtext("index") for g in seq.findall("media/audio/outputs/group")] == ["1", "2"]
+    item = seq.find("media/video/track/clipitem")
+    assert [e.tag for e in item][:11] == ["masterclipid", "name", "enabled", "duration", "rate", "start",
+                                          "end", "in", "out", "pproTicksIn", "pproTicksOut"]
+    assert item.findtext("pproTicksOut") == str(100 * 10160640000)  # 100 fotogramas a 25 fps
+
+
+def test_uuid_estable_y_distinto_por_secuencia():
+    a = ET.fromstring(escribir_xmeml(proyecto_base())).findtext(".//sequence/uuid")
+    b = ET.fromstring(escribir_xmeml(proyecto_base())).findtext(".//sequence/uuid")
+    assert a == b
+
+
+def test_clip_mono_va_en_una_sola_pista():
+    p = construir_proyecto([ficha("D:/a/mono.mp4", canales=1)], "x")
+    raiz = ET.fromstring(escribir_xmeml(p))
+    audio = raiz.findall(".//sequence/media/audio/track/clipitem")
+    assert len(audio) == 1 and audio[0].get("premiereChannelType") == "mono"
+    assert len(raiz.find(".//sequence/media/video/track/clipitem").findall("link")) == 2
+
+
+def test_clip_maestro_con_la_forma_de_premiere(raiz):
+    maestro = next(c for c in raiz.iter("clip"))
+    assert [e.tag for e in maestro] == ["masterclipid", "ismasterclip", "duration", "rate", "in", "out",
+                                        "name", "media"]
+    assert len(maestro.findall("media/audio/track")) == 2
+    interno = maestro.find("media/video/track/clipitem")
+    assert interno.findtext("masterclipid") == maestro.get("id")
 
 
 def test_subclip():

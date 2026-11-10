@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-10 (Fase 2 terminada; falta la prueba real en Premiere y DaVinci)_
+_Última actualización: 2026-11-10 (Fase 2 probada en Premiere 27.0; pendientes abajo)_
 
 ## Fase 2 — XML cuanto antes: qué hay
 - Botón **Crear XML** tras elegir carpeta: lee la carpeta con ffprobe (sin copiar ni
@@ -10,36 +10,43 @@ _Última actualización: 2026-11-10 (Fase 2 terminada; falta la prueba real en P
 - Se guardan en `Documentos\Asistente de montaje\XML\` (plan B mientras no haya
   proyectos; en la Fase 3 irán a la subcarpeta `XML` del proyecto). Nunca dentro del
   material y nunca se sobrescribe un XML anterior (añade " (2)").
-- Lo raro (archivo roto, vídeo de fps variable…) se apunta en "Cosas raras" y se sigue.
+- **Formatos de vídeo que se leen:** MP4, MOV, M4V, MXF, MTS/M2TS (AVCHD), MPG, 3GP, AVI,
+  MKV y otros menos comunes (probados con archivos reales: MTS, MXF, MPG, 3GP, M4V).
+- **Nada se salta en silencio:** lo que no se puede leer y lo que no es vídeo ni sonido
+  sale en "Cosas a revisar" (lo segundo, en una línea agrupada por tipo de archivo).
 - Las fotos se cuentan pero no entran en el XML. El sonido suelto (grabadora) va a su
   bin, no a la secuencia (la sincronía es la Fase 5).
 - Formato de la secuencia: el más repetido; `construir_proyecto` ya acepta el formato
   del perfil (los perfiles llegan en la Fase 4).
-- 173 pruebas automáticas pasan. Revisión final de código hecha y arreglada.
-- Instalador: `dist\instalador\AsistenteMontaje-0.2.0-instalador.exe`.
-- **XML de prueba** (las 9 comprobaciones): `pruebas-xml\Prueba XML — Premiere y DaVinci.xml`
-  y `pruebas-xml\Prueba XML — Final Cut y DaVinci.fcpxml`, con sus muestras en
-  `pruebas-xml\Prueba XML ñ á º\`. Se regeneran con
-  `.venv\Scripts\python scripts\xml_de_prueba.py`.
+- Marcadores con los colores reales de Premiere: rojo y azul; el verde va sin color.
+- 193 pruebas automáticas pasan. Instalador: `dist\instalador\AsistenteMontaje-0.2.0-instalador.exe`.
 
-## Pendiente de el autor: la prueba real (pasos en el último mensaje de la Fase 2)
-Importar el XML de prueba en Premiere y en DaVinci y contar el resultado de cada
-comprobación; exportar desde Premiere un XML con marcadores de 3 colores y dejarlo en
-`pruebas-xml\colores-premiere.xml`. Con eso se apunta lo confirmado en la skill
-`premiere-xml` ("Comprobado en editores") y se ajustan los colores de marcador.
+## Probado por el autor
+- **Premiere 27.0:** el XML de prueba importa sin errores y las 13 comprobaciones están
+  bien (bins con ñ, marcadores y colores, subclip, vertical, fps mezclados, timecode).
+- **Premiere 26.3:** rechazaba ese mismo XML ("El proyecto parece dañado"). No se pudo
+  acotar la causa: se actualizó a la 27.0 antes de probar los XML numerados.
 
-### Dudas que resuelve esa prueba
-- ¿Qué forma de color de marcador lee Premiere (`<color>`, `<pproColor>` o ninguna)?
-- Clips de otros fps en la secuencia (B001 a 29,97 en secuencia a 25): ¿duración correcta?
-- ¿Vertical del iPhone se ve de pie? ¿Subclip correcto? ¿DaVinci lee el FCPXML (eventos
-  como bins, marcadores de secuencia puestos en el clip)?
+## Pendiente de probar (por orden de importancia)
+1. **Volver a importar en Premiere 27.0 el XML nuevo** (`C:\prueba\7-completo.xml` o
+   `pruebas-xml\Prueba XML — Premiere y DaVinci.xml`). Después de la prueba se cambió la
+   forma del XML para parecerse al que exporta Premiere (por la 26.x): ese formato nuevo
+   **todavía no lo ha importado nadie**. Mirar sobre todo que suena y que los marcadores
+   salen verde / rojo / azul.
+2. **Premiere 26.x** (PC del instituto o de un compañero): importar, cada uno en un
+   proyecto nuevo, `C:\prueba\1-un-clip.xml` … `7-completo.xml` (y `A`, `B` si falla el 1).
+   Si alguno falla, probar también `0-formato-antiguo-rechazado-por-26.3.xml` y apuntar el
+   primero que falla. Se regeneran con `.venv\Scripts\python scripts\xml_diagnostico.py`.
+3. **DaVinci Resolve:** sin probar (ni el .xml ni el .fcpxml).
+Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en editores".
 
 ## Detalles menores aplazados (revisión final de la Fase 2)
 - FCPXML: archivos de solo sonido con duración que no cae en borde de fotograma.
-- Extensiones de vídeo poco comunes (.m4v .mpg .webm .3gp .mod .wmv) se ignoran sin aviso.
 - Un nombre de archivo con caracteres Unicode "rotos" podría tumbar la escritura del XML.
-- El título "Cosas raras (se han saltado…)" no encaja con el aviso de fps variable.
-- Si falla el arranque de "Crear XML", el mensaje dice "la revisión".
+- Audio de más de 2 canales (grabadoras, MXF con varias pistas mono): en la secuencia
+  solo entra la primera pista (mono o estéreo). Se tratará en la Fase 5.
+- Colores de marcador que faltan (naranja, amarillo…): hay que leerlos de un XML
+  exportado por Premiere antes de usarlos (Fase 7).
 
 ## Decisiones tomadas sin ti (Fase 1)
 - **Carpeta de datos `AsistenteMontajeV2`**: la v1 ya usa `%APPDATA%\AsistenteMontaje`
@@ -102,11 +109,9 @@ comprobación; exportar desde Premiere un XML con marcadores de 3 colores y deja
 ## Problemas abiertos
 - **GPL completa antes de repartir:** guardar el código fuente de x264/x265 y demás
   bibliotecas de ffmpeg junto al instalador (decisión de el autor, ver arriba).
-- XML: pendiente la prueba real en Premiere y DaVinci (colores de marcador, subclip,
-  fps mezclados, vertical). Ver arriba.
+- XML: pendiente Premiere 26.x, DaVinci y reimportar el formato nuevo en la 27.0 (arriba).
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).
 
 ## Siguiente paso concreto
-Con el resultado de la prueba de el autor: apuntar lo confirmado en `premiere-xml`,
-ajustar colores de marcador si hace falta y empezar la **Fase 3 — Importar de verdad**
-con su plan detallado.
+**Fase 3 — Importar de verdad**, empezando por su plan detallado. Antes, si el autor puede,
+el pendiente 1 de arriba (reimportar el XML nuevo en Premiere 27.0: son dos minutos).

@@ -21,8 +21,7 @@ class Marcador:
     comentario: str = ""
     entrada: int = 0
     salida: int = -1            # -1 = marcador de un solo punto
-    color: str | None = None    # nombre de COLORES en los escritores ("rojo", "verde"…)
-    codificacion_color: str = "ambas"   # "fcp" (<color>), "ppro" (<pproColor>) o "ambas"
+    color: str | None = None    # "rojo" o "azul"; None o "verde" = el verde por defecto del editor
 
 
 @dataclass

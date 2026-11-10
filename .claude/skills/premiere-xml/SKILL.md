@@ -9,12 +9,11 @@ La app no depende de ningún editor: entrega un XML que el montador importa. Si 
 está mal, el editor suele fallar en silencio (clips offline, desfase de fotogramas,
 audio mudo), así que la corrección se demuestra con tests y con una importación real.
 
-> **Estado:** la v1 llegó a generar **un XML de prueba para Premiere** (sin commit; el
-> script se conserva en `references/v1_xml_prueba.py`, el XML se perdió). Probaba
-> marcadores de clip y de secuencia, colores de marcador, un subclip, una ruta con
-> tildes y una secuencia vertical 2160x3840 a 30 fps. **El resultado en Premiere no
-> quedó documentado**: nada de esto está confirmado. Cuando una importación real
-> confirme o desmienta algo, apúntalo en "Comprobado en editores".
+> **Estado (2026-11-10):** la v2 genera el XML (`src/asistente/xmeml.py`, `fcpxml.py`) y
+> ya hay una prueba real en **Premiere 27.0** (todo bien) y un rechazo en **Premiere
+> 26.3**. Lo confirmado y lo pendiente está en "Comprobado en editores" (al final):
+> léelo antes de tocar el escritor. Cuando otra importación real confirme o desmienta
+> algo, apúntalo ahí. El script de la v1 sigue en `references/v1_xml_prueba.py`.
 
 ## Qué formato usar
 - **FCP7 XML (xmeml v4)**: formato principal. Lo importan Premiere, DaVinci y (según
@@ -55,7 +54,8 @@ audio mudo), así que la corrección se demuestra con tests y con una importaci�
   exactamente; ver `medios-camaras`).
 - OTIO (OpenTimelineIO) se descartó: añade dependencia y no resuelve lo específico
   de Premiere.
-- Color de marcador sin confirmar. **Plan B** si Premiere no lo importa: prefijo en
+- Color de marcador: **confirmado** (ver "Comprobado en editores"); el plan B ya no
+  hace falta. Era: si Premiere no lo importa, prefijo en
   el nombre del marcador (`[IMAGEN] …`, `[SONIDO] …`).
 - Clip de iPhone: `channelcount 2` (se había puesto 6 y se corrigió: Premiere no ve
   la pista espacial).
@@ -88,4 +88,47 @@ sale offline. 6. La secuencia suena. 7. La secuencia es 2160×3840 a 30 fps.
   aquí abajo.
 
 ## Comprobado en editores
-- (vacío: rellenar tras cada prueba real con versión del editor y resultado)
+### Premiere Pro 27.0 — importa bien (2026-11-10, formato "antiguo" de la v2)
+XML de prueba de `scripts/xml_de_prueba.py` con `<project>` + bins + clips maestros +
+2 secuencias. Importó sin errores y el autor dio por buenas las 13 comprobaciones:
+- Bins con ñ, tildes y º; ningún clip offline (`pathurl` `file://localhost/C%3A/...`).
+- Marcadores de clip (bin), de secuencia y en un clip de la línea de tiempo.
+- Subclip con `<subclipinfo>` (3 s desde el segundo 2).
+- Secuencia vertical 2160×3840 a 30 fps; secuencia "Todo el material" a 25 fps.
+- Clip a 29,97 en secuencia a 25 con `clipitem` en el `rate` de la secuencia e in/out
+  en fotogramas de la secuencia: duración correcta, sin negro.
+- Timecode de origen (25 NDF y 29,97 DF), vídeo vertical con rotación, sonido.
+- Colores: se vieron bien `<color>` RGBA (rojo), `<pproColor>` y los dos a la vez.
+También importaron sueltos: un clip maestro sin bins, una `<sequence>` directamente
+bajo `<xmeml>` y un `<clip>` sin `<project>`.
+
+### Colores de marcador reales (leídos de un XML exportado por Premiere 26.3)
+Premiere **solo escribe `<pproColor>`** (entero ABGR sin signo) y nunca `<color>`:
+- Rojo: `4281740498` (la suposición de la v1 era correcta).
+- Azul: `4294741314`.
+- Verde: es el color por defecto → el marcador va **sin** etiqueta de color.
+Los demás colores (naranja, amarillo, blanco, cian, morado…) no se han leído todavía:
+para añadir uno, exportar desde Premiere un marcador de ese color y copiar el número.
+El archivo de referencia está en `pruebas-xml/colores-premiere.xml` (no va a git).
+
+### Premiere Pro 26.3 — RECHAZÓ el formato antiguo; causa sin confirmar
+El mismo XML que la 27.0 importa daba en la 26.3 "Error al importar archivo… El
+proyecto parece dañado y no se puede abrir" (falla al convertir el XML en .prproj; el
+nombre del archivo no influye). No se pudo acotar: el autor actualizó a la 27.0 antes de
+probar los XML numerados. Sospechosos, sin demostrar: `<color>` dentro de `<marker>`,
+los clips maestros/subclip con `clipitem` mínimos, o un fallo propio de la 26.3.
+**Respuesta (sin probar en 26.x):** el escritor imita ahora lo que exporta Premiere:
+orden `uuid, duration, rate, name, media, timecode, marker`; pistas con
+`<enabled>`/`<locked>`; audio estéreo en dos pistas (`premiereTrackType="Stereo"`,
+`outputchannelindex`, `premiereChannelType`, `<outputs>`); `pproTicksIn/Out`
+(254016000000 ticks por segundo); solo `<pproColor>`.
+**Pendiente:** (1) volver a importar el formato nuevo en la 27.0 para confirmar que
+sigue entrando; (2) probar en un PC con 26.x los XML numerados de
+`scripts/xml_diagnostico.py` (1 a 7, A y B) y el antiguo
+`0-formato-antiguo-rechazado-por-26.3.xml`, y apuntar aquí el primero que falle.
+
+### DaVinci Resolve — sin probar
+Ni el XML FCP7 ni el FCPXML. Dudas: ¿trae las dos secuencias?, ¿los eventos del
+FCPXML salen como bins?, marcadores de secuencia (en FCPXML van en el clip).
+
+### FilmCraft y Final Cut — sin probar

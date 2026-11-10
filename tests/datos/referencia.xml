@@ -10,10 +10,9 @@
           <bin>
             <name>Sony ILME-FX3</name>
             <children>
-              <clip id="masterclip-1">
+              <clip id="masterclip-1" explodedTracks="true">
                 <masterclipid>masterclip-1</masterclipid>
                 <ismasterclip>TRUE</ismasterclip>
-                <name>C0001.MP4</name>
                 <duration>100</duration>
                 <rate>
                   <timebase>25</timebase>
@@ -21,11 +20,17 @@
                 </rate>
                 <in>-1</in>
                 <out>-1</out>
+                <name>C0001.MP4</name>
                 <media>
                   <video>
                     <track>
                       <clipitem id="masterclip-1-v">
+                        <masterclipid>masterclip-1</masterclipid>
                         <name>C0001.MP4</name>
+                        <rate>
+                          <timebase>25</timebase>
+                          <ntsc>FALSE</ntsc>
+                        </rate>
                         <file id="file-1">
                           <name>C0001.MP4</name>
                           <pathurl>file://localhost/D%3A/Rodaje%20d%C3%ADa%201/Tarjeta%20A/C0001.MP4</pathurl>
@@ -67,26 +72,53 @@
                           </media>
                         </file>
                       </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
                     </track>
                   </video>
                   <audio>
-                    <track>
-                      <clipitem id="masterclip-1-a">
+                    <track premiereTrackType="Stereo" currentExplodedTrackIndex="0" totalExplodedTrackCount="2">
+                      <clipitem id="masterclip-1-a1" premiereChannelType="stereo">
+                        <masterclipid>masterclip-1</masterclipid>
                         <name>C0001.MP4</name>
+                        <rate>
+                          <timebase>25</timebase>
+                          <ntsc>FALSE</ntsc>
+                        </rate>
                         <file id="file-1" />
                         <sourcetrack>
                           <mediatype>audio</mediatype>
                           <trackindex>1</trackindex>
                         </sourcetrack>
                       </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
+                      <outputchannelindex>1</outputchannelindex>
+                    </track>
+                    <track premiereTrackType="Stereo" currentExplodedTrackIndex="1" totalExplodedTrackCount="2">
+                      <clipitem id="masterclip-1-a2" premiereChannelType="stereo">
+                        <masterclipid>masterclip-1</masterclipid>
+                        <name>C0001.MP4</name>
+                        <rate>
+                          <timebase>25</timebase>
+                          <ntsc>FALSE</ntsc>
+                        </rate>
+                        <file id="file-1" />
+                        <sourcetrack>
+                          <mediatype>audio</mediatype>
+                          <trackindex>2</trackindex>
+                        </sourcetrack>
+                      </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
+                      <outputchannelindex>2</outputchannelindex>
                     </track>
                   </audio>
                 </media>
               </clip>
-              <clip id="masterclip-2">
+              <clip id="masterclip-2" explodedTracks="true">
                 <masterclipid>masterclip-2</masterclipid>
                 <ismasterclip>TRUE</ismasterclip>
-                <name>C0001.MP4</name>
                 <duration>100</duration>
                 <rate>
                   <timebase>25</timebase>
@@ -94,11 +126,17 @@
                 </rate>
                 <in>-1</in>
                 <out>-1</out>
+                <name>C0001.MP4</name>
                 <media>
                   <video>
                     <track>
                       <clipitem id="masterclip-2-v">
+                        <masterclipid>masterclip-2</masterclipid>
                         <name>C0001.MP4</name>
+                        <rate>
+                          <timebase>25</timebase>
+                          <ntsc>FALSE</ntsc>
+                        </rate>
                         <file id="file-2">
                           <name>C0001.MP4</name>
                           <pathurl>file://localhost/D%3A/Rodaje%20d%C3%ADa%201/Tarjeta%20B/C0001.MP4</pathurl>
@@ -140,26 +178,53 @@
                           </media>
                         </file>
                       </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
                     </track>
                   </video>
                   <audio>
-                    <track>
-                      <clipitem id="masterclip-2-a">
+                    <track premiereTrackType="Stereo" currentExplodedTrackIndex="0" totalExplodedTrackCount="2">
+                      <clipitem id="masterclip-2-a1" premiereChannelType="stereo">
+                        <masterclipid>masterclip-2</masterclipid>
                         <name>C0001.MP4</name>
+                        <rate>
+                          <timebase>25</timebase>
+                          <ntsc>FALSE</ntsc>
+                        </rate>
                         <file id="file-2" />
                         <sourcetrack>
                           <mediatype>audio</mediatype>
                           <trackindex>1</trackindex>
                         </sourcetrack>
                       </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
+                      <outputchannelindex>1</outputchannelindex>
+                    </track>
+                    <track premiereTrackType="Stereo" currentExplodedTrackIndex="1" totalExplodedTrackCount="2">
+                      <clipitem id="masterclip-2-a2" premiereChannelType="stereo">
+                        <masterclipid>masterclip-2</masterclipid>
+                        <name>C0001.MP4</name>
+                        <rate>
+                          <timebase>25</timebase>
+                          <ntsc>FALSE</ntsc>
+                        </rate>
+                        <file id="file-2" />
+                        <sourcetrack>
+                          <mediatype>audio</mediatype>
+                          <trackindex>2</trackindex>
+                        </sourcetrack>
+                      </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
+                      <outputchannelindex>2</outputchannelindex>
                     </track>
                   </audio>
                 </media>
               </clip>
-              <clip id="masterclip-3">
+              <clip id="masterclip-3" explodedTracks="true">
                 <masterclipid>masterclip-3</masterclipid>
                 <ismasterclip>TRUE</ismasterclip>
-                <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
                 <duration>100</duration>
                 <rate>
                   <timebase>30</timebase>
@@ -167,11 +232,17 @@
                 </rate>
                 <in>-1</in>
                 <out>-1</out>
+                <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
                 <media>
                   <video>
                     <track>
                       <clipitem id="masterclip-3-v">
+                        <masterclipid>masterclip-3</masterclipid>
                         <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
+                        <rate>
+                          <timebase>30</timebase>
+                          <ntsc>TRUE</ntsc>
+                        </rate>
                         <file id="file-3">
                           <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
                           <pathurl>file://localhost/D%3A/Rodaje%20d%C3%ADa%201/A%C3%B1o%202%C2%BA%20%C3%B1%20%26%20c%C3%ADa/Toma%20%C2%ABbuena%C2%BB%20%26%20%3C2%3E%20%F0%9F%8E%AC.mov</pathurl>
@@ -213,18 +284,46 @@
                           </media>
                         </file>
                       </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
                     </track>
                   </video>
                   <audio>
-                    <track>
-                      <clipitem id="masterclip-3-a">
+                    <track premiereTrackType="Stereo" currentExplodedTrackIndex="0" totalExplodedTrackCount="2">
+                      <clipitem id="masterclip-3-a1" premiereChannelType="stereo">
+                        <masterclipid>masterclip-3</masterclipid>
                         <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
+                        <rate>
+                          <timebase>30</timebase>
+                          <ntsc>TRUE</ntsc>
+                        </rate>
                         <file id="file-3" />
                         <sourcetrack>
                           <mediatype>audio</mediatype>
                           <trackindex>1</trackindex>
                         </sourcetrack>
                       </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
+                      <outputchannelindex>1</outputchannelindex>
+                    </track>
+                    <track premiereTrackType="Stereo" currentExplodedTrackIndex="1" totalExplodedTrackCount="2">
+                      <clipitem id="masterclip-3-a2" premiereChannelType="stereo">
+                        <masterclipid>masterclip-3</masterclipid>
+                        <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
+                        <rate>
+                          <timebase>30</timebase>
+                          <ntsc>TRUE</ntsc>
+                        </rate>
+                        <file id="file-3" />
+                        <sourcetrack>
+                          <mediatype>audio</mediatype>
+                          <trackindex>2</trackindex>
+                        </sourcetrack>
+                      </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
+                      <outputchannelindex>2</outputchannelindex>
                     </track>
                   </audio>
                 </media>
@@ -234,10 +333,9 @@
           <bin>
             <name>ZOOM F3</name>
             <children>
-              <clip id="masterclip-4">
+              <clip id="masterclip-4" explodedTracks="true">
                 <masterclipid>masterclip-4</masterclipid>
                 <ismasterclip>TRUE</ismasterclip>
-                <name>ZOOM0001.WAV</name>
                 <duration>100</duration>
                 <rate>
                   <timebase>25</timebase>
@@ -245,11 +343,17 @@
                 </rate>
                 <in>-1</in>
                 <out>-1</out>
+                <name>ZOOM0001.WAV</name>
                 <media>
                   <audio>
-                    <track>
-                      <clipitem id="masterclip-4-a">
+                    <track premiereTrackType="Stereo" currentExplodedTrackIndex="0" totalExplodedTrackCount="2">
+                      <clipitem id="masterclip-4-a1" premiereChannelType="stereo">
+                        <masterclipid>masterclip-4</masterclipid>
                         <name>ZOOM0001.WAV</name>
+                        <rate>
+                          <timebase>25</timebase>
+                          <ntsc>FALSE</ntsc>
+                        </rate>
                         <file id="file-4">
                           <name>ZOOM0001.WAV</name>
                           <pathurl>file://localhost/D%3A/Rodaje%20d%C3%ADa%201/ZOOM/ZOOM0001.WAV</pathurl>
@@ -273,6 +377,27 @@
                           <trackindex>1</trackindex>
                         </sourcetrack>
                       </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
+                      <outputchannelindex>1</outputchannelindex>
+                    </track>
+                    <track premiereTrackType="Stereo" currentExplodedTrackIndex="1" totalExplodedTrackCount="2">
+                      <clipitem id="masterclip-4-a2" premiereChannelType="stereo">
+                        <masterclipid>masterclip-4</masterclipid>
+                        <name>ZOOM0001.WAV</name>
+                        <rate>
+                          <timebase>25</timebase>
+                          <ntsc>FALSE</ntsc>
+                        </rate>
+                        <file id="file-4" />
+                        <sourcetrack>
+                          <mediatype>audio</mediatype>
+                          <trackindex>2</trackindex>
+                        </sourcetrack>
+                      </clipitem>
+                      <enabled>TRUE</enabled>
+                      <locked>FALSE</locked>
+                      <outputchannelindex>2</outputchannelindex>
                     </track>
                   </audio>
                 </media>
@@ -281,22 +406,14 @@
           </bin>
         </children>
       </bin>
-      <sequence id="secuencia-1">
-        <name>Todo el material</name>
+      <sequence id="secuencia-1" explodedTracks="true">
+        <uuid>96901d69-ff3b-53d7-ba1e-fad6bcc126a6</uuid>
         <duration>283</duration>
         <rate>
           <timebase>25</timebase>
           <ntsc>FALSE</ntsc>
         </rate>
-        <timecode>
-          <rate>
-            <timebase>25</timebase>
-            <ntsc>FALSE</ntsc>
-          </rate>
-          <string>00:00:00:00</string>
-          <frame>0</frame>
-          <displayformat>NDF</displayformat>
-        </timecode>
+        <name>Todo el material</name>
         <media>
           <video>
             <format>
@@ -326,6 +443,8 @@
                 <end>100</end>
                 <in>0</in>
                 <out>100</out>
+                <pproTicksIn>0</pproTicksIn>
+                <pproTicksOut>1016064000000</pproTicksOut>
                 <file id="file-1" />
                 <link>
                   <linkclipref>clipitem-1</linkclipref>
@@ -340,102 +459,10 @@
                   <clipindex>1</clipindex>
                   <groupindex>1</groupindex>
                 </link>
-              </clipitem>
-              <clipitem id="clipitem-3">
-                <masterclipid>masterclip-2</masterclipid>
-                <name>C0001.MP4</name>
-                <enabled>TRUE</enabled>
-                <duration>100</duration>
-                <rate>
-                  <timebase>25</timebase>
-                  <ntsc>FALSE</ntsc>
-                </rate>
-                <start>100</start>
-                <end>200</end>
-                <in>0</in>
-                <out>100</out>
-                <file id="file-2" />
                 <link>
                   <linkclipref>clipitem-3</linkclipref>
-                  <mediatype>video</mediatype>
-                  <trackindex>1</trackindex>
-                  <clipindex>2</clipindex>
-                </link>
-                <link>
-                  <linkclipref>clipitem-4</linkclipref>
                   <mediatype>audio</mediatype>
-                  <trackindex>1</trackindex>
-                  <clipindex>2</clipindex>
-                  <groupindex>1</groupindex>
-                </link>
-              </clipitem>
-              <clipitem id="clipitem-5">
-                <masterclipid>masterclip-3</masterclipid>
-                <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
-                <enabled>TRUE</enabled>
-                <duration>83</duration>
-                <rate>
-                  <timebase>25</timebase>
-                  <ntsc>FALSE</ntsc>
-                </rate>
-                <start>200</start>
-                <end>283</end>
-                <in>0</in>
-                <out>83</out>
-                <file id="file-3" />
-                <link>
-                  <linkclipref>clipitem-5</linkclipref>
-                  <mediatype>video</mediatype>
-                  <trackindex>1</trackindex>
-                  <clipindex>3</clipindex>
-                </link>
-                <link>
-                  <linkclipref>clipitem-6</linkclipref>
-                  <mediatype>audio</mediatype>
-                  <trackindex>1</trackindex>
-                  <clipindex>3</clipindex>
-                  <groupindex>1</groupindex>
-                </link>
-              </clipitem>
-            </track>
-          </video>
-          <audio>
-            <numOutputChannels>2</numOutputChannels>
-            <format>
-              <samplecharacteristics>
-                <depth>16</depth>
-                <samplerate>48000</samplerate>
-              </samplecharacteristics>
-            </format>
-            <track>
-              <clipitem id="clipitem-2">
-                <masterclipid>masterclip-1</masterclipid>
-                <name>C0001.MP4</name>
-                <enabled>TRUE</enabled>
-                <duration>100</duration>
-                <rate>
-                  <timebase>25</timebase>
-                  <ntsc>FALSE</ntsc>
-                </rate>
-                <start>0</start>
-                <end>100</end>
-                <in>0</in>
-                <out>100</out>
-                <file id="file-1" />
-                <sourcetrack>
-                  <mediatype>audio</mediatype>
-                  <trackindex>1</trackindex>
-                </sourcetrack>
-                <link>
-                  <linkclipref>clipitem-1</linkclipref>
-                  <mediatype>video</mediatype>
-                  <trackindex>1</trackindex>
-                  <clipindex>1</clipindex>
-                </link>
-                <link>
-                  <linkclipref>clipitem-2</linkclipref>
-                  <mediatype>audio</mediatype>
-                  <trackindex>1</trackindex>
+                  <trackindex>2</trackindex>
                   <clipindex>1</clipindex>
                   <groupindex>1</groupindex>
                 </link>
@@ -453,26 +480,31 @@
                 <end>200</end>
                 <in>0</in>
                 <out>100</out>
+                <pproTicksIn>0</pproTicksIn>
+                <pproTicksOut>1016064000000</pproTicksOut>
                 <file id="file-2" />
-                <sourcetrack>
-                  <mediatype>audio</mediatype>
-                  <trackindex>1</trackindex>
-                </sourcetrack>
                 <link>
-                  <linkclipref>clipitem-3</linkclipref>
+                  <linkclipref>clipitem-4</linkclipref>
                   <mediatype>video</mediatype>
                   <trackindex>1</trackindex>
                   <clipindex>2</clipindex>
                 </link>
                 <link>
-                  <linkclipref>clipitem-4</linkclipref>
+                  <linkclipref>clipitem-5</linkclipref>
                   <mediatype>audio</mediatype>
                   <trackindex>1</trackindex>
                   <clipindex>2</clipindex>
                   <groupindex>1</groupindex>
                 </link>
+                <link>
+                  <linkclipref>clipitem-6</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                  <clipindex>2</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
               </clipitem>
-              <clipitem id="clipitem-6">
+              <clipitem id="clipitem-7">
                 <masterclipid>masterclip-3</masterclipid>
                 <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
                 <enabled>TRUE</enabled>
@@ -485,28 +517,327 @@
                 <end>283</end>
                 <in>0</in>
                 <out>83</out>
+                <pproTicksIn>0</pproTicksIn>
+                <pproTicksOut>843333120000</pproTicksOut>
+                <file id="file-3" />
+                <link>
+                  <linkclipref>clipitem-7</linkclipref>
+                  <mediatype>video</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>3</clipindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-8</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>3</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-9</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                  <clipindex>3</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+              </clipitem>
+              <enabled>TRUE</enabled>
+              <locked>FALSE</locked>
+            </track>
+          </video>
+          <audio>
+            <numOutputChannels>2</numOutputChannels>
+            <format>
+              <samplecharacteristics>
+                <depth>16</depth>
+                <samplerate>48000</samplerate>
+              </samplecharacteristics>
+            </format>
+            <outputs>
+              <group>
+                <index>1</index>
+                <numchannels>1</numchannels>
+                <downmix>0</downmix>
+                <channel>
+                  <index>1</index>
+                </channel>
+              </group>
+              <group>
+                <index>2</index>
+                <numchannels>1</numchannels>
+                <downmix>0</downmix>
+                <channel>
+                  <index>2</index>
+                </channel>
+              </group>
+            </outputs>
+            <track premiereTrackType="Stereo" currentExplodedTrackIndex="0" totalExplodedTrackCount="2">
+              <clipitem id="clipitem-2" premiereChannelType="stereo">
+                <masterclipid>masterclip-1</masterclipid>
+                <name>C0001.MP4</name>
+                <enabled>TRUE</enabled>
+                <duration>100</duration>
+                <rate>
+                  <timebase>25</timebase>
+                  <ntsc>FALSE</ntsc>
+                </rate>
+                <start>0</start>
+                <end>100</end>
+                <in>0</in>
+                <out>100</out>
+                <pproTicksIn>0</pproTicksIn>
+                <pproTicksOut>1016064000000</pproTicksOut>
+                <file id="file-1" />
+                <sourcetrack>
+                  <mediatype>audio</mediatype>
+                  <trackindex>1</trackindex>
+                </sourcetrack>
+                <link>
+                  <linkclipref>clipitem-1</linkclipref>
+                  <mediatype>video</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>1</clipindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-2</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>1</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-3</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                  <clipindex>1</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+              </clipitem>
+              <clipitem id="clipitem-5" premiereChannelType="stereo">
+                <masterclipid>masterclip-2</masterclipid>
+                <name>C0001.MP4</name>
+                <enabled>TRUE</enabled>
+                <duration>100</duration>
+                <rate>
+                  <timebase>25</timebase>
+                  <ntsc>FALSE</ntsc>
+                </rate>
+                <start>100</start>
+                <end>200</end>
+                <in>0</in>
+                <out>100</out>
+                <pproTicksIn>0</pproTicksIn>
+                <pproTicksOut>1016064000000</pproTicksOut>
+                <file id="file-2" />
+                <sourcetrack>
+                  <mediatype>audio</mediatype>
+                  <trackindex>1</trackindex>
+                </sourcetrack>
+                <link>
+                  <linkclipref>clipitem-4</linkclipref>
+                  <mediatype>video</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>2</clipindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-5</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>2</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-6</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                  <clipindex>2</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+              </clipitem>
+              <clipitem id="clipitem-8" premiereChannelType="stereo">
+                <masterclipid>masterclip-3</masterclipid>
+                <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
+                <enabled>TRUE</enabled>
+                <duration>83</duration>
+                <rate>
+                  <timebase>25</timebase>
+                  <ntsc>FALSE</ntsc>
+                </rate>
+                <start>200</start>
+                <end>283</end>
+                <in>0</in>
+                <out>83</out>
+                <pproTicksIn>0</pproTicksIn>
+                <pproTicksOut>843333120000</pproTicksOut>
                 <file id="file-3" />
                 <sourcetrack>
                   <mediatype>audio</mediatype>
                   <trackindex>1</trackindex>
                 </sourcetrack>
                 <link>
-                  <linkclipref>clipitem-5</linkclipref>
+                  <linkclipref>clipitem-7</linkclipref>
                   <mediatype>video</mediatype>
                   <trackindex>1</trackindex>
                   <clipindex>3</clipindex>
                 </link>
                 <link>
-                  <linkclipref>clipitem-6</linkclipref>
+                  <linkclipref>clipitem-8</linkclipref>
                   <mediatype>audio</mediatype>
                   <trackindex>1</trackindex>
                   <clipindex>3</clipindex>
                   <groupindex>1</groupindex>
                 </link>
+                <link>
+                  <linkclipref>clipitem-9</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                  <clipindex>3</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
               </clipitem>
+              <enabled>TRUE</enabled>
+              <locked>FALSE</locked>
+              <outputchannelindex>1</outputchannelindex>
+            </track>
+            <track premiereTrackType="Stereo" currentExplodedTrackIndex="1" totalExplodedTrackCount="2">
+              <clipitem id="clipitem-3" premiereChannelType="stereo">
+                <masterclipid>masterclip-1</masterclipid>
+                <name>C0001.MP4</name>
+                <enabled>TRUE</enabled>
+                <duration>100</duration>
+                <rate>
+                  <timebase>25</timebase>
+                  <ntsc>FALSE</ntsc>
+                </rate>
+                <start>0</start>
+                <end>100</end>
+                <in>0</in>
+                <out>100</out>
+                <pproTicksIn>0</pproTicksIn>
+                <pproTicksOut>1016064000000</pproTicksOut>
+                <file id="file-1" />
+                <sourcetrack>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                </sourcetrack>
+                <link>
+                  <linkclipref>clipitem-1</linkclipref>
+                  <mediatype>video</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>1</clipindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-2</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>1</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-3</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                  <clipindex>1</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+              </clipitem>
+              <clipitem id="clipitem-6" premiereChannelType="stereo">
+                <masterclipid>masterclip-2</masterclipid>
+                <name>C0001.MP4</name>
+                <enabled>TRUE</enabled>
+                <duration>100</duration>
+                <rate>
+                  <timebase>25</timebase>
+                  <ntsc>FALSE</ntsc>
+                </rate>
+                <start>100</start>
+                <end>200</end>
+                <in>0</in>
+                <out>100</out>
+                <pproTicksIn>0</pproTicksIn>
+                <pproTicksOut>1016064000000</pproTicksOut>
+                <file id="file-2" />
+                <sourcetrack>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                </sourcetrack>
+                <link>
+                  <linkclipref>clipitem-4</linkclipref>
+                  <mediatype>video</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>2</clipindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-5</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>2</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-6</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                  <clipindex>2</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+              </clipitem>
+              <clipitem id="clipitem-9" premiereChannelType="stereo">
+                <masterclipid>masterclip-3</masterclipid>
+                <name>Toma «buena» &amp; &lt;2&gt; 🎬.mov</name>
+                <enabled>TRUE</enabled>
+                <duration>83</duration>
+                <rate>
+                  <timebase>25</timebase>
+                  <ntsc>FALSE</ntsc>
+                </rate>
+                <start>200</start>
+                <end>283</end>
+                <in>0</in>
+                <out>83</out>
+                <pproTicksIn>0</pproTicksIn>
+                <pproTicksOut>843333120000</pproTicksOut>
+                <file id="file-3" />
+                <sourcetrack>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                </sourcetrack>
+                <link>
+                  <linkclipref>clipitem-7</linkclipref>
+                  <mediatype>video</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>3</clipindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-8</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>1</trackindex>
+                  <clipindex>3</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+                <link>
+                  <linkclipref>clipitem-9</linkclipref>
+                  <mediatype>audio</mediatype>
+                  <trackindex>2</trackindex>
+                  <clipindex>3</clipindex>
+                  <groupindex>1</groupindex>
+                </link>
+              </clipitem>
+              <enabled>TRUE</enabled>
+              <locked>FALSE</locked>
+              <outputchannelindex>2</outputchannelindex>
             </track>
           </audio>
         </media>
+        <timecode>
+          <rate>
+            <timebase>25</timebase>
+            <ntsc>FALSE</ntsc>
+          </rate>
+          <string>00:00:00:00</string>
+          <frame>0</frame>
+          <displayformat>NDF</displayformat>
+        </timecode>
       </sequence>
     </children>
   </project>

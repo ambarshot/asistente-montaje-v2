@@ -1,7 +1,6 @@
 """Añade al proyecto todo lo que hay que comprobar a mano en Premiere y DaVinci.
 
-Lista de 9 comprobaciones de la skill premiere-xml: colores de marcador (tres formas de
-escribirlos), subclip de 3 s desde el segundo 2, secuencia vertical 2160×3840 a 30 fps,
+Lista de 9 comprobaciones de la skill premiere-xml: colores de marcador (rojo, azul y verde por defecto), subclip de 3 s desde el segundo 2, secuencia vertical 2160×3840 a 30 fps,
 marcadores de secuencia y marcador en un clip de la línea de tiempo.
 """
 
@@ -33,13 +32,10 @@ def anadir_marcas_de_prueba(p: Proyecto) -> None:
     s = lambda segundos: segundos_a_fotogramas(Fraction(segundos), fps)  # noqa: E731
 
     clip.marcadores += [
-        Marcador("1 · Sin color", "Comprobación 2: marcador de clip", s(1)),
-        Marcador("2 · Rojo con <color>", "Comprobación 3: color estilo FCP", s(2), color="rojo",
-                 codificacion_color="fcp"),
-        Marcador("3 · Verde con pproColor", "Comprobación 3: color propio de Premiere", s(3),
-                 color="verde", codificacion_color="ppro"),
-        Marcador("4 · Azul con los dos", "Comprobación 3: las dos formas a la vez", s(4), s(5),
-                 color="azul", codificacion_color="ambas"),
+        Marcador("1 · Verde (sin color: el de por defecto)", "Comprobación 2: marcador de clip", s(1)),
+        Marcador("2 · Rojo", "Comprobación 3: color rojo de Premiere", s(2), color="rojo"),
+        Marcador("3 · Azul (dura 1 s)", "Comprobación 3: color azul de Premiere", s(3), s(4),
+                 color="azul"),
     ]
     bin_.hijos.append(Clip(f"{clip.id}-subclip", clip.ficha,
                            f"{clip.nombre} (subclip: 3 s desde el segundo 2)", subclip=(s(2), s(5))))

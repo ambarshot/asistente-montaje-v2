@@ -110,3 +110,63 @@ def test_no_crea_nada_si_el_destino_cae_en_el_material(tmp_path):
         crear_xml(Ctx(), tmp_path, carpeta_xml())
     assert "subcarpeta" in error.value.mensaje
     assert not documentos.exists()
+
+
+def test_lo_que_no_entra_se_dice(tmp_path, muestras):
+    import shutil
+    material = tmp_path / "material"
+    material.mkdir()
+    shutil.copy2(muestras / "h25.mp4", material / "h25.mp4")
+    for nombre in ("C0001M01.XML", "C0002M01.XML", "notas.txt", "sin_extension"):
+        (material / nombre).write_bytes(b"x")
+    ctx = Ctx()
+    r = crear_xml(ctx, material, tmp_path / "XML")
+    assert r["otros"] == 4
+    assert ctx.avisos == ["4 archivos no son vídeo ni sonido y no entran en el XML: "
+                          ".xml (2), .txt (1), sin extensión (1)."]
+
+
+def test_video_de_formato_conocido_que_no_se_lee_sale_en_el_informe(tmp_path, muestras):
+    import shutil
+    material = tmp_path / "material"
+    material.mkdir()
+    shutil.copy2(muestras / "h25.mp4", material / "h25.mp4")
+    for nombre in ("00001.MTS", "C0001.MXF", "viejo.mpg", "movil.3gp", "x.m4v"):
+        (material / nombre).write_bytes(b"\0" * 3000)
+    ctx = Ctx()
+    r = crear_xml(ctx, material, tmp_path / "XML")
+    assert r["clips"] == 1
+    for nombre in ("00001.MTS", "C0001.MXF", "viejo.mpg", "movil.3gp", "x.m4v"):
+        assert any(nombre in aviso for aviso in ctx.avisos), nombre
+
+
+def test_formatos_reales_mts_mxf_mpg_3gp_m4v(tmp_path):
+    """Archivos de verdad de cada contenedor (pocos KB): todos entran en el XML, sin avisos."""
+    import subprocess
+    from asistente.rutas import buscar_herramienta
+    ffmpeg = buscar_herramienta("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("No hay ffmpeg")
+    material = tmp_path / "material"
+    material.mkdir()
+    entrada = ["-f", "lavfi", "-i", "testsrc=size=320x180:rate=25:duration=1",
+               "-f", "lavfi", "-i", "sine=frequency=440:duration=1:sample_rate=48000"]
+    x264 = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"]
+    recetas = {
+        "00001.MTS": [*x264, "-c:a", "ac3", "-ac", "2", "-f", "mpegts"],
+        "C0001.MXF": ["-c:v", "mpeg2video", "-pix_fmt", "yuv422p", "-c:a", "pcm_s16le", "-ac", "1",
+                      "-timecode", "01:00:00:00"],
+        "viejo.mpg": ["-c:v", "mpeg2video", "-c:a", "mp2", "-ac", "2"],
+        "movil.3gp": [*x264, "-c:a", "aac", "-ac", "2"],
+        "x.m4v": [*x264, "-c:a", "aac", "-ac", "2", "-f", "mp4"],
+    }
+    for nombre, receta in recetas.items():
+        subprocess.run([str(ffmpeg), "-v", "error", "-y", *entrada, *receta, str(material / nombre)],
+                       check=True, stdin=subprocess.DEVNULL, timeout=60)
+    ctx = Ctx()
+    r = crear_xml(ctx, material, tmp_path / "XML")
+    assert r["clips"] == 5 and ctx.avisos == []
+    raiz = ET.parse(r["xml"]).getroot()
+    mxf = next(f for f in raiz.iter("file") if f.findtext("name") == "C0001.MXF")
+    assert mxf.findtext("timecode/string") == "01:00:00:00"
+    assert mxf.findtext("media/audio/channelcount") == "1"

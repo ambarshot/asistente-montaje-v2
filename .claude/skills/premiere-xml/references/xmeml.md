@@ -154,17 +154,34 @@ Dentro de cada clipitem enlazado, un `<link>` por miembro (incluido él mismo):
 - **Marcador de secuencia:** hijo de `<sequence>`.
 - **Marcador en un clip de la línea de tiempo:** hijo de ese `<clipitem>`.
 
-**Color (sin confirmar en Premiere).** La v1 probó tres variantes:
+**Color (confirmado con un XML exportado por Premiere 26.3).** Premiere solo escribe
+`<pproColor>`, un entero ABGR sin signo, como último hijo del `<marker>`:
 ```xml
-<!-- 1: sin color -->
-<!-- 2: estilo FCP, RGBA -->
-<color><red>255</red><green>0</green><blue>0</blue><alpha>255</alpha></color>
-<!-- 3: propio de Premiere, entero sin signo -->
-<pproColor>4281740498</pproColor>
+<marker><comment></comment><name></name><in>4</in><out>-1</out>
+  <pproColor>4281740498</pproColor>   <!-- rojo  = 0xFF362CD2 → #D22C36 -->
+</marker>
+<pproColor>4294741314</pproColor>     <!-- azul  = 0xFFFC8D42 → #428DFC -->
+<!-- verde: color por defecto → SIN <pproColor> -->
 ```
-`4281740498` = `0xFF362CD2`: se supuso que es ABGR del rojo `#D22C36` de Premiere. Es
-una suposición; la mejor forma de confirmarlo es exportar desde Premiere un XML con
-marcadores de cada color y leer los valores. Plan B: prefijos en el nombre.
+No escribas `<color>` RGBA: Premiere 27.0 lo acepta, pero Premiere nunca lo exporta y
+es sospechoso del rechazo de la 26.3. Otros colores: exportar uno desde Premiere y
+copiar el número (tabla en `asistente/xmeml.py`, `COLORES_PPRO`).
+
+## Forma exacta que exporta Premiere (imitarla)
+Leído de `pruebas-xml/colores-premiere.xml` (Premiere 26.3):
+- `<sequence id explodedTracks="true">` con hijos en este orden: `uuid`, `duration`,
+  `rate`, `name`, `media`, `timecode`, `marker…`.
+- Cada `<track>` termina con `<enabled>TRUE</enabled><locked>FALSE</locked>`; las de
+  audio añaden `<outputchannelindex>`.
+- Una pista estéreo son **dos** `<track premiereTrackType="Stereo"
+  currentExplodedTrackIndex="0|1" totalExplodedTrackCount="2">`; el clip estéreo es un
+  `clipitem premiereChannelType="stereo"` en cada una, con `sourcetrack/trackindex`
+  1 y 2, y los tres clipitems (vídeo + 2 de audio) enlazados entre sí con `<link>`.
+- `<audio>` lleva `<outputs>` con dos `<group>` (index 1 y 2, numchannels 1).
+- `clipitem`: `masterclipid, name, enabled, duration, rate, start, end, in, out,
+  pproTicksIn, pproTicksOut, …, file, …`. Ticks = fotogramas × 254016000000 / fps.
+- El `rate` del `clipitem` es el de la secuencia aunque el `<file>` tenga otro.
+- `pathurl` con la unidad en minúscula codificada (`C%3a`); `%3A` también importa.
 
 ## Clip maestro y subclip en un bin
 ```xml

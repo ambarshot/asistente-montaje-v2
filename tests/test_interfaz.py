@@ -282,7 +282,7 @@ def test_xml_resultado_y_abrir_carpeta(pagina, muestras, monkeypatch):
     expect(resultado).to_contain_text("Rodaje día 1 — Premiere y DaVinci.xml")
     expect(resultado).to_contain_text("Rodaje día 1 — Final Cut y DaVinci.fcpxml")
     expect(resultado).to_contain_text("Premiere Pro y DaVinci Resolve")
-    expect(resultado.get_by_role("list", name="Cosas raras")).to_contain_text("roto.mp4")
+    expect(resultado.get_by_role("list", name="Cosas a revisar")).to_contain_text("roto.mp4")
     resultado.get_by_role("button", name="Abrir carpeta").click()
     expect(pagina.locator("#anuncio")).to_contain_text("Abriendo la carpeta")
     assert len(abiertas) == 1

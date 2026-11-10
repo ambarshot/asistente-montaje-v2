@@ -1,6 +1,7 @@
 """Trabajo «Crear XML»: lee la carpeta (sin copiar ni tocar nada) y escribe XML FCP7 y FCPXML."""
 
 import logging
+from collections import Counter
 from pathlib import Path
 
 from asistente.fcpxml import escribir_fcpxml
@@ -23,6 +24,15 @@ def _relativa(ruta: Path, carpeta: Path) -> str:
         return str(ruta)
 
 
+def _aviso_de_otros(otros: list) -> str:
+    """Una sola línea con lo que no entra en el XML, agrupado por tipo: nada se salta en silencio."""
+    cuenta = Counter(Path(e.name).suffix.lower() or "sin extensión" for e in otros)
+    detalle = ", ".join(f"{ext} ({n})" for ext, n in sorted(cuenta.items(), key=lambda par: (-par[1], par[0])))
+    if len(otros) == 1:
+        return f"1 archivo no es vídeo ni sonido y no entra en el XML: {detalle}."
+    return f"{len(otros)} archivos no son vídeo ni sonido y no entran en el XML: {detalle}."
+
+
 def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
     carpeta, destino = Path(carpeta), Path(destino)
     if dentro_de(destino, carpeta):
@@ -35,8 +45,9 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
         raise ErrorParaUsuario("Falta una pieza de la app (ffprobe). Vuelve a instalarla.")
 
     ctx.progreso(0, None, "Buscando archivos…")
-    utiles = [e for e in listar_archivos(ctx, carpeta)
-              if tipo_de(e.name) != "otros" and not e.name.startswith("._")]
+    todos = listar_archivos(ctx, carpeta)
+    utiles = [e for e in todos if tipo_de(e.name) != "otros" and not e.name.startswith("._")]
+    otros = [e for e in todos if tipo_de(e.name) == "otros" or e.name.startswith("._")]
     # Las fotos no entran en el XML: se cuentan sin pasarlas por ffprobe (los RAW no los entiende).
     fotos = sum(1 for e in utiles if tipo_de(e.name) == "foto")
     candidatos = sorted((e for e in utiles if tipo_de(e.name) != "foto"), key=lambda e: e.path.lower())
@@ -65,6 +76,8 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
                                f"Audio: {cuenta['audio']} · Fotos: {cuenta['foto']} · Carpeta: {carpeta}")
     for aviso in incidencias_de(fichas):
         ctx.incidencia(aviso)
+    if otros:
+        ctx.incidencia(_aviso_de_otros(otros))
 
     nombre = carpeta.name or "Material"
     proyecto = construir_proyecto(fichas, nombre)
@@ -77,4 +90,5 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
     ruta_fcpxml = ruta_libre(destino, f"{nombre} — Final Cut y DaVinci.fcpxml")
     guardar_seguro(ruta_fcpxml, fcpxml)
     return {"xml": str(ruta_xml), "fcpxml": str(ruta_fcpxml), "carpeta": str(destino),
-            "clips": cuenta["video"], "audios": cuenta["audio"], "fotos": cuenta["foto"]}
+            "clips": cuenta["video"], "audios": cuenta["audio"], "fotos": cuenta["foto"],
+            "otros": len(otros)}
