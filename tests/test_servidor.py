@@ -1,0 +1,121 @@
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from asistente import __version__, acerca
+from asistente.servidor import config_servidor, crear_app, puerto_libre
+from asistente.trabajos import GestorTrabajos
+
+CLAVE = "clave-de-prueba"
+
+
+@pytest.fixture
+def cliente():
+    app = crear_app(CLAVE, GestorTrabajos())
+    with TestClient(app) as c:
+        c.headers["X-Clave"] = CLAVE
+        yield c
+
+
+def esperar_fin(cliente, id_):
+    for _ in range(500):
+        info = cliente.get(f"/api/trabajos/{id_}").json()
+        if info["estado"] != "en_marcha":
+            return info
+        time.sleep(0.01)
+    raise AssertionError(info)
+
+
+def test_sin_clave_403(cliente):
+    for metodo, ruta in [("get", "/api/salud"), ("post", "/api/carpeta"), ("get", "/api/acerca")]:
+        r = getattr(cliente, metodo)(ruta, headers={"X-Clave": "otra"})
+        assert r.status_code == 403
+    sin = TestClient(cliente.app)
+    assert sin.get("/api/salud").status_code == 403
+
+
+def test_salud(cliente):
+    assert cliente.get("/api/salud").json() == {"version": __version__}
+
+
+def test_index_lleva_clave(cliente):
+    r = TestClient(cliente.app).get("/")
+    assert r.status_code == 200
+    assert f'<meta name="clave" content="{CLAVE}">' in r.text
+    assert "{{CLAVE}}" not in r.text
+    assert TestClient(cliente.app).get("/web/app.js").status_code == 200
+
+
+def test_carpeta_ok_y_ko(cliente, tmp_path):
+    carpeta = tmp_path / "Año ñ"
+    carpeta.mkdir()
+    r = cliente.post("/api/carpeta", json={"ruta": str(carpeta)})
+    assert r.status_code == 200
+    assert r.json() == {"ruta": str(carpeta), "nombre": "Año ñ"}
+
+    r = cliente.post("/api/carpeta", json={"ruta": str(tmp_path / "no")})
+    assert r.status_code == 422
+    assert r.json()["mensaje"].startswith("No encuentro esa carpeta.")
+    assert "detalle" in r.json()
+
+
+def test_trabajo_de_principio_a_fin(cliente, tmp_path):
+    (tmp_path / "a.mp4").write_bytes(b"12345")
+    r = cliente.post("/api/trabajos", json={"tipo": "revisar", "ruta": str(tmp_path)})
+    assert r.status_code == 200
+    info = esperar_fin(cliente, r.json()["id"])
+    assert info["estado"] == "terminado"
+    assert info["resultado"]["por_tipo"]["video"] == {"archivos": 1, "bytes": 5}
+
+
+def test_trabajo_con_carpeta_mala(cliente, tmp_path):
+    r = cliente.post("/api/trabajos", json={"tipo": "revisar", "ruta": str(tmp_path / "no")})
+    assert r.status_code == 422
+
+
+def test_trabajo_tipo_desconocido(cliente, tmp_path):
+    r = cliente.post("/api/trabajos", json={"tipo": "borrar", "ruta": str(tmp_path)})
+    assert r.status_code == 422
+
+
+def test_cancelar_trabajo(cliente):
+    gestor = cliente.app.state.gestor
+
+    def eterno(ctx):
+        while True:
+            ctx.comprobar_cancelado()
+            time.sleep(0.01)
+
+    id_ = gestor.lanzar("eterno", eterno)
+    assert cliente.post(f"/api/trabajos/{id_}/cancelar").status_code == 200
+    assert esperar_fin(cliente, id_)["estado"] == "cancelado"
+    assert cliente.get("/api/trabajos/nada").status_code == 404
+    assert cliente.post("/api/trabajos/nada/cancelar").status_code == 404
+
+
+def test_acerca(cliente, monkeypatch, tmp_path):
+    (tmp_path / "GPL-3.0.txt").write_text("GPL", encoding="utf-8")
+    monkeypatch.setattr(acerca, "carpeta_licencias", lambda: tmp_path)
+    monkeypatch.setattr(acerca, "version_herramienta", lambda n: f"{n} version 9.0")
+    datos = cliente.get("/api/acerca").json()
+    assert datos["version"] == __version__
+    assert datos["herramientas"] == [
+        {"nombre": "ffmpeg", "version": "ffmpeg version 9.0"},
+        {"nombre": "ffprobe", "version": "ffprobe version 9.0"},
+    ]
+    assert datos["licencias"] == ["GPL-3.0.txt"]
+    assert datos["carpeta_licencias"] == str(tmp_path)
+
+
+def test_version_herramienta_ausente(monkeypatch):
+    monkeypatch.setattr(acerca, "buscar_herramienta", lambda n: None)
+    assert acerca.version_herramienta("ffmpeg") is None
+
+
+def test_solo_localhost():
+    puerto = puerto_libre()
+    assert 1024 < puerto < 65536
+    config = config_servidor(crear_app(CLAVE, GestorTrabajos()), puerto)
+    assert config.host == "127.0.0.1"
+    assert config.port == puerto

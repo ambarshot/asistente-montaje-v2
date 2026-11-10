@@ -49,3 +49,8 @@ def buscar_herramienta(nombre: str) -> Path | None:
         return propia
     sistema = shutil.which(nombre)
     return Path(sistema) if sistema else None
+
+
+def carpeta_licencias() -> Path:
+    """Textos de licencia (GPL de ffmpeg, terceros). Van junto al .exe, visibles."""
+    return raiz_app() / "licencias"
