@@ -2,6 +2,7 @@
 
 App de escritorio para Windows que automatiza las tareas tediosas del montador de vídeo.
 Estado actual y siguiente paso: **docs/ESTADO.md** (léelo al empezar cada conversación).
+Plan general (arquitectura y fases): **docs/PLAN.md**.
 
 ## Comunicación
 - Siempre en español, sencillo: el usuario no es programador.
@@ -34,7 +35,13 @@ Estado actual y siguiente paso: **docs/ESTADO.md** (léelo al empezar cada conve
 - Cada paso del flujo se puede activar/desactivar. Un archivo raro nunca cuelga la app:
   se anota en el informe y se sigue.
 - Funciona con NVIDIA (RTX 3060) y sin ella (CPU, modelo según el equipo).
-- Entrega final: instalador .exe para usuarios no técnicos.
+- Entrega final: instalador .exe para usuarios no técnicos. Se regenera en cada fase.
+- Proyectos pequeños sin guion garantizado (reel, videoclip, evento, entrevista, corto).
+  Guion, canción y parte de script son opcionales: si están, desbloquean funciones.
+- Interfaz HTML/CSS dentro de la app de escritorio: sobria, modo oscuro, en español,
+  arrastrar y soltar, progreso y cancelar. Accesible (skill `accesibilidad`).
+- ffmpeg GPL como programa aparte (nunca enlazado): el instalador lleva el texto de la
+  licencia y dónde está el código fuente.
 
 ## Calidad del código
 - TDD en toda la lógica importante. Tests sin internet y sin material real pesado:
