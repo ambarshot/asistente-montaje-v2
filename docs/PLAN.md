@@ -210,3 +210,204 @@ adelante el orden se puede cambiar según lo que más urja.
 Nombres exactos de módulos, tablas de la base de datos, fórmulas y pesos de la
 puntuación, umbrales, y el diseño visual de cada pantalla (se hace con Hallmark en la
 fase 1 y se enseña antes de programar el resto).
+
+---
+
+# Fase 1 — Esqueleto e instalador: plan detallado
+
+> **Para quien lo ejecute:** seguir con superpowers:executing-plans, tarea a tarea, con
+> casillas `- [ ]`. Escrito el 2026-11-10 sin visto bueno del usuario (trabajo nocturno
+> autorizado); las elecciones dudosas están en `docs/ESTADO.md` → "Decisiones tomadas sin ti".
+
+**Objetivo:** una app que se instala con un .exe, abre una ventana oscura en español,
+acepta una carpeta (arrastrándola o con "Elegir carpeta…"), lanza un trabajo de prueba
+con progreso y Cancelar, y trae ffmpeg/ffprobe GPL con sus licencias.
+
+**Arquitectura:** paquete Python `asistente` en `src/`. `ventana.py` (marco pywebview)
+arranca `servidor.py` (FastAPI en 127.0.0.1, puerto al azar, clave de sesión) y muestra
+`web/` (HTML+CSS+JS sin framework). La lógica (`rutas`, `carpetas`, `trabajos`,
+`inventario`) no sabe nada de la interfaz.
+
+**Tecnología:** Python 3.12 (`.venv` con uv) · FastAPI + uvicorn · pywebview 6 (WebView2)
+· pytest + Playwright (canal `msedge`, el Edge del sistema: mismo motor que WebView2)
+· PyInstaller onedir · Inno Setup 6.7.3 portátil (NuGet `Tools.InnoSetup`) · ffmpeg GPL
+de BtbN (rama 9.0) · tokens de Hallmark, tema Midnight, ámbito "app".
+
+## Restricciones globales
+- Nada fuera de la carpeta del proyecto: cachés de uv, npm, PyInstaller y Playwright
+  dentro de `.herramientas/` (ignorada por git). Nada que pida administrador.
+- La app solo escucha en `127.0.0.1`; todas las rutas `/api/*` exigen la cabecera
+  `X-Clave` con la clave de sesión.
+- La lógica nunca abre, mueve ni modifica archivos del material: el trabajo de prueba
+  solo lista y lee tamaños (`os.scandir` + `stat`).
+- Datos de usuario en `%APPDATA%\AsistenteMontaje` (o en `ASISTENTE_DATOS` si está
+  definida, para tests). Nunca en la carpeta de instalación.
+- Textos al usuario en español sencillo: qué ha pasado / qué hacer / detalle plegado.
+- CSS: solo tokens (`tokens.css`); primera línea, el sello de Hallmark.
+- Tests: `pytest -q`, sin internet, sin material real.
+
+## Estructura de archivos
+```
+pyproject.toml                 dependencias y config de pytest
+src/asistente/__init__.py      NOMBRE_APP="Asistente de montaje", __version__="0.1.0"
+src/asistente/__main__.py      entrada: ventana o --comprobar <json>
+src/asistente/rutas.py         ruta_recurso(), carpeta_datos(), buscar_herramienta()
+src/asistente/registro.py      log a carpeta_datos()/registro.log
+src/asistente/carpetas.py      validar_carpeta()
+src/asistente/trabajos.py      Contexto, GestorTrabajos, Cancelado
+src/asistente/inventario.py    revisar_carpeta() — el trabajo de prueba
+src/asistente/servidor.py      crear_app(clave, gestor) — API + estáticos
+src/asistente/ventana.py       pywebview: servidor en hilo, soltar, elegir carpeta
+src/asistente/comprobar.py     comprobaciones de arranque (para la build)
+src/asistente/web/             index.html, tokens.css, base.css, app.css, app.js
+tests/                         un test_*.py por módulo + test_interfaz.py
+empaquetado/herramientas.json  URLs fijas + SHA-256 (ffmpeg, código fuente, Inno)
+empaquetado/asistente.spec     PyInstaller onedir, sin UPX, sin consola
+empaquetado/instalador.iss     Inno Setup por usuario, comprueba WebView2
+scripts/preparar_herramientas.py  descarga y verifica tools/ y .herramientas/
+scripts/licencias.py           genera licencias/ (avisos ffmpeg y terceros)
+scripts/build.ps1              todo en un paso → dist/instalador/*.exe
+licencias/GPL-3.0.txt          texto de la GPLv3
+```
+
+## Puntos a vigilar (los fija un test de la tarea indicada)
+1. Ruta con espacios, tildes, ñ y º → se acepta y se muestra tal cual (Tareas 2 y 3).
+2. Soltar un archivo en vez de una carpeta → "Eso es un archivo…", nada se rompe (Tarea 2).
+3. Subcarpeta sin permiso → se anota como incidencia y se sigue (Tarea 3).
+4. Fallo inesperado en el trabajo → estado `error` con mensaje sencillo; la app sigue (Tarea 4).
+5. Otra web del PC llamando a la API sin clave → 403 (Tarea 5).
+
+---
+
+### Tarea 0: Entorno y esqueleto del paquete
+**Archivos:** `pyproject.toml`, `src/asistente/__init__.py`, `tests/conftest.py`,
+`.gitignore` (añadir `.herramientas/`, `tools/`, `.hallmark/shots/`).
+- [ ] `.venv` con uv (Python 3.12) y `UV_CACHE_DIR=.herramientas/uv-cache`.
+- [ ] `pyproject.toml`: dependencias `fastapi`, `uvicorn`, `pywebview`; extra `dev`:
+  `pytest`, `httpx`, `playwright`, `pyinstaller`. pytest: `testpaths=["tests"]`,
+  `pythonpath=["src"]`, marca `interfaz`.
+- [ ] `conftest.py`: fixture autouse que pone `ASISTENTE_DATOS` en `tmp_path`.
+- [ ] `pytest -q` sin errores. Commit.
+
+### Tarea 1: Rutas
+**Archivos:** `src/asistente/rutas.py`, `tests/test_rutas.py`.
+**Produce:** `ruta_recurso(*partes) -> Path` (base `sys._MEIPASS` si `sys.frozen`, si no
+`src/asistente`); `carpeta_datos() -> Path` (crea si falta; `ASISTENTE_DATOS` o
+`%APPDATA%/AsistenteMontaje`); `raiz_app() -> Path` (carpeta del exe si frozen; si no, la
+raíz del repositorio); `buscar_herramienta(nombre) -> Path | None` (primero
+`raiz_app()/tools/<nombre>.exe`, luego `shutil.which`).
+- [ ] Tests: `test_recurso_en_desarrollo`, `test_recurso_congelado`,
+  `test_datos_usa_variable`, `test_datos_se_crea`, `test_herramienta_prefiere_tools`,
+  `test_herramienta_ausente_devuelve_none`.
+- [ ] Rojo → implementar → verde. Commit.
+
+### Tarea 2: Validar carpeta
+**Archivos:** `src/asistente/carpetas.py`, `tests/test_carpetas.py`.
+**Produce:** `validar_carpeta(ruta: str) -> Path` o lanza
+`CarpetaNoValida(mensaje, detalle)`. Mensajes exactos:
+vacío → "No has indicado ninguna carpeta."; no existe → "No encuentro esa carpeta.
+Puede que se haya desconectado el disco o la tarjeta."; es archivo → "Eso es un
+archivo, no una carpeta. Arrastra la carpeta que lo contiene."; sin permiso →
+"No tengo permiso para abrir esa carpeta.". Quita comillas y espacios de los extremos.
+- [ ] Tests para cada caso + `test_tildes_y_espacios` (`"Rodaje Año 2º/Tarjeta ñ"`).
+- [ ] Rojo → verde. Commit.
+
+### Tarea 3: Gestor de trabajos
+**Archivos:** `src/asistente/trabajos.py`, `tests/test_trabajos.py`.
+**Produce:** `class Cancelado(Exception)`; `Contexto` con `progreso(hecho: int, total:
+int | None, texto: str)`, `comprobar_cancelado()` (lanza `Cancelado`),
+`incidencia(texto: str)`; `GestorTrabajos.lanzar(tipo: str, funcion, *args) -> str` (id)
+ejecuta `funcion(ctx, *args)` en un hilo; `obtener(id) -> dict | None` con
+`{id, tipo, estado, hecho, total, texto, resultado, incidencias, error}`; estados
+`en_marcha | terminado | cancelado | error`; `cancelar(id) -> bool`. `error` =
+`{"mensaje": "Algo ha fallado en este trabajo. La app sigue funcionando.", "detalle": str}`
+y se escribe en el log. (Procesos aparte con límite de tiempo: Fase 4.)
+- [ ] Tests: `test_termina_con_resultado`, `test_progreso_visible`, `test_cancelar`,
+  `test_excepcion_es_error_y_sigue`, `test_id_desconocido`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 4: Trabajo de prueba "Revisar carpeta"
+**Archivos:** `src/asistente/inventario.py`, `tests/test_inventario.py`.
+**Produce:** `revisar_carpeta(ctx, ruta: Path) -> dict` con
+`{"archivos": int, "bytes": int, "por_tipo": {"video": {"archivos", "bytes"}, "audio", "foto",
+"otros"}}`. Tipos por extensión (minúsculas): vídeo `mp4 mov mxf mts m2ts avi mkv braw
+r3d crm insv`, audio `wav mp3 m4a aac flac aif aiff bwf`, foto `jpg jpeg png heic dng arw
+cr2 cr3 nef tif tiff`. Dos pasadas: listar (total `None`, "Buscando archivos…") y medir
+("Revisando 12 de 340").
+- [ ] Tests: `test_cuenta_por_tipo`, `test_no_modifica_nada` (mismo contenido y mtime),
+  `test_subcarpeta_sin_permiso_es_incidencia` (monkeypatch de `os.scandir`),
+  `test_se_puede_cancelar`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 5: Servidor local
+**Archivos:** `src/asistente/servidor.py`, `tests/test_servidor.py`.
+**Produce:** `crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI`.
+`GET /` sirve `web/index.html` con `{{CLAVE}}` sustituido en `<meta name="clave">`;
+`/web/*` estáticos. API (todas con `X-Clave`, si no 403):
+`GET /api/salud` → `{"version"}`; `POST /api/carpeta {ruta}` → `{"ruta","nombre"}` o 422
+`{"mensaje","detalle"}`; `POST /api/trabajos {tipo:"revisar", ruta}` → `{"id"}`;
+`GET /api/trabajos/{id}` → dict del gestor (404 si no existe);
+`POST /api/trabajos/{id}/cancelar`; `GET /api/acerca` → versión, ffmpeg/ffprobe
+(encontrado, versión) y licencias de `licencias/`.
+`puerto_libre() -> int` y `config_servidor(app, puerto) -> uvicorn.Config` con
+`host="127.0.0.1"`.
+- [ ] Tests: `test_sin_clave_403`, `test_salud`, `test_index_lleva_clave`,
+  `test_carpeta_ok_y_ko`, `test_trabajo_de_principio_a_fin`, `test_cancelar_trabajo`,
+  `test_acerca`, `test_solo_localhost`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 6: Pantalla (Hallmark, accesible)
+**Archivos:** `src/asistente/web/*`, `tests/test_interfaz.py`, `.hallmark/`.
+Pantalla única: barra superior (nombre + "Acerca de"); `<h1>`; zona de soltar con texto
+y botón "Elegir carpeta…"; carpeta elegida; botón "Revisar carpeta"; `<progress>` con
+texto y "Cancelar"; resultado en `<table>`; incidencias; región `aria-live`. Diálogo
+`<dialog>` "Acerca de" (versión, ffmpeg, licencias); Esc cierra y el foco vuelve.
+JS: `window.asistente.recibirCarpeta(ruta)` (lo llama Python al soltar) y
+`window.pywebview.api.elegir_carpeta()` si existe; sin pywebview, el botón muestra un
+campo de texto para escribir la ruta. Sondeo del trabajo cada 300 ms.
+- [ ] `theme.mjs scaffold midnight --scope app` → tokens; fuente del sistema (Segoe UI).
+- [ ] Tests Playwright (Edge del sistema, servidor real en hilo, `pywebview.api` simulado):
+  `test_recorrido_con_teclado`, `test_revisar_y_ver_resultado`,
+  `test_carpeta_inexistente_mensaje`, `test_cancelar_desde_interfaz`,
+  `test_acerca_esc_devuelve_foco`, `test_nombres_accesibles`.
+- [ ] `sloplint --scope app --render` sin FAIL. Commit.
+
+### Tarea 7: Ventana y arranque
+**Archivos:** `src/asistente/ventana.py`, `src/asistente/__main__.py`,
+`src/asistente/comprobar.py`, `src/asistente/registro.py`, `tests/test_comprobar.py`.
+`ventana.main()`: registro, gestor, clave `secrets.token_urlsafe(32)`, servidor en hilo,
+ventana 1200×800 (mín. 900×600), fondo oscuro, `DOMEventHandler` de `dragover`/`drop`
+sobre `document`; en `drop` toma `pywebviewFullPath` del primer elemento y llama
+`asistente.recibirCarpeta(<json>)`. API JS `elegir_carpeta()` con `FOLDER_DIALOG`.
+`--comprobar <json>`: escribe `{version, ffmpeg, ffprobe, servidor_ok, interfaz_ok}` y sale
+con 0 si todo está bien (prueba la build sin abrir ventana).
+- [ ] Test `test_comprobar_escribe_json`. Rojo → verde.
+- [ ] Arranque real de la ventana unos segundos: sin errores en el log. Commit.
+
+### Tarea 8: Herramientas y licencias
+**Archivos:** `empaquetado/herramientas.json`, `scripts/preparar_herramientas.py`,
+`scripts/licencias.py`, `licencias/GPL-3.0.txt`, skill `empaquetado-windows` (tabla GPL).
+- [ ] `preparar_herramientas.py`: descarga (caché en `.herramientas/descargas`) y comprueba
+  SHA-256 de: zip ffmpeg GPL → `tools/ffmpeg.exe`, `tools/ffprobe.exe`; código fuente de
+  ffmpeg del mismo commit; NuGet de Inno Setup → `.herramientas/innosetup/`. Si el
+  SHA-256 no coincide, para con un mensaje claro.
+- [ ] `licencias.py`: `licencias/ffmpeg-AVISO.txt` (origen, versión, SHA-256, código
+  fuente) y `licencias/terceros.txt` (paquetes Python incluidos y su licencia).
+- [ ] `tools/ffmpeg.exe -encoders` contiene `libx264`, `libx265`, `h264_nvenc`,
+  `hevc_nvenc`, `h264_qsv`, `h264_amf`. Commit (sin binarios).
+
+### Tarea 9: Build e instalador
+**Archivos:** `empaquetado/asistente.spec`, `empaquetado/instalador.iss`, `scripts/build.ps1`.
+- [ ] `.spec` onedir, `console=False`, sin UPX; datos: `asistente/web`, `licencias`;
+  `tools/` junto al exe. `PYINSTALLER_CONFIG_DIR` dentro del proyecto.
+- [ ] `.iss`: `PrivilegesRequired=lowest`, `{localappdata}\Programs\Asistente de montaje`,
+  menú Inicio, desinstalador, licencias, aviso con enlace si falta WebView2;
+  salida `dist/instalador/AsistenteMontaje-0.1.0-instalador.exe`.
+- [ ] `build.ps1`: tests → herramientas → licencias → PyInstaller → `--comprobar` del exe
+  → Inno → zip de fuentes de ffmpeg junto al instalador.
+- [ ] Ejecutar `build.ps1`: el `--comprobar` del exe da todo OK. Commit.
+
+### Tarea 10: Cierre
+- [ ] Revisión del código de la fase (requesting-code-review, en esta sesión).
+- [ ] `docs/ESTADO.md`: hecho, decisiones sin ti, "Para el autor por la mañana".
+- [ ] Comprobar que no se sube ninguna clave ni vídeo → commit → push.

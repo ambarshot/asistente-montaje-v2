@@ -41,3 +41,10 @@ material/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Herramientas y cachés locales (descargas, ffmpeg, Inno Setup)
+.herramientas/
+tools/
+.superpowers/
+.hallmark/shots/
+.hallmark/before/

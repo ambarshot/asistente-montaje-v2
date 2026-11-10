@@ -1,0 +1,19 @@
+[project]
+name = "asistente-montaje"
+version = "0.1.0"
+description = "Asistente de montaje: prepara el material de rodaje para el editor de vídeo"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pywebview>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "playwright>=1.45", "pyinstaller>=6.10"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+markers = ["interfaz: pruebas de la pantalla con Playwright (Edge del sistema)"]
