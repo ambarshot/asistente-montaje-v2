@@ -293,7 +293,7 @@ licencias/GPL-3.0.txt          texto de la GPLv3
 **Archivos:** `src/asistente/rutas.py`, `tests/test_rutas.py`.
 **Produce:** `ruta_recurso(*partes) -> Path` (base `sys._MEIPASS` si `sys.frozen`, si no
 `src/asistente`); `carpeta_datos() -> Path` (crea si falta; `ASISTENTE_DATOS` o
-`%APPDATA%/AsistenteMontaje`); `raiz_app() -> Path` (carpeta del exe si frozen; si no, la
+`%APPDATA%/AsistenteMontajeV2`); `raiz_app() -> Path` (carpeta del exe si frozen; si no, la
 raíz del repositorio); `buscar_herramienta(nombre) -> Path | None` (primero
 `raiz_app()/tools/<nombre>.exe`, luego `shutil.which`).
 - [ ] Tests: `test_recurso_en_desarrollo`, `test_recurso_congelado`,

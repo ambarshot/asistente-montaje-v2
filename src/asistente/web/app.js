@@ -248,5 +248,9 @@
     if (e.key === "Escape" && estado.trabajo && !$("acerca").open) { e.preventDefault(); cancelar(); }
   });
 
-  window.asistente = { recibirCarpeta };
+  function soltadoSinRuta() {
+    mostrarAviso("No he podido leer la ruta de lo que has soltado. Pulsa «Elegir carpeta…» y búscala.", "");
+  }
+
+  window.asistente = { recibirCarpeta, soltadoSinRuta };
 })();

@@ -27,7 +27,7 @@ def test_datos_se_crea(datos_temporales):
 def test_datos_por_defecto_en_appdata(monkeypatch, tmp_path):
     monkeypatch.delenv("ASISTENTE_DATOS")
     monkeypatch.setenv("APPDATA", str(tmp_path))
-    assert rutas.carpeta_datos() == tmp_path / "AsistenteMontaje"
+    assert rutas.carpeta_datos() == tmp_path / "AsistenteMontajeV2"  # nunca la de la v1
 
 
 def test_raiz_app_congelada(monkeypatch, tmp_path):

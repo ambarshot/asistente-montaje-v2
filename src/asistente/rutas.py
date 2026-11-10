@@ -9,7 +9,8 @@ import shutil
 import sys
 from pathlib import Path
 
-CARPETA_DATOS = "AsistenteMontaje"
+# Distinta de la de la v1 (%APPDATA%AsistenteMontaje), que no se toca nunca.
+CARPETA_DATOS = "AsistenteMontajeV2"
 
 
 def _congelada() -> bool:

@@ -96,4 +96,6 @@ def puerto_libre() -> int:
 
 
 def config_servidor(app: FastAPI, puerto: int) -> uvicorn.Config:
-    return uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning", access_log=False)
+    # log_config=None: en la app sin consola no hay stdout y la configuración por
+    # defecto de uvicorn fallaría al escribir en él.
+    return uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning", access_log=False, log_config=None)
