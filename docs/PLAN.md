@@ -418,7 +418,8 @@ con 0 si todo está bien (prueba la build sin abrir ventana).
 # Fase 2 — XML cuanto antes: plan detallado
 
 > **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea,
-> casillas `- [ ]`. Escrito el 2026-11-10; **pendiente del visto bueno de el autor**.
+> casillas `- [ ]`. Escrito el 2026-11-10; **visto bueno de el autor el mismo día** (con los
+> cambios en las decisiones 1 y 3).
 
 **Objetivo:** elijo una carpeta, pulso **Crear XML** y obtengo un XML FCP7 (Premiere,
 DaVinci) y un FCPXML (Final Cut, DaVinci) con bins por día y cámara y la secuencia
@@ -436,9 +437,8 @@ cancelar e incidencias, igual que "Revisar carpeta".
 ## Restricciones globales
 - Las de la Fase 1 siguen valiendo (127.0.0.1 + clave, textos sencillos, CSS con tokens,
   tests sin internet).
-- **Nunca se escribe dentro de la carpeta del material.** Destino por defecto:
-  `Documentos\Asistente de montaje\XML\` (decisión 1). Se rechaza un destino que caiga
-  dentro del origen (`realpath` + `normcase`).
+- **Nunca se escribe dentro de la carpeta del material.** Destino según la decisión 1.
+  Se rechaza un destino que caiga dentro del origen (`realpath` + `normcase`).
 - No se sobrescribe nada: si el nombre existe, se añade ` (2)`, ` (3)`… Escritura en
   `.parte` y `os.replace` al final.
 - ffprobe: lista de argumentos, `CREATE_NO_WINDOW`, `stdin=DEVNULL`, **30 s por
@@ -450,14 +450,19 @@ cancelar e incidencias, igual que "Revisar carpeta".
 - Pista `apac` del iPhone: no se declara (Premiere no la ve).
 - Fotos: no entran en el XML en esta fase (se cuentan en el resultado).
 
-## Decisiones que propongo (el autor confirma)
-1. **Dónde se guardan los XML:** `Documentos\Asistente de montaje\XML\`, con botón
-   "Abrir carpeta" al terminar. (Proyectos con su propia carpeta: Fase 3.)
+## Decisiones (confirmadas por el autor)
+1. **Dónde se guardan los XML:** en la subcarpeta `XML` de la **carpeta del proyecto**
+   (la copia organizada, nunca el material original), para que viaje con el proyecto.
+   Plan B si todavía no hay proyecto: `Documentos\Asistente de montaje\XML\`. Botón
+   "Abrir carpeta" al terminar. En esta fase aún no hay proyectos (llegan en la Fase 3),
+   así que se usa el plan B, pero el código ya recibe la carpeta del proyecto.
 2. **Bins:** `Día 1 — 10 nov 2026` → `Sony ILME-FX3` (marca y modelo de los metadatos;
    si no hay, el nombre de la carpeta del archivo). Los archivos de solo audio van en su
    bin pero **no** en la secuencia (la sincronía es la Fase 5).
-3. **Secuencia "Todo el material":** formato (resolución y fps) = el más repetido entre
-   los vídeos; clips seguidos sin huecos en V1/A1, por fecha y hora → timecode → nombre.
+3. **Secuencia "Todo el material":** formato (resolución y fps) **lo decide el perfil del
+   trabajo** (p. ej. reel = vertical 1080×1920 aunque se grabe en horizontal); sin perfil,
+   el más repetido entre los vídeos. Los perfiles llegan en la Fase 4: aquí
+   `construir_proyecto` ya acepta un formato opcional; clips seguidos sin huecos en V1/A1, por fecha y hora → timecode → nombre.
    Clips con otros fps se colocan con su duración real redondeada a fotogramas de la
    secuencia.
 4. **FCPXML 1.10:** un `<event>` por bin (`Día 1 — Sony ILME-FX3`) y un evento
@@ -547,10 +552,12 @@ pista de audio que no sea `apac`; VFR según la regla de la skill; fecha
 `Item(clip, inicio, entrada, salida, marcadores)` (fotogramas de la secuencia);
 `Secuencia(id, nombre, fps, ancho, alto, items_video, items_audio, marcadores)`;
 `Bin(nombre, hijos: list[Bin | Clip])`; `Proyecto(nombre, bins, secuencias)`.
-`construir_proyecto(fichas: list[Ficha], nombre: str) -> Proyecto` (decisiones 2 y 3);
+`Formato(ancho, alto, fps)`; `construir_proyecto(fichas: list[Ficha], nombre: str,
+formato: Formato | None = None) -> Proyecto` (decisiones 2 y 3);
 `incidencias_de(fichas) -> list[str]` (VFR). Ids deterministas por orden de rodaje.
 - [ ] Tests: `test_bins_por_dia_y_camara` (el día empieza a las 05:00),
-  `test_orden_de_rodaje`, `test_formato_mayoritario`, `test_sin_huecos_ni_solapes`
+  `test_orden_de_rodaje`, `test_formato_mayoritario`, `test_formato_del_perfil_manda`
+  (1080×1920 con clips horizontales), `test_sin_huecos_ni_solapes`
   (25 y 29,97 mezclados), `test_audio_solo_en_bin`, `test_fotos_fuera`,
   `test_vfr_da_incidencia`, `test_ids_deterministas`.
 - [ ] Rojo → verde. Commit.
@@ -581,12 +588,14 @@ eventos por bin (decisión 4), `spine` con `asset-clip` (lo de solo audio no ent
 
 ### Tarea 7: Salida segura
 **Archivos:** `src/asistente/salida.py`, `tests/test_salida.py`.
-**Produce:** `carpeta_salida() -> Path` (Documentos del usuario con
-`SHGetKnownFolderPath`, o `ASISTENTE_SALIDA` en tests) + `Asistente de montaje\XML`;
+**Produce:** `carpeta_xml(proyecto: Path | None = None) -> Path` (`proyecto/XML`; sin
+proyecto, Documentos del usuario con `SHGetKnownFolderPath` — o `ASISTENTE_SALIDA` en
+tests — + `Asistente de montaje\XML`);
 `dentro_de(a: Path, b: Path) -> bool` (`realpath` + `normcase`);
 `ruta_libre(carpeta: Path, nombre: str) -> Path` (añade ` (2)`…);
 `guardar_seguro(ruta: Path, datos: bytes)` (`.parte` → `os.replace`).
-- [ ] Tests: `test_destino_dentro_del_origen` (también con mayúsculas distintas),
+- [ ] Tests: `test_xml_en_el_proyecto`, `test_sin_proyecto_va_a_documentos`,
+  `test_destino_dentro_del_origen` (también con mayúsculas distintas),
   `test_no_sobrescribe`, `test_sin_restos_parte_si_falla`.
 - [ ] Rojo → verde. Commit.
 
