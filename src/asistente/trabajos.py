@@ -1,0 +1,100 @@
+"""Trabajos largos en segundo plano, con progreso, incidencias y cancelar.
+
+Fase 1: cada trabajo corre en un hilo y se cancela de forma cooperativa.
+(En la Fase 4 los pasos pesados pasan a procesos aparte con límite de tiempo.)
+"""
+
+import logging
+import threading
+import traceback
+import uuid
+
+registro = logging.getLogger(__name__)
+
+MENSAJE_ERROR = "Algo ha fallado en este trabajo. La app sigue funcionando."
+TEXTO_CANCELADO = "Cancelado. No se ha cambiado nada."
+
+
+class Cancelado(Exception):
+    """El usuario ha pulsado Cancelar."""
+
+
+class Contexto:
+    """Lo que recibe cada trabajo para informar de cómo va."""
+
+    def __init__(self, gestor: "GestorTrabajos", id_: str):
+        self._gestor = gestor
+        self._id = id_
+        self._cancelar = threading.Event()
+
+    def progreso(self, hecho: int, total: int | None, texto: str) -> None:
+        self._gestor._actualizar(self._id, hecho=hecho, total=total, texto=texto)
+
+    def incidencia(self, texto: str) -> None:
+        self._gestor._anadir_incidencia(self._id, texto)
+
+    def comprobar_cancelado(self) -> None:
+        if self._cancelar.is_set():
+            raise Cancelado()
+
+
+class GestorTrabajos:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._trabajos: dict[str, dict] = {}
+        self._contextos: dict[str, Contexto] = {}
+
+    def lanzar(self, tipo: str, funcion, *args) -> str:
+        id_ = uuid.uuid4().hex[:12]
+        ctx = Contexto(self, id_)
+        with self._lock:
+            self._trabajos[id_] = {
+                "id": id_, "tipo": tipo, "estado": "en_marcha",
+                "hecho": 0, "total": None, "texto": "Empezando…",
+                "resultado": None, "incidencias": [], "error": None,
+            }
+            self._contextos[id_] = ctx
+        hilo = threading.Thread(
+            target=self._ejecutar, args=(id_, ctx, funcion, args), daemon=True, name=f"trabajo-{tipo}"
+        )
+        hilo.start()
+        return id_
+
+    def obtener(self, id_: str) -> dict | None:
+        with self._lock:
+            info = self._trabajos.get(id_)
+            if info is None:
+                return None
+            return {**info, "incidencias": list(info["incidencias"])}
+
+    def cancelar(self, id_: str) -> bool:
+        with self._lock:
+            ctx = self._contextos.get(id_)
+            if ctx is None:
+                return False
+            ctx._cancelar.set()
+            return True
+
+    # --- interno ---
+    def _actualizar(self, id_: str, **campos) -> None:
+        with self._lock:
+            self._trabajos[id_].update(campos)
+
+    def _anadir_incidencia(self, id_: str, texto: str) -> None:
+        with self._lock:
+            self._trabajos[id_]["incidencias"].append(texto)
+
+    def _ejecutar(self, id_, ctx, funcion, args) -> None:
+        try:
+            resultado = funcion(ctx, *args)
+        except Cancelado:
+            self._actualizar(id_, estado="cancelado", texto=TEXTO_CANCELADO)
+        except Exception as error:  # un fallo nunca tumba la app
+            registro.exception("Fallo en el trabajo %s", id_)
+            detalle = "".join(traceback.format_exception_only(error)).strip()
+            self._actualizar(
+                id_, estado="error", texto=MENSAJE_ERROR,
+                error={"mensaje": MENSAJE_ERROR, "detalle": detalle},
+            )
+        else:
+            self._actualizar(id_, estado="terminado", resultado=resultado, texto="Terminado.")
