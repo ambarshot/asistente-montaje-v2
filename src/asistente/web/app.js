@@ -1,1 +1,252 @@
-// provisional
+// Interfaz de la Fase 1: elegir o soltar una carpeta, revisarla con progreso y cancelar.
+"use strict";
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const clave = document.querySelector('meta[name="clave"]').content;
+  const formatoNumero = new Intl.NumberFormat("es-ES");
+  const NOMBRES_TIPO = { video: "Vídeo", audio: "Audio", foto: "Fotos", otros: "Otros archivos" };
+
+  const estado = { carpeta: null, trabajo: null, sondeo: null };
+
+  // ---------- API ----------
+  async function api(metodo, ruta, cuerpo) {
+    const opciones = { method: metodo, headers: { "X-Clave": clave } };
+    if (cuerpo !== undefined) {
+      opciones.headers["Content-Type"] = "application/json";
+      opciones.body = JSON.stringify(cuerpo);
+    }
+    let respuesta;
+    try {
+      respuesta = await fetch(ruta, opciones);
+    } catch (error) {
+      return { ok: false, datos: { mensaje: "No hay conexión con la parte interna de la app. Ciérrala y vuelve a abrirla.", detalle: String(error) } };
+    }
+    let datos = null;
+    try { datos = await respuesta.json(); } catch (_) { datos = null; }
+    return { ok: respuesta.ok, status: respuesta.status, datos };
+  }
+
+  // ---------- Mensajes ----------
+  function anunciar(texto) {
+    const region = $("anuncio");
+    region.textContent = "";
+    window.setTimeout(() => { region.textContent = texto; }, 50);
+  }
+
+  function mostrarAviso(mensaje, detalle) {
+    $("aviso-texto").textContent = mensaje;
+    const plegado = $("aviso-detalle");
+    plegado.hidden = !detalle;
+    plegado.open = false;
+    $("aviso-detalle-texto").textContent = detalle || "";
+    $("aviso").hidden = false;
+    $("aviso").focus();
+  }
+
+  function ocultarAviso() { $("aviso").hidden = true; }
+
+  // ---------- Tamaños ----------
+  function tamanoLegible(bytes) {
+    const unidades = ["bytes", "KB", "MB", "GB", "TB"];
+    let valor = bytes, i = 0;
+    while (valor >= 1024 && i < unidades.length - 1) { valor /= 1024; i += 1; }
+    const decimales = i === 0 || valor >= 100 ? 0 : 1;
+    return `${valor.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales })} ${unidades[i]}`;
+  }
+
+  // ---------- Carpeta ----------
+  async function recibirCarpeta(ruta) {
+    if (estado.trabajo) { anunciar("Espera a que termine la revisión o cancélala."); return; }
+    ocultarAviso();
+    const r = await api("POST", "/api/carpeta", { ruta: String(ruta || "") });
+    if (!r.ok) {
+      const d = r.datos || {};
+      mostrarAviso(d.mensaje || "No he podido usar esa carpeta.", d.detalle || "");
+      return;
+    }
+    estado.carpeta = r.datos.ruta;
+    $("elegida-nombre").textContent = r.datos.nombre;
+    $("elegida-ruta").textContent = r.datos.ruta;
+    $("elegida").hidden = false;
+    $("resultado").hidden = true;
+    $("trabajo").hidden = true;
+    $("manual").hidden = true;
+    anunciar(`Carpeta elegida: ${r.datos.nombre}`);
+    $("revisar").focus();
+  }
+
+  async function elegirCarpeta() {
+    const nativo = window.pywebview && window.pywebview.api && window.pywebview.api.elegir_carpeta;
+    if (nativo) {
+      const ruta = await window.pywebview.api.elegir_carpeta();
+      if (ruta) await recibirCarpeta(ruta);
+      return;
+    }
+    // Sin la ventana de la app (por ejemplo, en pruebas): escribir la ruta.
+    $("manual").hidden = false;
+    $("ruta-manual").focus();
+  }
+
+  // ---------- Trabajo ----------
+  function pintarProgreso(info) {
+    const medidor = $("medidor");
+    if (info.total) {
+      medidor.max = info.total;
+      medidor.value = info.hecho;
+    } else {
+      medidor.removeAttribute("value");
+    }
+    $("estado").textContent = info.texto;
+    $("trabajo").dataset.estado = info.estado;
+  }
+
+  function pintarResultado(info) {
+    const r = info.resultado;
+    const filas = $("resultado-filas");
+    filas.replaceChildren();
+    for (const [tipo, datos] of Object.entries(r.por_tipo)) {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = NOMBRES_TIPO[tipo] || tipo;
+      const archivos = document.createElement("td");
+      archivos.className = "num";
+      archivos.textContent = formatoNumero.format(datos.archivos);
+      const tamano = document.createElement("td");
+      tamano.className = "num";
+      tamano.textContent = tamanoLegible(datos.bytes);
+      tr.append(th, archivos, tamano);
+      filas.append(tr);
+    }
+    $("total-archivos").textContent = formatoNumero.format(r.archivos);
+    $("total-tamano").textContent = tamanoLegible(r.bytes);
+
+    const lista = $("incidencias-lista");
+    lista.replaceChildren(...info.incidencias.map((texto) => {
+      const li = document.createElement("li");
+      li.textContent = texto;
+      return li;
+    }));
+    $("incidencias").hidden = info.incidencias.length === 0;
+    $("resultado").hidden = false;
+  }
+
+  function terminarTrabajo(info) {
+    window.clearInterval(estado.sondeo);
+    estado.sondeo = null;
+    estado.trabajo = null;
+    $("cancelar").hidden = true;
+    $("revisar").disabled = false;
+    $("elegir").disabled = false;
+    pintarProgreso(info);
+    if (info.estado === "terminado") {
+      pintarResultado(info);
+      const raros = info.incidencias.length ? ` ${info.incidencias.length} cosas raras anotadas.` : "";
+      anunciar(`Revisión terminada: ${formatoNumero.format(info.resultado.archivos)} archivos.${raros}`);
+      $("resultado-titulo").focus();
+    } else if (info.estado === "cancelado") {
+      anunciar(info.texto);
+      $("revisar").focus();
+    } else {
+      const e = info.error || {};
+      mostrarAviso(e.mensaje || "Algo ha fallado. La app sigue funcionando.", e.detalle || "");
+    }
+  }
+
+  async function consultar() {
+    if (!estado.trabajo) return;
+    const r = await api("GET", `/api/trabajos/${estado.trabajo}`);
+    if (!r.ok) return;
+    if (r.datos.estado === "en_marcha") pintarProgreso(r.datos);
+    else terminarTrabajo(r.datos);
+  }
+
+  async function revisar() {
+    if (!estado.carpeta || estado.trabajo) return;
+    ocultarAviso();
+    $("revisar").disabled = true;
+    $("elegir").disabled = true;
+    const r = await api("POST", "/api/trabajos", { tipo: "revisar", ruta: estado.carpeta });
+    if (!r.ok) {
+      $("revisar").disabled = false;
+      $("elegir").disabled = false;
+      const d = r.datos || {};
+      mostrarAviso(d.mensaje || "No he podido empezar la revisión.", d.detalle || "");
+      return;
+    }
+    estado.trabajo = r.datos.id;
+    $("resultado").hidden = true;
+    $("trabajo").hidden = false;
+    $("cancelar").hidden = false;
+    $("cancelar").disabled = false;
+    pintarProgreso({ estado: "en_marcha", hecho: 0, total: null, texto: "Empezando…" });
+    anunciar("Revisando la carpeta…");
+    $("cancelar").focus();
+    estado.sondeo = window.setInterval(consultar, 300);
+  }
+
+  async function cancelar() {
+    if (!estado.trabajo) return;
+    $("cancelar").disabled = true;
+    $("estado").textContent = "Cancelando…";
+    await api("POST", `/api/trabajos/${estado.trabajo}/cancelar`);
+  }
+
+  // ---------- Acerca de ----------
+  async function abrirAcerca() {
+    const dialogo = $("acerca");
+    const r = await api("GET", "/api/acerca");
+    const datos = $("acerca-datos");
+    datos.replaceChildren();
+    const fila = (titulo, valor) => {
+      const dt = document.createElement("dt");
+      dt.textContent = titulo;
+      const dd = document.createElement("dd");
+      dd.textContent = valor;
+      datos.append(dt, dd);
+    };
+    if (r.ok) {
+      fila("Versión", r.datos.version);
+      for (const h of r.datos.herramientas) fila(h.nombre, h.version || "No encontrado");
+      $("acerca-carpeta").textContent = r.datos.carpeta_licencias;
+      $("acerca-licencias").replaceChildren(...r.datos.licencias.map((n) => {
+        const li = document.createElement("li");
+        li.textContent = n;
+        return li;
+      }));
+    } else {
+      fila("Estado", "No he podido leer los datos.");
+    }
+    dialogo.showModal();
+    $("cerrar-acerca").focus();
+  }
+
+  // ---------- Arrastrar y soltar ----------
+  // Dentro de la app, Python recibe la ruta real y llama a asistente.recibirCarpeta().
+  let profundidad = 0;
+  document.addEventListener("dragenter", (e) => { e.preventDefault(); profundidad += 1; $("zona").classList.add("esta-encima"); });
+  document.addEventListener("dragleave", () => { profundidad = Math.max(0, profundidad - 1); if (!profundidad) $("zona").classList.remove("esta-encima"); });
+  document.addEventListener("dragover", (e) => { e.preventDefault(); });
+  document.addEventListener("drop", (e) => {
+    e.preventDefault();
+    profundidad = 0;
+    $("zona").classList.remove("esta-encima");
+    if (!window.pywebview) {
+      mostrarAviso("Aquí no puedo leer la ruta de lo que sueltas. Pulsa «Elegir carpeta…».", "");
+    }
+  });
+
+  // ---------- Enlaces ----------
+  $("elegir").addEventListener("click", elegirCarpeta);
+  $("manual").addEventListener("submit", (e) => { e.preventDefault(); recibirCarpeta($("ruta-manual").value); });
+  $("revisar").addEventListener("click", revisar);
+  $("cancelar").addEventListener("click", cancelar);
+  $("abrir-acerca").addEventListener("click", abrirAcerca);
+  $("acerca").addEventListener("close", () => $("abrir-acerca").focus());
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && estado.trabajo && !$("acerca").open) { e.preventDefault(); cancelar(); }
+  });
+
+  window.asistente = { recibirCarpeta };
+})();

@@ -1,1 +1,99 @@
-<!doctype html><html lang="es"><head><meta name="clave" content="{{CLAVE}}"></head><body></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="clave" content="{{CLAVE}}">
+  <meta name="description" content="Prepara el material de rodaje para el montaje sin tocar los originales.">
+  <title>Asistente de montaje</title>
+  <link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <div class="barra__dentro">
+      <span class="marca">Asistente de montaje</span>
+      <button type="button" class="boton boton--texto" id="abrir-acerca">Acerca de</button>
+    </div>
+  </header>
+
+  <main id="principal" class="contenido" tabindex="-1">
+    <h1>Trae el material</h1>
+    <p class="entrada">Arrastra una tarjeta o una carpeta. Solo se lee: nada se mueve ni se cambia.</p>
+
+    <section class="zona" id="zona" aria-labelledby="zona-titulo">
+      <h2 id="zona-titulo" class="zona__titulo">Suelta aquí una carpeta</h2>
+      <p class="zona__ayuda" id="zona-ayuda">O elígela con el botón.</p>
+      <button type="button" class="boton boton--secundario" id="elegir">Elegir carpeta…</button>
+
+      <form class="manual" id="manual" hidden>
+        <label for="ruta-manual">Ruta de la carpeta</label>
+        <div class="manual__fila">
+          <input type="text" id="ruta-manual" name="ruta" autocomplete="off" spellcheck="false"
+                 placeholder="D:\Rodaje\Tarjeta A">
+          <button type="submit" class="boton boton--secundario">Usar esta carpeta</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="aviso" id="aviso" role="alert" tabindex="-1" hidden>
+      <p class="aviso__texto" id="aviso-texto"></p>
+      <details class="aviso__detalle" id="aviso-detalle" hidden>
+        <summary>Ver detalles</summary>
+        <pre id="aviso-detalle-texto"></pre>
+      </details>
+    </div>
+
+    <section class="elegida" id="elegida" aria-labelledby="elegida-titulo" hidden>
+      <h2 id="elegida-titulo">Carpeta elegida</h2>
+      <p class="elegida__nombre" id="elegida-nombre"></p>
+      <p class="elegida__ruta" id="elegida-ruta"></p>
+      <button type="button" class="boton boton--primario" id="revisar">Revisar carpeta</button>
+    </section>
+
+    <section class="trabajo" id="trabajo" aria-labelledby="trabajo-titulo" hidden>
+      <h2 id="trabajo-titulo">Revisión</h2>
+      <progress class="medidor" id="medidor" aria-labelledby="trabajo-titulo" aria-describedby="estado"></progress>
+      <div class="trabajo__fila">
+        <p class="trabajo__estado" id="estado"></p>
+        <button type="button" class="boton boton--secundario" id="cancelar">Cancelar</button>
+      </div>
+    </section>
+
+    <section class="resultado" id="resultado" aria-labelledby="resultado-titulo" hidden>
+      <h2 id="resultado-titulo" tabindex="-1">Qué hay en la carpeta</h2>
+      <table class="tabla">
+        <thead>
+          <tr><th scope="col">Tipo</th><th scope="col" class="num">Archivos</th><th scope="col" class="num">Tamaño</th></tr>
+        </thead>
+        <tbody id="resultado-filas"></tbody>
+        <tfoot>
+          <tr><th scope="row">Total</th><td class="num" id="total-archivos"></td><td class="num" id="total-tamano"></td></tr>
+        </tfoot>
+      </table>
+      <div class="incidencias" id="incidencias" hidden>
+        <h3>Cosas raras (se han saltado y se ha seguido)</h3>
+        <ul id="incidencias-lista"></ul>
+      </div>
+    </section>
+
+    <p class="visually-hidden" id="anuncio" aria-live="polite"></p>
+  </main>
+
+  <dialog class="dialogo" id="acerca" aria-labelledby="acerca-titulo">
+    <h2 id="acerca-titulo">Acerca de</h2>
+    <dl class="datos" id="acerca-datos"></dl>
+    <h3>Licencias</h3>
+    <p class="dialogo__nota">Esta app usa ffmpeg (licencia GPL), que va aparte como programa propio.
+      Los textos están en la carpeta de licencias:</p>
+    <p class="dialogo__ruta" id="acerca-carpeta"></p>
+    <ul class="dialogo__lista" id="acerca-licencias"></ul>
+    <form method="dialog" class="dialogo__pie">
+      <button type="submit" class="boton boton--secundario" id="cerrar-acerca">Cerrar</button>
+    </form>
+  </dialog>
+
+  <script src="/web/app.js"></script>
+</body>
+</html>

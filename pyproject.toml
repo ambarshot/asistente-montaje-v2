@@ -17,4 +17,4 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
 markers = ["interfaz: pruebas de la pantalla con Playwright (Edge del sistema)"]
-filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient"]
+filterwarnings = ["ignore:Using `httpx`:DeprecationWarning"]
