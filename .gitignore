@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+build/
+dist/
+*.spec.bak
+
+# Claves y configuración local
+.env
+.env.*
+*.key
+*.pem
+secrets*
+.claude/settings.local.json
+
+# Material de vídeo, audio y modelos (nunca al repositorio)
+*.mp4
+*.mov
+*.mxf
+*.mts
+*.m2ts
+*.avi
+*.mkv
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.braw
+*.r3d
+*.crm
+*.bin
+*.pt
+*.safetensors
+models/
+material/
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
