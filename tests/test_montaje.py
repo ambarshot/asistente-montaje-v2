@@ -110,3 +110,11 @@ def test_ids_deterministas():
     assert [i.clip.id for i in p1.secuencias[0].items] == ["clip-1", "clip-2"]
     assert [i.clip.id for i in p2.secuencias[0].items] == ["clip-1", "clip-2"]
     assert p1.secuencias[0].id == "secuencia-1"
+
+
+def test_fps_mezclados_no_pasan_del_final_del_archivo():
+    fichas = [ficha("1.MP4", "2026-11-10 10:00", fps=F2997, segundos=Fraction(1001, 100)),
+              ficha("2.MP4", "2026-11-10 10:01", segundos=10)]
+    seq = construir_proyecto(fichas, "x").secuencias[0]
+    largo = seq.items[1].salida - seq.items[1].entrada
+    assert Fraction(largo) / F2997 <= 10  # 299 fotogramas, no 300

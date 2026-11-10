@@ -142,6 +142,16 @@ def test_abrir_salida_solo_abre_la_carpeta_de_xml(cliente, monkeypatch):
 
     abiertas = []
     monkeypatch.setattr(servidor, "abrir_en_explorador", abiertas.append)
+    salida.carpeta_xml().mkdir(parents=True)
     r = cliente.post("/api/abrir-salida", json={"ruta": "C:/Windows"})
     assert r.status_code == 200
     assert abiertas == [salida.carpeta_xml()]
+
+
+def test_abrir_salida_sin_xml_todavia(cliente, monkeypatch):
+    from asistente import servidor
+
+    monkeypatch.setattr(servidor, "abrir_en_explorador", lambda c: None)
+    r = cliente.post("/api/abrir-salida", json={})
+    assert r.status_code == 404
+    assert r.json()["mensaje"] == "Todavía no hay ningún XML guardado."

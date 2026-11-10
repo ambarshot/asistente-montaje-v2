@@ -35,9 +35,8 @@ def carpeta_documentos() -> Path:
 
 def carpeta_xml(proyecto: Path | None = None) -> Path:
     """Subcarpeta XML del proyecto; si aún no hay proyecto, Documentos\\Asistente de montaje\\XML."""
-    carpeta = Path(proyecto) / "XML" if proyecto else carpeta_documentos() / SUBCARPETA_SIN_PROYECTO
-    carpeta.mkdir(parents=True, exist_ok=True)
-    return carpeta
+    # Solo calcula la ruta: se crea al guardar, después de comprobar que no cae en el material.
+    return Path(proyecto) / "XML" if proyecto else carpeta_documentos() / SUBCARPETA_SIN_PROYECTO
 
 
 def _normal(ruta: Path) -> str:

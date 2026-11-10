@@ -8,7 +8,7 @@ marcadores de secuencia y marcador en un clip de la línea de tiempo.
 from fractions import Fraction
 
 from asistente.montaje import Bin, Clip, Item, Marcador, Proyecto, Secuencia
-from asistente.tiempo import segundos_a_fotogramas
+from asistente.tiempo import fotogramas_completos, segundos_a_fotogramas
 
 FPS_VERTICAL = Fraction(30)
 
@@ -48,7 +48,7 @@ def anadir_marcas_de_prueba(p: Proyecto) -> None:
                          FPS_VERTICAL, 2160, 3840)
     inicio = 0
     for item in p.secuencias[0].items if p.secuencias else []:
-        largo = segundos_a_fotogramas(item.clip.ficha.duracion, FPS_VERTICAL)
+        largo = fotogramas_completos(item.clip.ficha.duracion, FPS_VERTICAL)
         vertical.items.append(Item(item.clip, inicio, 0, largo))
         inicio += largo
     vertical.items[0].marcadores.append(

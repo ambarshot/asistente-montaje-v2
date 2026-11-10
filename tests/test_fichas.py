@@ -150,3 +150,25 @@ def test_muestra_2997_real(muestras):
     f = ficha_desde_ffprobe(sondear(ruta, buscar_herramienta("ffprobe")), ruta, ruta.stat().st_mtime)
     assert f.tc_inicio == "00:59:59;00"
     assert f.fotogramas == 60
+
+
+def test_datos_de_audio_raros_no_rompen():
+    f = ficha_desde_ffprobe(datos(video(), audio(sample_rate="N/A", channels="x")), Path("D:/a/b.mov"), MTIME)
+    assert (f.canales_audio, f.frecuencia_audio) == (0, 0)
+
+
+def test_video_sin_fps_no_es_valido():
+    with pytest.raises(FichaNoValida):
+        ficha_desde_ffprobe(datos(video(r_frame_rate="0/0", avg_frame_rate="0/0")), Path("D:/a/b.mov"), MTIME)
+
+
+@pytest.mark.parametrize("tc", ["01:00:00", "abc", "   ", "25:00:00:00"])
+def test_timecode_mal_formado_se_ignora(tc):
+    f = ficha_desde_ffprobe(datos(video(tags={"timecode": tc})), Path("D:/a/b.mov"), MTIME)
+    assert f.tc_inicio is None
+
+
+def test_timelapse_15fps_constante():
+    f = ficha_desde_ffprobe(datos(video(r_frame_rate="15/1", avg_frame_rate="15/1", nb_frames="150")),
+                            Path("D:/a/b.mov"), MTIME)
+    assert f.fps == Fraction(15) and f.vfr is False

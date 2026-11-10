@@ -9,7 +9,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from asistente.montaje import Bin, Clip, Item, Marcador, Proyecto, Secuencia
-from asistente.tiempo import base_y_ntsc, es_drop, fotogramas_a_tc, segundos_a_fotogramas, tc_a_fotogramas
+from asistente.tiempo import (base_y_ntsc, fotogramas_a_tc, fotogramas_completos, segundos_a_fotogramas,
+                              tc_a_fotogramas, tc_es_drop)
 
 FPS_SIN_VIDEO = Fraction(25)
 # Colores de marcador (RGB). Sin confirmar en Premiere: ver la skill premiere-xml.
@@ -60,7 +61,7 @@ def _timecode(padre, fps: Fraction, tc: str | None):
     _rate(t, fps)
     _sub(t, "string", tc)
     _sub(t, "frame", tc_a_fotogramas(tc, fps))
-    _sub(t, "displayformat", "DF" if es_drop(fps) else "NDF")
+    _sub(t, "displayformat", "DF" if tc_es_drop(tc, fps) else "NDF")
 
 
 def _marcador(padre, m: Marcador):
@@ -195,7 +196,7 @@ class _Escritor:
         _sub(e, "name", clip.nombre)
         _sub(e, "enabled", "TRUE")
         f = clip.ficha
-        total = f.fotogramas if f.fps == s.fps else segundos_a_fotogramas(f.duracion, s.fps)
+        total = f.fotogramas if f.fps == s.fps else fotogramas_completos(f.duracion, s.fps)
         _sub(e, "duration", total)
         _rate(e, s.fps)
         _sub(e, "start", item.inicio)

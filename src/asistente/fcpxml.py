@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from asistente.montaje import Bin, Clip, Marcador, Proyecto, Secuencia
-from asistente.tiempo import es_drop, tc_a_fotogramas
+from asistente.tiempo import es_drop, tc_a_fotogramas, tc_es_drop
 
 
 def _t(segundos: Fraction) -> str:
@@ -34,6 +34,10 @@ def _hojas(bins: list[Bin], prefijo: str = ""):
         if clips:
             yield nombre, clips
         yield from _hojas([h for h in b.hijos if isinstance(h, Bin)], nombre)
+
+
+def _drop_del_clip(f) -> bool:
+    return tc_es_drop(f.tc_inicio, f.fps) if f.tc_inicio else es_drop(f.fps)
 
 
 class _Escritor:
@@ -121,7 +125,7 @@ class _Escritor:
             e = ET.SubElement(spine, "asset-clip", ref=ref, name=item.clip.nombre,
                               offset=_t(item.inicio * paso), start=_t(inicio_origen),
                               duration=_t((item.salida - item.entrada) * paso),
-                              tcFormat="DF" if es_drop(f.fps) else "NDF")
+                              tcFormat="DF" if _drop_del_clip(f) else "NDF")
             marcas = [(item.entrada + m.entrada, m) for m in item.marcadores]
             fin = item.inicio + item.salida - item.entrada
             # FCPXML no tiene marcadores de secuencia: van en el clip que hay en ese instante.

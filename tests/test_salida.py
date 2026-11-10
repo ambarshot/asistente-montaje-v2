@@ -9,13 +9,11 @@ def test_xml_en_el_proyecto(tmp_path):
     proyecto = tmp_path / "Boda Ana y Luis"
     proyecto.mkdir()
     assert salida.carpeta_xml(proyecto) == proyecto / "XML"
-    assert (proyecto / "XML").is_dir()
 
 
 def test_sin_proyecto_va_a_documentos(tmp_path, monkeypatch):
     monkeypatch.setenv("ASISTENTE_SALIDA", str(tmp_path / "Documentos"))
     assert salida.carpeta_xml() == tmp_path / "Documentos" / "Asistente de montaje" / "XML"
-    assert salida.carpeta_xml().is_dir()
 
 
 def test_documentos_reales_de_windows(monkeypatch):

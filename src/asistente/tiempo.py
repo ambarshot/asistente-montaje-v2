@@ -18,6 +18,16 @@ def es_drop(fps: Fraction) -> bool:
     return fps in _DROP
 
 
+def tc_es_drop(tc: str, fps: Fraction) -> bool:
+    """Drop frame solo si los fps lo permiten Y el timecode lo dice (separador ';' o '.')."""
+    return es_drop(fps) and (";" in tc or "." in tc)
+
+
+def fotogramas_completos(segundos: Fraction, fps: Fraction) -> int:
+    """Fotogramas enteros que caben (hacia abajo): nunca pasa del final del archivo."""
+    return math.floor(Fraction(segundos) * fps)
+
+
 def segundos_a_fotogramas(segundos: Fraction, fps: Fraction) -> int:
     """Al fotograma más cercano (medio fotograma sube)."""
     return math.floor(Fraction(segundos) * fps + Fraction(1, 2))
@@ -27,7 +37,7 @@ def tc_a_fotogramas(tc: str, fps: Fraction) -> int:
     hh, mm, ss, ff = (int(p) for p in tc.replace(";", ":").replace(".", ":").split(":"))
     base = round(fps)
     total = (hh * 3600 + mm * 60 + ss) * base + ff
-    caidos = _DROP.get(fps, 0)
+    caidos = _DROP.get(fps, 0) if tc_es_drop(tc, fps) else 0
     if caidos:
         minutos = hh * 60 + mm
         total -= caidos * (minutos - minutos // 10)

@@ -52,6 +52,23 @@ def _fraccion(texto) -> Fraction | None:
     return valor if valor > 0 else None
 
 
+_TC = re.compile(r"^([01]\d|2[0-3]):[0-5]\d:[0-5]\d[:;.](\d\d)$")
+
+
+def _entero(valor) -> int:
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _tc_valido(tc: str | None, fps: Fraction) -> str | None:
+    coincide = _TC.match((tc or "").strip())
+    if coincide and int(coincide.group(2)) < round(fps):
+        return coincide.group(0)
+    return None
+
+
 def _estandar_mas_cercano(fps: Fraction) -> Fraction:
     return min(FPS_ESTANDAR, key=lambda e: abs(e - fps))
 
@@ -68,6 +85,8 @@ def _fps_y_vfr(v: dict) -> tuple[Fraction | None, bool]:
         return media, False  # 25i: ffprobe da 50 de nominal y 25 de media
     if nominal is None and media is None:
         return None, False
+    if nominal and nominal == media and not _es_estandar(nominal):
+        return nominal, False  # constante pero no estándar (time-lapse a 15 fps…)
     vfr = False
     if nominal and media and abs(nominal - media) / nominal > Fraction(5, 10000):
         vfr = True
@@ -149,18 +168,20 @@ def ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha:
     duracion = (_fraccion((videos or audios)[0].get("duration"))
                 or _fraccion(formato.get("duration")) or Fraction(0))
     audio_visible = next((a for a in audios if not _es_apac(a)), None)
-    canales = int(audio_visible.get("channels") or 0) if audio_visible else 0
-    frecuencia = int(audio_visible.get("sample_rate") or 0) if audio_visible else 0
+    canales = _entero(audio_visible.get("channels")) if audio_visible else 0
+    frecuencia = _entero(audio_visible.get("sample_rate")) if audio_visible else 0
+    if canales <= 0 or frecuencia <= 0:
+        canales = frecuencia = 0
     fecha = _fecha(tags, streams, mtime)
     camara = _camara(tags, ruta)
 
     if not videos:
-        return Ficha(ruta, "audio", None, 0, duracion, 0, 0, 0, _timecode({}, streams, formato),
+        return Ficha(ruta, "audio", None, 0, duracion, 0, 0, 0, None,
                      canales, frecuencia, fecha, camara, False)
 
     v = videos[0]
     rotacion = _rotacion(v)
-    ancho, alto = int(v.get("width") or 0), int(v.get("height") or 0)
+    ancho, alto = _entero(v.get("width")), _entero(v.get("height"))
     if rotacion in (90, 270):
         ancho, alto = alto, ancho
     nombre_formato = formato.get("format_name") or ""
@@ -172,8 +193,10 @@ def ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha:
                      0, 0, fecha, camara, False)
 
     fps, vfr = _fps_y_vfr(v)
+    if fps is None:
+        raise FichaNoValida("No sé a cuántos fotogramas por segundo va este vídeo.")
     fotogramas = segundos_a_fotogramas(duracion, fps) if fps else 0
     if fps and not vfr and str(v.get("nb_frames") or "").isdigit() and int(v["nb_frames"]) > 0:
         fotogramas = int(v["nb_frames"])
     return Ficha(ruta, "video", fps, fotogramas, duracion, ancho, alto, rotacion,
-                 _timecode(v, streams, formato), canales, frecuencia, fecha, camara, vfr)
+                 _tc_valido(_timecode(v, streams, formato), fps), canales, frecuencia, fecha, camara, vfr)

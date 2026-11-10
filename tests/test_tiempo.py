@@ -60,3 +60,10 @@ def test_fps_desde_texto():
     assert tiempo.fps_desde_texto("25") == Fraction(25)
     assert tiempo.fps_desde_texto("0/0") is None
     assert tiempo.fps_desde_texto("") is None
+
+
+def test_2997_sin_drop_si_el_tc_usa_dos_puntos():
+    assert tiempo.tc_a_fotogramas("01:00:00:00", F2997) == 108000
+    assert tiempo.tc_es_drop("01:00:00:00", F2997) is False
+    assert tiempo.tc_es_drop("01:00:00;00", F2997) is True
+    assert tiempo.tc_es_drop("01:00:00;00", Fraction(25)) is False

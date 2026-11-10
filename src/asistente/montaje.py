@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 
 from asistente.fichas import Ficha
-from asistente.tiempo import segundos_a_fotogramas
+from asistente.tiempo import fotogramas_completos
 
 INICIO_DEL_DIA = timedelta(hours=5)  # lo grabado de madrugada cuenta como el día anterior
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
@@ -120,7 +120,7 @@ def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None
         inicio = 0
         for clip in videos:
             f = clip.ficha
-            largo = f.fotogramas if f.fps == formato.fps else segundos_a_fotogramas(f.duracion, formato.fps)
+            largo = f.fotogramas if f.fps == formato.fps else fotogramas_completos(f.duracion, formato.fps)
             if largo <= 0:
                 continue
             secuencia.items.append(Item(clip, inicio, 0, largo))

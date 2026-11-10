@@ -1,5 +1,6 @@
 """Trabajo «Crear XML»: lee la carpeta (sin copiar ni tocar nada) y escribe XML FCP7 y FCPXML."""
 
+import logging
 from pathlib import Path
 
 from asistente.fcpxml import escribir_fcpxml
@@ -11,6 +12,8 @@ from asistente.salida import dentro_de, guardar_seguro, ruta_libre
 from asistente.sonda import SondaFallida, sondear
 from asistente.trabajos import ErrorParaUsuario
 from asistente.xmeml import escribir_xmeml
+
+registro = logging.getLogger(__name__)
 
 
 def _relativa(ruta: Path, carpeta: Path) -> str:
@@ -24,17 +27,19 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
     carpeta, destino = Path(carpeta), Path(destino)
     if dentro_de(destino, carpeta):
         raise ErrorParaUsuario(
-            "No puedo guardar el XML dentro de la carpeta del material: el original no se toca.",
+            "No puedo guardar el XML dentro de la carpeta del material: el original no se toca. "
+            "Elige la subcarpeta concreta del material (por ejemplo, la de la tarjeta), no una tan general.",
             f"Destino: {destino}")
     ffprobe = buscar_herramienta("ffprobe")
     if ffprobe is None:
         raise ErrorParaUsuario("Falta una pieza de la app (ffprobe). Vuelve a instalarla.")
 
     ctx.progreso(0, None, "Buscando archivos…")
-    candidatos = sorted(
-        (e for e in listar_archivos(ctx, carpeta)
-         if tipo_de(e.name) != "otros" and not e.name.startswith("._")),
-        key=lambda e: e.path.lower())
+    utiles = [e for e in listar_archivos(ctx, carpeta)
+              if tipo_de(e.name) != "otros" and not e.name.startswith("._")]
+    # Las fotos no entran en el XML: se cuentan sin pasarlas por ffprobe (los RAW no los entiende).
+    fotos = sum(1 for e in utiles if tipo_de(e.name) == "foto")
+    candidatos = sorted((e for e in utiles if tipo_de(e.name) != "foto"), key=lambda e: e.path.lower())
 
     fichas = []
     total = len(candidatos)
@@ -49,8 +54,12 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
             ctx.incidencia(f"«{_relativa(ruta, carpeta)}»: {error.mensaje}")
         except (FichaNoValida, OSError) as error:
             ctx.incidencia(f"«{_relativa(ruta, carpeta)}»: {error}")
+        except Exception as error:  # un archivo raro nunca tumba el trabajo
+            registro.exception("Fallo inesperado leyendo %s", ruta)
+            ctx.incidencia(f"«{_relativa(ruta, carpeta)}»: no he podido leerlo ({error}). Lo he saltado.")
 
     cuenta = {t: sum(1 for f in fichas if f.tipo == t) for t in ("video", "audio", "foto")}
+    cuenta["foto"] += fotos
     if not cuenta["video"]:
         raise ErrorParaUsuario("No he encontrado vídeos en esta carpeta.",
                                f"Audio: {cuenta['audio']} · Fotos: {cuenta['foto']} · Carpeta: {carpeta}")

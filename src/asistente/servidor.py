@@ -90,7 +90,11 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     @app.post("/api/abrir-salida", dependencies=[Depends(exigir_clave)])
     def abrir_salida():
         # No acepta rutas de la página: solo abre la carpeta donde la app guarda los XML.
-        abrir_en_explorador(carpeta_xml())
+        carpeta = carpeta_xml()
+        if not carpeta.is_dir():
+            return JSONResponse(status_code=404, content={
+                "mensaje": "Todavía no hay ningún XML guardado.", "detalle": str(carpeta)})
+        abrir_en_explorador(carpeta)
         return {"ok": True}
 
     @app.get("/api/trabajos/{id_}", dependencies=[Depends(exigir_clave)])
