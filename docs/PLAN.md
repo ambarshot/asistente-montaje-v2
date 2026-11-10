@@ -412,3 +412,228 @@ con 0 si todo está bien (prueba la build sin abrir ventana).
 - [ ] Revisión del código de la fase (requesting-code-review, en esta sesión).
 - [ ] `docs/ESTADO.md`: hecho, decisiones sin ti, "Para el autor por la mañana".
 - [ ] Comprobar que no se sube ninguna clave ni vídeo → commit → push.
+
+---
+
+# Fase 2 — XML cuanto antes: plan detallado
+
+> **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea,
+> casillas `- [ ]`. Escrito el 2026-11-10; **pendiente del visto bueno de el autor**.
+
+**Objetivo:** elijo una carpeta, pulso **Crear XML** y obtengo un XML FCP7 (Premiere,
+DaVinci) y un FCPXML (Final Cut, DaVinci) con bins por día y cámara y la secuencia
+**Todo el material** en orden de rodaje. Sin copiar nada: los XML apuntan a los
+archivos donde están. Más un **XML de prueba** con las 9 comprobaciones de la skill.
+
+**Arquitectura:** `ffprobe` lee cada archivo → `fichas` lo convierte en una ficha
+(función pura) → `montaje` construye la línea de tiempo neutra (bins, clips,
+secuencias, marcadores; tiempos en fotogramas, fps como `Fraction`) → `xmeml` y
+`fcpxml` solo la traducen. El trabajo `crear_xml` encadena todo con progreso,
+cancelar e incidencias, igual que "Revisar carpeta".
+
+**Tecnología:** lo de la Fase 1 + `xml.etree.ElementTree` (sin dependencias nuevas).
+
+## Restricciones globales
+- Las de la Fase 1 siguen valiendo (127.0.0.1 + clave, textos sencillos, CSS con tokens,
+  tests sin internet).
+- **Nunca se escribe dentro de la carpeta del material.** Destino por defecto:
+  `Documentos\Asistente de montaje\XML\` (decisión 1). Se rechaza un destino que caiga
+  dentro del origen (`realpath` + `normcase`).
+- No se sobrescribe nada: si el nombre existe, se añade ` (2)`, ` (3)`… Escritura en
+  `.parte` y `os.replace` al final.
+- ffprobe: lista de argumentos, `CREATE_NO_WINDOW`, `stdin=DEVNULL`, **30 s por
+  archivo**; si falla o se pasa de tiempo → incidencia y se sigue.
+- Fps siempre `Fraction` (`30000/1001`), nunca float. Tiempos del XML en fotogramas
+  enteros (xmeml) o fracciones en borde de fotograma (FCPXML).
+- XML escrito con ElementTree, UTF-8, `<!DOCTYPE xmeml>` / `<!DOCTYPE fcpxml>`, ids
+  deterministas (`file-1`, `clipitem-1`…): misma carpeta → mismo XML.
+- Pista `apac` del iPhone: no se declara (Premiere no la ve).
+- Fotos: no entran en el XML en esta fase (se cuentan en el resultado).
+
+## Decisiones que propongo (el autor confirma)
+1. **Dónde se guardan los XML:** `Documentos\Asistente de montaje\XML\`, con botón
+   "Abrir carpeta" al terminar. (Proyectos con su propia carpeta: Fase 3.)
+2. **Bins:** `Día 1 — 10 nov 2026` → `Sony ILME-FX3` (marca y modelo de los metadatos;
+   si no hay, el nombre de la carpeta del archivo). Los archivos de solo audio van en su
+   bin pero **no** en la secuencia (la sincronía es la Fase 5).
+3. **Secuencia "Todo el material":** formato (resolución y fps) = el más repetido entre
+   los vídeos; clips seguidos sin huecos en V1/A1, por fecha y hora → timecode → nombre.
+   Clips con otros fps se colocan con su duración real redondeada a fotogramas de la
+   secuencia.
+4. **FCPXML 1.10:** un `<event>` por bin (`Día 1 — Sony ILME-FX3`) y un evento
+   `Secuencias` con el proyecto "Todo el material".
+5. **Marcadores:** en el XML real, ninguno todavía (llegan con los avisos, Fase 7). El
+   XML de prueba lleva todas las variantes para salir de dudas.
+
+## Estructura de archivos
+```
+src/asistente/tiempo.py      fps ↔ timebase/ntsc, timecode ↔ fotogramas (DF/NDF), fracciones FCPXML
+src/asistente/sonda.py       ejecutar ffprobe con límite de tiempo → dict
+src/asistente/fichas.py      Ficha (dataclass) + ficha_desde_ffprobe(datos, ruta, mtime)
+src/asistente/montaje.py     modelo neutro + construir_proyecto(fichas, nombre)
+src/asistente/xmeml.py       escribir_xmeml(proyecto) -> bytes
+src/asistente/fcpxml.py      escribir_fcpxml(proyecto) -> bytes
+src/asistente/salida.py      carpeta_salida(), dentro_de(), ruta_libre(), guardar_seguro()
+src/asistente/crear_xml.py   trabajo crear_xml(ctx, carpeta, destino) -> dict
+src/asistente/prueba_xml.py  anadir_marcas_de_prueba(proyecto) (las 9 comprobaciones)
+scripts/xml_de_prueba.py     muestras con ffmpeg + XML de prueba en pruebas-xml/
+tests/conftest.py            fixture de sesión `muestras` (ffmpeg lavfi; skipif sin ffmpeg)
+tests/datos/                 JSON de ffprobe escritos a mano + XML de referencia
+tests/test_{tiempo,sonda,fichas,montaje,xmeml,fcpxml,salida,crear_xml,prueba_xml}.py
+```
+
+## Review Focus (cada uno con su test en la tarea indicada)
+1. Archivo corrupto o que ffprobe no entiende → incidencia; el resto sale en el XML (T2, T8).
+2. Dos `C0001.MP4` de tarjetas distintas → dos `<file>` distintos, ningún id repetido (T5).
+3. Nombres con `&`, `<`, comillas, emoji, tildes, `ñ`, `º` y espacios → XML válido y
+   `pathurl` decodificado == ruta original (T5, T6).
+4. Mezcla de 25 y 29,97 fps, y clip VFR → sin huecos ni solapes; el VFR lleva la
+   incidencia "Velocidad de fotogramas variable: puede desfasarse; se arreglará al
+   convertir (Fase 4)" (T4).
+5. Destino dentro de la carpeta del material, o carpeta sin ningún vídeo → mensaje claro
+   y no se escribe nada (T7, T8).
+
+---
+
+### Tarea 1: Tiempo
+**Archivos:** `src/asistente/tiempo.py`, `tests/test_tiempo.py`.
+**Produce:** `base_y_ntsc(fps: Fraction) -> tuple[int, bool]`; `es_drop(fps) -> bool`
+(solo 30000/1001 y 60000/1001); `tc_a_fotogramas(tc: str, fps) -> int`;
+`fotogramas_a_tc(n: int, fps) -> str` (`;` si DF); `segundos_a_fotogramas(s: Fraction,
+fps) -> int` (al más cercano); `fotogramas_a_fraccion(n, fps) -> str` (`"1001/30000s"`,
+`"0s"`, `"10s"`); `fps_desde_texto("30000/1001") -> Fraction`.
+- [ ] Tests: tabla de `xmeml.md` (23,976→24/TRUE … 59,94→60/TRUE);
+  `tc_a_fotogramas("00:10:00;00", 30000/1001) == 17982`; `"01:00:00;00"` → 107892;
+  ida y vuelta 0–200 000 fotogramas a 29,97 DF, 59,94 DF y 25; 23,976 nunca DF;
+  `fotogramas_a_fraccion(3, 30000/1001) == "1001/10000s"`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 2: Sonda (ffprobe) y muestras de test
+**Archivos:** `src/asistente/sonda.py`, `tests/test_sonda.py`, `tests/conftest.py`.
+**Produce:** `sondear(ruta: Path, ffprobe: Path, limite: float = 30) -> dict`
+(`-v error -show_format -show_streams -of json`; acepta salida con `streams` aunque el
+código no sea 0; si no, lanza `SondaFallida(mensaje, detalle)`).
+Fixture de sesión `muestras` (`tmp_path_factory`; `skipif` sin `tools/ffmpeg.exe`):
+`h25.mp4` 320×180 25 fps 2 s, TC 01:00:00:00, audio estéreo; `n2997.mov` 29,97 con TC
+`00:59:59;00`; `vertical.mov` con rotación −90 y pista extra de 4 canales; `solo_audio.wav`;
+`roto.mp4` (5000 bytes a cero); carpetas `Tarjeta Año 2º & <b>/C0001.MP4` y
+`Tarjeta B/C0001.MP4`.
+- [ ] Tests: `test_lee_muestra`, `test_roto_lanza_sonda_fallida`, `test_limite_de_tiempo`
+  (ffprobe falso que duerme → `SondaFallida` en menos de 2 s con `limite=0.5`).
+- [ ] Rojo → verde. Commit.
+
+### Tarea 3: Fichas
+**Archivos:** `src/asistente/fichas.py`, `tests/test_fichas.py`, `tests/datos/*.json`.
+**Produce:** `@dataclass(frozen=True) Ficha`: `ruta: Path`, `tipo` ("video" | "audio" |
+"foto"), `fps: Fraction | None`, `fotogramas: int`, `duracion: Fraction` (s), `ancho`,
+`alto` (ya girados), `rotacion: int`, `tc_inicio: str | None`, `canales_audio: int`,
+`frecuencia_audio: int`, `fecha: datetime` (local), `camara: str`, `vfr: bool`.
+`ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha` (pura), con las
+reglas de `medios-camaras/references/metadatos.md`: tipo por pistas reales; rotación
+90/270 intercambia ancho/alto; TC del stream, `tmcd` o `format.tags`; canales = primera
+pista de audio que no sea `apac`; VFR según la regla de la skill; fecha
+`com.apple.quicktime.creationdate` > `creation_time` > mtime; cámara = `make` + `model`
+(Apple/Android incluidos) y si no, el nombre de la carpeta padre.
+- [ ] Tests con JSON a mano: `test_sony_25p_con_tc`, `test_iphone_vertical_apac`
+  (2 canales, 1080×1920), `test_vfr_detectado`, `test_25i_no_es_vfr`,
+  `test_mp4_solo_audio_es_audio`, `test_foto`, `test_sin_fecha_usa_mtime`,
+  `test_camara_desde_carpeta`; y `test_muestra_vertical_real` con la muestra.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 4: Modelo y "Todo el material"
+**Archivos:** `src/asistente/montaje.py`, `tests/test_montaje.py`.
+**Produce (dataclasses):** `Marcador(nombre, comentario, entrada, salida=-1, color=None)`;
+`Clip(id, ficha, nombre, marcadores, subclip: tuple[int, int] | None)`;
+`Item(clip, inicio, entrada, salida, marcadores)` (fotogramas de la secuencia);
+`Secuencia(id, nombre, fps, ancho, alto, items_video, items_audio, marcadores)`;
+`Bin(nombre, hijos: list[Bin | Clip])`; `Proyecto(nombre, bins, secuencias)`.
+`construir_proyecto(fichas: list[Ficha], nombre: str) -> Proyecto` (decisiones 2 y 3);
+`incidencias_de(fichas) -> list[str]` (VFR). Ids deterministas por orden de rodaje.
+- [ ] Tests: `test_bins_por_dia_y_camara` (el día empieza a las 05:00),
+  `test_orden_de_rodaje`, `test_formato_mayoritario`, `test_sin_huecos_ni_solapes`
+  (25 y 29,97 mezclados), `test_audio_solo_en_bin`, `test_fotos_fuera`,
+  `test_vfr_da_incidencia`, `test_ids_deterministas`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 5: Escritor FCP7 (xmeml)
+**Archivos:** `src/asistente/xmeml.py`, `tests/test_xmeml.py`, `tests/datos/referencia.xml`.
+**Produce:** `escribir_xmeml(p: Proyecto) -> bytes`, según
+`.claude/skills/premiere-xml/references/xmeml.md`: `<file>` definido una vez y luego
+`<file id/>`; `pathurl` = `file://localhost/` + `quote(ruta.as_posix(), safe="/")`;
+`<link>` vídeo↔audio; marcadores de clip, de secuencia y de clipitem; color con
+`<color>` RGBA o `<pproColor>` según `Marcador.color`; subclip con `subclipinfo`.
+- [ ] Tests (parsear + XPath): `test_doctype_y_utf8`, `test_rate_ntsc`,
+  `test_end_menos_start_igual_out_menos_in`, `test_file_definido_una_vez`,
+  `test_dos_c0001_ids_distintos`, `test_pathurl_ida_y_vuelta` (espacios, tildes, ñ, º, &),
+  `test_nombres_raros_escapados` (`&`, `<`, `"`, emoji), `test_canales_audio`, `test_tc_df`,
+  `test_snapshot` (compara con `referencia.xml`; si cambia, revisar el diff a mano).
+- [ ] Rojo → verde. Commit.
+
+### Tarea 6: Escritor FCPXML 1.10
+**Archivos:** `src/asistente/fcpxml.py`, `tests/test_fcpxml.py`.
+**Produce:** `escribir_fcpxml(p: Proyecto) -> bytes`, según `references/fcpxml.md`:
+`<format>` por combinación resolución/fps, `<asset>` con `<media-rep src="file:///…">`,
+eventos por bin (decisión 4), `spine` con `asset-clip` (lo de solo audio no entra).
+- [ ] Tests: `test_tiempos_en_borde_de_fotograma`, `test_offset_incluye_tcStart`,
+  `test_start_incluye_tc_origen`, `test_asset_una_vez`, `test_src_ida_y_vuelta`,
+  `test_eventos_por_bin`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 7: Salida segura
+**Archivos:** `src/asistente/salida.py`, `tests/test_salida.py`.
+**Produce:** `carpeta_salida() -> Path` (Documentos del usuario con
+`SHGetKnownFolderPath`, o `ASISTENTE_SALIDA` en tests) + `Asistente de montaje\XML`;
+`dentro_de(a: Path, b: Path) -> bool` (`realpath` + `normcase`);
+`ruta_libre(carpeta: Path, nombre: str) -> Path` (añade ` (2)`…);
+`guardar_seguro(ruta: Path, datos: bytes)` (`.parte` → `os.replace`).
+- [ ] Tests: `test_destino_dentro_del_origen` (también con mayúsculas distintas),
+  `test_no_sobrescribe`, `test_sin_restos_parte_si_falla`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 8: Trabajo "Crear XML" y API
+**Archivos:** `src/asistente/crear_xml.py`, `src/asistente/inventario.py` (sacar
+`listar_archivos(ctx, ruta) -> list[Path]` del listado actual), `src/asistente/servidor.py`,
+`tests/test_crear_xml.py`, `tests/test_servidor.py`.
+**Produce:** `crear_xml(ctx, carpeta: Path, destino: Path) -> dict` con `{"xml": str,
+"fcpxml": str, "carpeta": str, "clips": int, "audios": int, "fotos": int}`. Progreso
+"Leyendo 3 de 40", cancelar entre archivos, incidencia por archivo. Sin vídeos → error
+"No he encontrado vídeos en esta carpeta." Nombres: `<carpeta> — Premiere y DaVinci.xml`
+y `<carpeta> — Final Cut y DaVinci.fcpxml`. API: `POST /api/trabajos {tipo:"xml", ruta}`;
+`POST /api/abrir-salida` (abre en el Explorador **solo** la carpeta de salida; no acepta
+rutas que lleguen de la página).
+- [ ] Tests con `muestras`: `test_xml_de_carpeta_real` (el roto → incidencia, el resto en
+  el XML; todos los `pathurl` existen), `test_no_toca_el_origen` (contenido y mtime
+  iguales), `test_sin_videos`, `test_cancelar`, `test_api_xml_de_principio_a_fin`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 9: Pantalla (Hallmark, accesible)
+**Archivos:** `src/asistente/web/{index.html,app.js,app.css}`, `tests/test_interfaz.py`.
+Tras "Carpeta elegida", dos botones: **Crear XML** (primario) y Revisar carpeta
+(secundario). Mismo medidor, Cancelar y Esc. Al terminar: "XML creado" con los dos
+archivos y para qué editor es cada uno, botón **Abrir carpeta** y la lista de cosas
+raras. Foco al título del resultado; anuncio en la región `aria-live`.
+- [ ] Tests Playwright: `test_crear_xml_con_teclado`, `test_xml_resultado_y_abrir_carpeta`
+  (API simulada), `test_xml_error_sin_videos`.
+- [ ] `sloplint --scope app` sin FAIL ni REFLEX. Commit.
+
+### Tarea 10: XML de prueba (las 9 comprobaciones)
+**Archivos:** `src/asistente/prueba_xml.py`, `scripts/xml_de_prueba.py`,
+`tests/test_prueba_xml.py`, `.gitignore` (`pruebas-xml/`).
+`anadir_marcas_de_prueba(p: Proyecto) -> None`: un clip con 3 marcadores (sin color,
+`<color>` rojo, `<pproColor>` verde) nombrados con su variante; subclip de 3 s desde el
+segundo 2; secuencia vertical 2160×3840 a 30 fps; 2 marcadores de secuencia; 1 marcador
+en un clip de la línea de tiempo. El script crea muestras pequeñas en
+`C:\dev\asistente-montaje-v2\pruebas-xml\Prueba XML ñ á º\` (25p con TC, 29,97 DF,
+vertical tipo iPhone, solo audio, nombre con `&`) y deja el `.xml` y el `.fcpxml` en
+`pruebas-xml\` (fuera de la carpeta de muestras).
+- [ ] Test: `test_marcas_de_prueba_en_xml` (marcadores, subclip, formato vertical).
+- [ ] Ejecutar el script y abrir ambos XML con ElementTree sin errores. Commit.
+
+### Tarea 11: Cierre
+- [ ] Versión 0.2.0 (`__init__.py`, `instalador.iss`); `build.ps1` → instalador nuevo.
+- [ ] Revisión del código de la fase (requesting-code-review, en esta sesión).
+- [ ] Pasos numerados para el autor: importar en Premiere y en DaVinci + las 9
+  comprobaciones; además, **exportar desde Premiere un XML con marcadores de 3 colores**
+  para leer el valor real de `pproColor`.
+- [ ] `docs/ESTADO.md` → comprobar que no se sube ninguna clave ni vídeo → commit → push.
+- [ ] Tras la prueba de el autor: apuntar el resultado en `premiere-xml` → "Comprobado en editores".
