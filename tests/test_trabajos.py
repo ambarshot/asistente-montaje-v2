@@ -92,3 +92,16 @@ def test_trabajos_viejos_se_olvidan():
     assert gestor.obtener(lento)["estado"] == "en_marcha"  # el que sigue en marcha no se toca
     seguir.set()
     esperar(gestor, lento)
+
+
+def test_error_para_el_usuario_conserva_su_mensaje():
+    from asistente.trabajos import ErrorParaUsuario
+
+    def trabajo(ctx):
+        raise ErrorParaUsuario("No he encontrado vídeos en esta carpeta.", "0 vídeos")
+
+    gestor = GestorTrabajos()
+    info = esperar(gestor, gestor.lanzar("x", trabajo))
+    assert info["estado"] == "error"
+    assert info["error"] == {"mensaje": "No he encontrado vídeos en esta carpeta.", "detalle": "0 vídeos"}
+    assert info["texto"] == "No he encontrado vídeos en esta carpeta."

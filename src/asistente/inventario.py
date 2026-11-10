@@ -40,10 +40,16 @@ def _listar(ctx, carpeta: Path, encontrados: list) -> None:
         ctx.incidencia(f"No he podido leer la carpeta «{carpeta}»: {error.strerror or error}")
 
 
-def revisar_carpeta(ctx, ruta: Path) -> dict:
-    ctx.progreso(0, None, "Buscando archivos…")
+def listar_archivos(ctx, ruta: Path) -> list[os.DirEntry]:
+    """Todos los archivos de la carpeta y subcarpetas (sin seguir accesos directos)."""
     encontrados: list = []
     _listar(ctx, Path(ruta), encontrados)
+    return encontrados
+
+
+def revisar_carpeta(ctx, ruta: Path) -> dict:
+    ctx.progreso(0, None, "Buscando archivos…")
+    encontrados = listar_archivos(ctx, ruta)
 
     total = len(encontrados)
     resumen = {tipo: {"archivos": 0, "bytes": 0} for tipo in (*TIPOS, "otros")}

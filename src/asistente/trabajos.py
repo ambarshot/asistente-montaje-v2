@@ -19,6 +19,15 @@ class Cancelado(Exception):
     """El usuario ha pulsado Cancelar."""
 
 
+class ErrorParaUsuario(Exception):
+    """Fallo previsto, con un mensaje en lenguaje sencillo que se enseña tal cual."""
+
+    def __init__(self, mensaje: str, detalle: str = ""):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+        self.detalle = detalle
+
+
 class Contexto:
     """Lo que recibe cada trabajo para informar de cómo va."""
 
@@ -99,6 +108,10 @@ class GestorTrabajos:
             resultado = funcion(ctx, *args)
         except Cancelado:
             self._actualizar(id_, estado="cancelado", texto=TEXTO_CANCELADO)
+        except ErrorParaUsuario as error:
+            registro.info("Trabajo %s parado: %s (%s)", id_, error.mensaje, error.detalle)
+            self._actualizar(id_, estado="error", texto=error.mensaje,
+                             error={"mensaje": error.mensaje, "detalle": error.detalle})
         except Exception as error:  # un fallo nunca tumba la app
             registro.exception("Fallo en el trabajo %s", id_)
             detalle = "".join(traceback.format_exception_only(error)).strip()

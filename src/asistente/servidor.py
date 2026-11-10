@@ -4,6 +4,7 @@ Solo escucha en 127.0.0.1 y toda la API exige la clave de sesión (cabecera X-Cl
 para que ninguna otra página abierta en el PC pueda usarla.
 """
 
+import os
 import secrets
 import socket
 
@@ -16,11 +17,24 @@ from pydantic import BaseModel
 
 from asistente import __version__, acerca
 from asistente.carpetas import CarpetaNoValida, validar_carpeta
+from asistente.crear_xml import crear_xml
 from asistente.inventario import revisar_carpeta
 from asistente.rutas import ruta_recurso
+from asistente.salida import carpeta_xml
 from asistente.trabajos import GestorTrabajos
 
-TRABAJOS = {"revisar": revisar_carpeta}
+
+
+def _crear_xml(ctx, ruta):
+    # Sin proyecto todavía (Fase 3): plan B, Documentos\Asistente de montaje\XML.
+    return crear_xml(ctx, ruta, carpeta_xml())
+
+
+TRABAJOS = {"revisar": revisar_carpeta, "xml": _crear_xml}
+
+
+def abrir_en_explorador(carpeta) -> None:
+    os.startfile(carpeta)  # noqa: S606 - solo carpetas que decide la app, nunca la página
 
 
 class PeticionCarpeta(BaseModel):
@@ -72,6 +86,12 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
             raise CarpetaNoValida("Ese trabajo no existe.", f"Tipo: {peticion.tipo}")
         ruta = validar_carpeta(peticion.ruta)
         return {"id": gestor.lanzar(peticion.tipo, funcion, ruta)}
+
+    @app.post("/api/abrir-salida", dependencies=[Depends(exigir_clave)])
+    def abrir_salida():
+        # No acepta rutas de la página: solo abre la carpeta donde la app guarda los XML.
+        abrir_en_explorador(carpeta_xml())
+        return {"ok": True}
 
     @app.get("/api/trabajos/{id_}", dependencies=[Depends(exigir_clave)])
     def estado(id_: str):

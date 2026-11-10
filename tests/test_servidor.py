@@ -127,3 +127,21 @@ def test_rechaza_otro_host(cliente):
     for ruta in ("/", "/api/salud"):
         assert cliente.get(ruta, headers={"Host": "evil.test"}).status_code == 400
     assert cliente.get("/api/salud", headers={"Host": "127.0.0.1:8765"}).status_code == 200
+
+
+def test_api_xml_de_principio_a_fin(cliente, muestras):
+    r = cliente.post("/api/trabajos", json={"tipo": "xml", "ruta": str(muestras)})
+    assert r.status_code == 200
+    info = esperar_fin(cliente, r.json()["id"])
+    assert info["estado"] == "terminado", info
+    assert info["resultado"]["xml"].endswith("Rodaje día 1 — Premiere y DaVinci.xml")
+
+
+def test_abrir_salida_solo_abre_la_carpeta_de_xml(cliente, monkeypatch):
+    from asistente import salida, servidor
+
+    abiertas = []
+    monkeypatch.setattr(servidor, "abrir_en_explorador", abiertas.append)
+    r = cliente.post("/api/abrir-salida", json={"ruta": "C:/Windows"})
+    assert r.status_code == 200
+    assert abiertas == [salida.carpeta_xml()]
