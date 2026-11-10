@@ -118,3 +118,16 @@ def test_fps_mezclados_no_pasan_del_final_del_archivo():
     seq = construir_proyecto(fichas, "x").secuencias[0]
     largo = seq.items[1].salida - seq.items[1].entrada
     assert Fraction(largo) / F2997 <= 10  # 299 fotogramas, no 300
+
+
+def test_video_girado_avisa_de_que_puede_salir_tumbado():
+    from dataclasses import replace
+    vertical = replace(ficha("IMG_0001.MOV", "2026-11-10 10:00", ancho=1080, alto=1920), rotacion=270)
+    del_reves = replace(ficha("IMG_0002.MOV", "2026-11-10 10:01"), rotacion=180)
+    normal = ficha("C0001.MP4", "2026-11-10 10:02")
+    avisos = incidencias_de([vertical, del_reves, normal])
+    assert avisos == [
+        "«IMG_0001.MOV»: vídeo vertical de móvil; puede salir tumbado en Premiere. Gíralo a mano.",
+        "«IMG_0002.MOV»: vídeo grabado con el móvil del revés; puede salir boca abajo en Premiere. "
+        "Gíralo a mano.",
+    ]

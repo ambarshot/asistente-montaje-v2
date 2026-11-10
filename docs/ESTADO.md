@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-10 (Fase 2 pendiente de la confirmación de el autor en Premiere 27.0)_
+_Última actualización: 2026-11-10 (Fase 2 CERRADA con el visto bueno de el autor)_
 
 ## Fase 2 — XML cuanto antes: qué hay
 - Botón **Crear XML** tras elegir carpeta: lee la carpeta con ffprobe (sin copiar ni
@@ -19,30 +19,30 @@ _Última actualización: 2026-11-10 (Fase 2 pendiente de la confirmación de el 
 - Formato de la secuencia: el más repetido; `construir_proyecto` ya acepta el formato
   del perfil (los perfiles llegan en la Fase 4).
 - Marcadores con los colores reales de Premiere: rojo y azul; el verde va sin color.
-- 193 pruebas automáticas pasan. Instalador: `dist\instalador\AsistenteMontaje-0.2.0-instalador.exe`.
+- 195 pruebas automáticas pasan. Instalador: `dist\instalador\AsistenteMontaje-0.2.0-instalador.exe`.
 
 ## Probado por el autor
-- **Premiere 27.0:** el XML de prueba importa sin errores y las 13 comprobaciones están
-  bien (bins con ñ, marcadores y colores, subclip, vertical, fps mezclados, timecode).
-- **Premiere 26.3:** rechazaba ese mismo XML ("El proyecto parece dañado"). No se pudo
-  acotar la causa: se actualizó a la 27.0 antes de probar los XML numerados.
+- **Premiere 27.0:** el XML (forma nueva, "como lo exporta Premiere") importa sin error:
+  una sola "Todo el material", clips en orden de rodaje, sonido en A1, marcadores
+  verde/rojo/azul, subclip, bins con ñ, fps mezclados y timecode.
+- **Premiere 26.3:** rechazaba el XML con la forma antigua ("El proyecto parece dañado").
+  No se pudo acotar la causa (se actualizó a la 27.0 antes). La forma nueva no se ha
+  probado en 26.x.
 
-## Pendiente de probar (por orden de importancia)
-1. **Fase 2 SIN CERRAR hasta que el autor confirme** en Premiere 27.0, con
-   `C:\prueba-completo.xml` (regenerado; forma nueva "como Premiere"). Ya importa y
-   suena. En su prueba salieron cosas raras; causas encontradas en las *muestras de
-   prueba* (corregidas): marcadores y subclip estaban en el clip del iPhone y no en A001;
-   la muestra del iPhone llevaba una pista falsa de 4 canales (audio en A1 y A2), había
-   perdido su fecha y no tenía contenido vertical de verdad. Sin explicar todavía: una
-   segunda "Todo el material" de 1:12:00 con ZOOM0001.WAV dentro (el XML solo trae una, de
-   22 s y sin ZOOM; 1:12 = las dos secuencias + los 5 clips, como si se hubiera creado en
-   Premiere al arrastrar una selección). Falta también saber si Premiere respeta el giro
-   del vídeo vertical al importarlo directamente.
-2. **Premiere 26.x** (PC del instituto o de un compañero): importar, cada uno en un
+## Fallo conocido: vídeo vertical de móvil sale tumbado en Premiere
+El mismo vídeo, importado directo en Premiere se ve de pie; importado por nuestro XML se
+ve tumbado. Decisión de el autor: se deja así y se gira a mano. La app avisa en "Cosas a
+revisar" de cada clip con giro. **Falta** una referencia exportada por Premiere con el
+vídeo importado directo (la que se intentó salió del clip importado por XML y no vale).
+Se revisará con material real de móvil. Detalle en la skill `premiere-xml`.
+
+## Pendiente de probar
+1. **Premiere 26.x** (PC del instituto o de un compañero): importar, cada uno en un
    proyecto nuevo, `C:\prueba\1-un-clip.xml` … `7-completo.xml` (y `A`, `B` si falla el 1).
    Si alguno falla, probar también `0-formato-antiguo-rechazado-por-26.3.xml` y apuntar el
    primero que falla. Se regeneran con `.venv\Scripts\python scripts\xml_diagnostico.py`.
-3. **DaVinci Resolve:** sin probar (ni el .xml ni el .fcpxml).
+2. **DaVinci Resolve:** sin probar (ni el .xml ni el .fcpxml).
+3. **Vídeo vertical** con material real de móvil (ver fallo conocido).
 Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en editores".
 
 ## Detalles menores aplazados (revisión final de la Fase 2)
@@ -91,7 +91,7 @@ Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en edito
 - **Fase C** — plan aprobado en `docs/PLAN.md`.
 - **Fase 1** — esqueleto e instalador. Probada por el autor: instala, arrastrar carpeta y
   ventana bien. Arreglados los 8 detalles de su revisión.
-- **Fase 2** — XML FCP7 y FCPXML (arriba). Plan en `docs/PLAN.md`.
+- **Fase 2** — XML FCP7 y FCPXML (arriba). Cerrada el 2026-11-10. Plan en `docs/PLAN.md`.
 
 ## Cómo se trabaja con el código
 - Entorno: `.venv` (Python 3.12, creado con uv). Cachés y herramientas en
@@ -114,9 +114,11 @@ Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en edito
 ## Problemas abiertos
 - **GPL completa antes de repartir:** guardar el código fuente de x264/x265 y demás
   bibliotecas de ffmpeg junto al instalador (decisión de el autor, ver arriba).
-- XML: pendiente Premiere 26.x, DaVinci y reimportar el formato nuevo en la 27.0 (arriba).
+- XML: vídeo vertical de móvil tumbado en Premiere (fallo conocido); Premiere 26.x y
+  DaVinci sin probar (arriba).
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).
 
 ## Siguiente paso concreto
-Esperar el resultado de el autor (pendiente 1). Si confirma, cerrar la Fase 2 y empezar la
-**Fase 3 — Importar de verdad** con su plan detallado.
+**Fase 3 — Importar de verdad** (proyecto, tarjetas por marca, copia verificada,
+clasificación, informe, reanudar), empezando por su plan detallado. Recordar: los XML
+pasan a guardarse en la subcarpeta `XML` del proyecto.

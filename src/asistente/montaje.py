@@ -129,6 +129,18 @@ def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None
 
 
 def incidencias_de(fichas: list[Ficha]) -> list[str]:
-    return [f"«{f.ruta.name}» tiene velocidad de fotogramas variable (típico de móviles): en el "
-            "editor el sonido puede desfasarse. Más adelante la app podrá convertirlo."
-            for f in sorted(fichas, key=_clave_rodaje) if f.tipo == "video" and f.vfr]
+    avisos = []
+    for f in sorted(fichas, key=_clave_rodaje):
+        if f.tipo != "video":
+            continue
+        if f.vfr:
+            avisos.append(f"«{f.ruta.name}» tiene velocidad de fotogramas variable (típico de móviles): "
+                          "en el editor el sonido puede desfasarse. Más adelante la app podrá convertirlo.")
+        # Fallo conocido (skill premiere-xml): por XML, Premiere no aplica el giro del móvil.
+        if f.rotacion in (90, 270):
+            avisos.append(f"«{f.ruta.name}»: vídeo vertical de móvil; puede salir tumbado en Premiere. "
+                          "Gíralo a mano.")
+        elif f.rotacion == 180:
+            avisos.append(f"«{f.ruta.name}»: vídeo grabado con el móvil del revés; puede salir boca abajo "
+                          "en Premiere. Gíralo a mano.")
+    return avisos

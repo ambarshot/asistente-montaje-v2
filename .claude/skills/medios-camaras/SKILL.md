@@ -43,6 +43,13 @@ estéreo.** Y ffmpeg normalmente tampoco sabe decodificarla (comprobar con
 - **Informe:** no es un error ni un archivo raro; como mucho, una nota informativa.
 
 ## Dónde mirar según la tarea
+- **Vídeo vertical de móvil (giro): FALLO CONOCIDO en el XML (v2, 2026-11-10).** El
+  archivo se guarda tumbado con una marca de giro (ffprobe: `rotation` −90/90). Importado
+  directo en Premiere 27.0 se ve de pie; importado por nuestro XML se ve tumbado. Sin
+  resolver: detalle y qué falta por averiguar en la skill `premiere-xml` ("Fallo
+  conocido"). Mientras tanto la app avisa en "Cosas a revisar" de cada clip con giro.
+  Para tests y pruebas a mano, la muestra vertical debe ser vertical de verdad
+  (1080×1920 + `transpose=2` + `-display_rotation -90`) y sin pistas de audio extra.
 - Metadatos, cámaras, timecode, fechas, VFR, HDR → `references/metadatos.md`
 - Copia segura, verificación, espacio en disco → `references/copia-segura.md`
 - Proxies, VFR→CFR, NVENC, recetas de ffmpeg y **muestras para tests** →

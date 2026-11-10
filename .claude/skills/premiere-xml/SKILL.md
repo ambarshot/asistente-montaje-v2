@@ -102,11 +102,24 @@ XML de prueba de `scripts/xml_de_prueba.py` con `<project>` + bins + clips maest
 También importaron sueltos: un clip maestro sin bins, una `<sequence>` directamente
 bajo `<xmeml>` y un `<clip>` sin `<project>`.
 
-### Premiere Pro 27.0 — formato nuevo "como Premiere" (2026-11-10): importa y suena
-`7-completo.xml` con la forma nueva importó sin error y con sonido. Los clips estéreo
-en dos pistas (`premiereChannelType="stereo"`) se unen en un solo clip en A1.
-**Pendiente de confirmar por el autor:** marcadores verde/rojo/azul en A001, subclip, y
-el vídeo vertical con giro (ver lecciones abajo).
+### Premiere Pro 27.0 — formato nuevo "como Premiere" (2026-11-10): confirmado
+`7-completo.xml` con la forma nueva: importa sin error, una sola "Todo el material",
+clips en orden de rodaje, sonido, marcadores verde/rojo/azul y subclip bien. Los clips
+estéreo en dos pistas (`premiereChannelType="stereo"`) se unen en un solo clip en A1.
+
+### FALLO CONOCIDO — vídeo vertical de móvil sale tumbado por XML (Premiere 27.0)
+- El mismo archivo (1920×1080 guardado + marca de giro, como un iPhone en vertical):
+  importado **directo** en Premiere se ve **de pie**; importado **por nuestro XML**
+  se ve **tumbado**, llenando la pantalla, con la imagen de lado.
+- Nuestro XML declara en el `<file>` el tamaño ya girado (`width 1080`, `height 1920`)
+  y no lleva nada sobre el giro. No se sabe qué espera Premiere.
+- **Falta la referencia buena:** importar el vídeo directo en Premiere, ponerlo en una
+  secuencia, exportar "Final Cut Pro XML" y leer cómo escribe el giro (¿tamaño sin
+  girar?, ¿un `<filter>` de rotación?, ¿atributo propio?). El intento que se hizo
+  partía del clip importado por XML, así que no vale.
+- Decisión de el autor (2026-11-10): se deja así; gira a mano. La app avisa en "Cosas a
+  revisar" de cada clip con giro (`montaje.incidencias_de`). Se revisará con material
+  real de móvil. Al arreglarlo, quitar ese aviso.
 
 ### Lecciones de las muestras de prueba (no repetir)
 - Una pista AAC de 4 canales **no** imita la `apac` del iPhone: Premiere sí la ve y el
