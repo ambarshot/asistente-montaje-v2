@@ -27,6 +27,9 @@ _FASES = {"lectura": "no he podido leer el original", "escritura": "no he podido
           "verificacion": "la copia no ha salido idéntica al original"}
 
 
+ETIQUETA_RAPIDO = "rápido para empezar"   # el XML de la importación; el de Preparar será «preparado»
+
+
 def _cancelado(ctx) -> bool:
     try:
         ctx.comprobar_cancelado()
@@ -229,13 +232,15 @@ def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> di
                     (json.dumps(resumen, ensure_ascii=False), importacion))
 
     xml = fcpxml = None
+    stringouts = 0
     incidencias = []
     if crear_xml:
         ctx.progreso(0, None, "Escribiendo los XML…")
         fichas, carpetas = _fichas_del_proyecto(con, proyecto)
         if any(f.tipo == "video" for f in fichas):
-            xml, fcpxml = xml_de_fichas(fichas, bd.leer_dato(con, "nombre") or proyecto.name, carpeta_xml(proyecto),
-                                        carpetas, plantilla_del_proyecto(con).bins_fijos())
+            xml, fcpxml, stringouts = xml_de_fichas(
+                fichas, bd.leer_dato(con, "nombre") or proyecto.name, carpeta_xml(proyecto), carpetas,
+                plantilla_del_proyecto(con).bins_fijos(), etiqueta=ETIQUETA_RAPIDO)
         else:
             incidencias.append("No hay vídeos en el proyecto: no he creado el XML.")
             ctx.incidencia(incidencias[-1])
@@ -253,5 +258,5 @@ def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> di
                 "SELECT COUNT(*) FROM archivos WHERE importacion_id = ? AND estado = 'repetido' "
                 "AND clase != 'auxiliar'", (importacion,)).fetchone()[0],
             "errores": cuenta.get("error", 0), "bytes": copiados,
-            "xml": str(xml) if xml else None, "fcpxml": str(fcpxml) if fcpxml else None,
+            "xml": str(xml) if xml else None, "stringouts": stringouts, "fcpxml": str(fcpxml) if fcpxml else None,
             "informe_html": str(html), "informe_csv": str(csv_), "carpeta": str(proyecto)}

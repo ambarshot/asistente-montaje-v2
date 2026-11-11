@@ -95,3 +95,12 @@ def test_marcadores():
     assert marcas["En el clip"].get("start") == "1/5s" and marcas["En el clip"].get("note") == "nota"
     assert marcas["De la secuencia"].get("start") == "2/5s"
     assert marcas["De la secuencia"].get("duration") == "1/25s"
+
+
+def test_fcpxml_varias_secuencias():
+    from test_xmeml import proyecto_con_stringouts
+    raiz = ET.fromstring(escribir_fcpxml(proyecto_con_stringouts()))
+    evento = next(e for e in raiz.iter("event") if e.get("name") == "Secuencias")
+    nombres = [p.get("name") for p in evento.findall("project")]
+    assert nombres == ["Todo el material", "Día 1 — 10 nov 2026", "Día 2 — 11 nov 2026",
+                       "Apple iPhone 16", "Sony ILME-FX3"]

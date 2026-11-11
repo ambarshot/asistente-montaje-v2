@@ -247,3 +247,44 @@ def test_secuencia_vacia_dura_un_fotograma_desde_cero():
     vacia = [s for s in raiz.iter("sequence") if s.findtext("name") == "(vacío, puedes borrarla)"][0]
     assert vacia.findtext("duration") == "1"
     assert vacia.findtext("timecode/string") == "00:00:00:00" and vacia.findtext("timecode/frame") == "0"
+
+
+def proyecto_con_stringouts():
+    fichas = [
+        ficha("D:/R/A/C0001.MP4", fecha="2026-11-10 10:00"),
+        ficha("D:/R/I/IMG_1.MOV", fecha="2026-11-10 11:00", camara="Apple iPhone 16", ancho=1080, alto=1920),
+        ficha("D:/R/A/C0002.MP4", fecha="2026-11-11 10:00"),
+    ]
+    return construir_proyecto(fichas, "Boda")
+
+
+def _bin(padre, nombre):
+    return next(b for b in padre.findall("children/bin") if b.findtext("name") == nombre)
+
+
+def test_xmeml_stringouts_en_sub_bins():
+    raiz = ET.fromstring(escribir_xmeml(proyecto_con_stringouts()))
+    secuencias = _bin(raiz.find("project"), "Secuencias")
+    assert [s.findtext("name") for s in secuencias.findall("children/sequence")] == ["Todo el material"]
+    assert [b.findtext("name") for b in secuencias.findall("children/bin")] == ["Por día", "Por cámara"]
+    dias = _bin(secuencias, "Por día").findall("children/sequence")
+    assert [s.findtext("name") for s in dias] == ["Día 1 — 10 nov 2026", "Día 2 — 11 nov 2026"]
+    camaras = _bin(secuencias, "Por cámara").findall("children/sequence")
+    assert [s.findtext("name") for s in camaras] == ["Apple iPhone 16", "Sony ILME-FX3"]
+    sony = camaras[1]
+    assert [m.findtext("name") for m in sony.findall("marker")] == ["Día 1 — 10 nov 2026", "Día 2 — 11 nov 2026"]
+    assert sony.find("media/audio/track/clipitem") is not None   # con el audio de la cámara
+
+
+def test_xmeml_clip_definido_una_vez():
+    raiz = ET.fromstring(escribir_xmeml(proyecto_con_stringouts()))
+    completos = [f for f in raiz.iter("file") if f.find("pathurl") is not None]
+    rutas = [f.findtext("pathurl") for f in completos]
+    assert len(rutas) == len(set(rutas)) == 3
+
+
+def test_uuid_de_secuencias_distintos():
+    raiz = ET.fromstring(escribir_xmeml(proyecto_con_stringouts()))
+    uuids = [s.findtext("uuid") for s in raiz.iter("sequence")]
+    ids = [s.get("id") for s in raiz.iter("sequence")]
+    assert len(uuids) == len(set(uuids)) == 5 and len(set(ids)) == 5

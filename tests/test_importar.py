@@ -66,7 +66,7 @@ def test_xml_apunta_a_las_copias(rodaje, tmp_path):
     proyecto, imp = _preparar(rodaje, tmp_path)
     resultado = importar(Ctx(), proyecto, imp)
     xml = Path(resultado["xml"])
-    assert xml.parent == proyecto / "XML" and xml.name == "Corto — Premiere y DaVinci.xml"
+    assert xml.parent == proyecto / "XML" and xml.name == "Corto — rápido para empezar — Premiere y DaVinci.xml"
     assert Path(resultado["fcpxml"]).is_file()
     rutas = _pathurls(xml)
     assert rutas and all(r.is_file() for r in rutas)
@@ -203,7 +203,7 @@ def test_segunda_importacion_xml_con_todo(rodaje, tmp_path):
     resultado = importar(Ctx(), proyecto, segunda)
     nombres = {r.name for r in _pathurls(Path(resultado["xml"]))}
     assert {"C0001.MP4", "IMG_0001.MOV"} <= nombres
-    assert Path(resultado["xml"]).name == "Corto — Premiere y DaVinci (2).xml"
+    assert Path(resultado["xml"]).name == "Corto — rápido para empezar — Premiere y DaVinci (2).xml"
 
 
 def test_sin_crear_xml(rodaje, tmp_path):

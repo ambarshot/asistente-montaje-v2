@@ -7,7 +7,7 @@ from pathlib import Path
 from asistente.fcpxml import escribir_fcpxml
 from asistente.fichas import FichaNoValida, ficha_desde_ffprobe
 from asistente.inventario import listar_archivos, tipo_de
-from asistente.montaje import construir_proyecto, incidencias_de
+from asistente.montaje import STRINGOUTS, construir_proyecto, incidencias_de
 from asistente.rutas import buscar_herramienta
 from asistente.salida import dentro_de, guardar_seguro, ruta_libre
 from asistente.sonda import SondaFallida, sondear
@@ -34,18 +34,21 @@ def _aviso_de_otros(otros: list) -> str:
 
 
 def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | None = None,
-                  bins_vacios=()) -> tuple[Path, Path]:
+                  bins_vacios=(), stringouts=STRINGOUTS, etiqueta: str | None = None) -> tuple[Path, Path, int]:
     """Escribe el XML FCP7 y el FCPXML en `destino` (nunca sobrescribe: añade « (2)»).
-    Con `carpetas` (ruta → partes), los bins siguen las carpetas del proyecto."""
-    proyecto = construir_proyecto(fichas, nombre, carpetas=carpetas, bins_vacios=bins_vacios)
+    Con `carpetas` (ruta → partes), los bins siguen las carpetas del proyecto. `etiqueta` va en el
+    nombre del archivo («rápido para empezar», «preparado»). Devuelve también cuántos stringouts hay."""
+    proyecto = construir_proyecto(fichas, nombre, carpetas=carpetas, bins_vacios=bins_vacios,
+                                  stringouts=stringouts)
     xml, fcpxml = escribir_xmeml(proyecto), escribir_fcpxml(proyecto)
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)
-    ruta_xml = ruta_libre(destino, f"{nombre} — Premiere y DaVinci.xml")
+    base = f"{nombre} — {etiqueta}" if etiqueta else nombre
+    ruta_xml = ruta_libre(destino, f"{base} — Premiere y DaVinci.xml")
     guardar_seguro(ruta_xml, xml)
-    ruta_fcpxml = ruta_libre(destino, f"{nombre} — Final Cut y DaVinci.fcpxml")
+    ruta_fcpxml = ruta_libre(destino, f"{base} — Final Cut y DaVinci.fcpxml")
     guardar_seguro(ruta_fcpxml, fcpxml)
-    return ruta_xml, ruta_fcpxml
+    return ruta_xml, ruta_fcpxml, sum(1 for s in proyecto.secuencias if s.carpeta)
 
 
 def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
@@ -96,7 +99,7 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
 
     ctx.comprobar_cancelado()
     ctx.progreso(total, total, "Escribiendo los XML…")
-    ruta_xml, ruta_fcpxml = xml_de_fichas(fichas, carpeta.name or "Material", destino)
-    return {"xml": str(ruta_xml), "fcpxml": str(ruta_fcpxml), "carpeta": str(destino),
+    ruta_xml, ruta_fcpxml, stringouts = xml_de_fichas(fichas, carpeta.name or "Material", destino)
+    return {"xml": str(ruta_xml), "fcpxml": str(ruta_fcpxml), "carpeta": str(destino), "stringouts": stringouts,
             "clips": cuenta["video"], "audios": cuenta["audio"], "fotos": cuenta["foto"],
             "otros": len(otros)}

@@ -99,6 +99,21 @@ def _pista_origen(item, indice: int):
     _sub(origen, "trackindex", indice)
 
 
+def _bin_de_secuencias(nombre: str, secuencias: list[Secuencia]) -> Bin:
+    """Las secuencias sueltas arriba y las de cada `carpeta` (Por día, Por cámara) en su sub-bin."""
+    raiz = Bin(nombre)
+    for s in secuencias:
+        actual = raiz
+        for parte in s.carpeta:
+            siguiente = next((h for h in actual.hijos if isinstance(h, Bin) and h.nombre == parte), None)
+            if siguiente is None:
+                siguiente = Bin(parte)
+                actual.hijos.append(siguiente)
+            actual = siguiente
+        actual.hijos.append(s)
+    return raiz
+
+
 class _Escritor:
     def __init__(self, p: Proyecto):
         self.p = p
@@ -303,7 +318,7 @@ class _Escritor:
         for b in self.p.bins:
             self._bin(hijos, b)
         if self.p.bin_secuencias:   # al final: los clips de sus secuencias ya están definidos en los bins
-            self._bin(hijos, Bin(self.p.bin_secuencias, list(self.p.secuencias)))
+            self._bin(hijos, _bin_de_secuencias(self.p.bin_secuencias, self.p.secuencias))
         else:
             for s in self.p.secuencias:
                 self._secuencia(hijos, s)
