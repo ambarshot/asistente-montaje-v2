@@ -179,3 +179,4 @@ def test_vertical_sale_derecho(tmp_path, moviles_vfr, muestras):
     assert (video["width"], video["height"]) == (f.ancho, f.alto)
     assert not any("rotation" in d for d in video.get("side_data_list", []))
     assert r.sustituciones[vertical].rotacion == 0
+    assert r.datos["girados"] == ["VERTICAL.MOV"]   # el informe avisa al vincularlos en Premiere

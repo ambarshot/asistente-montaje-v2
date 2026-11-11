@@ -20,6 +20,12 @@ from asistente.carpetas import CarpetaNoValida, validar_carpeta
 from asistente.crear_xml import crear_xml
 from asistente import plantillas, proyecto as proyectos
 from asistente.importar import importar
+from asistente import bd
+from asistente.codificadores import detectar
+from asistente.pasos import PASOS
+from asistente.perfiles import pasos_del_proyecto
+from asistente.preparar import codificador_previsto, preparar
+from asistente.rutas import buscar_herramienta
 from asistente.plan_importacion import analizar
 from pathlib import Path
 from asistente.inventario import revisar_carpeta
@@ -60,6 +66,10 @@ class PeticionProyecto(BaseModel):
     nombre: str = ""
     tipo: str = ""
     plantilla: str = ""
+
+
+class PeticionPreparar(BaseModel):
+    pasos: dict = {}
 
 
 class PeticionAbrir(BaseModel):
@@ -121,6 +131,9 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
 
     @app.post("/api/trabajos", dependencies=[Depends(exigir_clave)])
     def lanzar(peticion: PeticionTrabajo):
+        if peticion.tipo == "importar" and gestor.hay_en_marcha("preparar"):
+            return JSONResponse(status_code=409, content={
+                "mensaje": "Hay una preparación en marcha. Espera a que termine o cancélala.", "detalle": ""})
         if peticion.tipo in ("analizar", "importar") and gestor.hay_en_marcha("analizar", "importar"):
             return JSONResponse(status_code=409, content={
                 "mensaje": "Ya hay una revisión o una copia en marcha. Espera a que termine o cancélala.",
@@ -163,6 +176,33 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         app.state.proyecto = ruta
         proyectos.anotar_reciente(ruta)
         return datos
+
+    @app.get("/api/proyectos/pasos", dependencies=[Depends(exigir_clave)])
+    def pasos_preparar():
+        con = bd.abrir_bd(proyecto_abierto())
+        try:
+            ajustes = pasos_del_proyecto(con, bd.leer_dato(con, "tipo_trabajo"))
+        finally:
+            con.close()
+        return [{"id": p.id, "nombre": p.nombre, "descripcion": p.descripcion,
+                 "activo": bool(ajustes[p.id].get("activo")),
+                 "ajustes": {k: v for k, v in ajustes[p.id].items() if k != "activo"}} for p in PASOS]
+
+    @app.post("/api/preparar", dependencies=[Depends(exigir_clave)])
+    def lanzar_preparar(peticion: PeticionPreparar = PeticionPreparar()):
+        proyecto = proyecto_abierto()
+        if gestor.hay_en_marcha("preparar", "importar"):
+            return JSONResponse(status_code=409, content={
+                "mensaje": "Ya hay una preparación o una copia en marcha. Espera a que termine o cancélala.",
+                "detalle": ""})
+        return {"id": gestor.lanzar("preparar", preparar, proyecto, peticion.pasos)}
+
+    @app.get("/api/codificador", dependencies=[Depends(exigir_clave)])
+    def codificador():
+        ffmpeg = buscar_herramienta("ffmpeg")
+        if ffmpeg is None:
+            raise ErrorParaUsuario("Falta ffmpeg en la instalación. Vuelve a instalar la app.")
+        return codificador_previsto(detectar(ffmpeg))
 
     @app.get("/api/tipos", dependencies=[Depends(exigir_clave)])
     def tipos():

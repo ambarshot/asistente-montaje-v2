@@ -140,6 +140,8 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                 resultado.sustituciones[ficha.ruta] = _ficha_convertida(ficha, hecho, fps,
                                                                         sondear(hecho, entorno.ffprobe))
                 resultado.saltados += 1
+                if ficha.rotacion:
+                    resultado.datos.setdefault("girados", []).append(nombre)
                 continue
             except SondaFallida:
                 pass   # el convertido no se puede leer: se rehace
@@ -183,6 +185,9 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
         else:
             ultimo = fallos[-1][1]
             _fallo(ctx, entorno, resultado, ficha, receta, destino, ultimo.mensaje, ultimo.detalle)
+            continue
+        if ficha.rotacion:
+            resultado.datos.setdefault("girados", []).append(nombre)
     entorno.avance(total, total)
     return resultado
 

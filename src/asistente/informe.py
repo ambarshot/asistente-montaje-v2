@@ -141,3 +141,107 @@ def escribir_informe(proyecto: Path, importacion: int, incidencias: list[str]) -
     guardar_seguro(ruta_html, html.encode("utf-8"))
     guardar_seguro(ruta_csv, salida.getvalue().encode("utf-8-sig"))
     return ruta_html, ruta_csv
+
+
+_COMO_PROXIES = [
+    "En el panel Proyecto, selecciona los clips de vídeo (o sus bins) → clic derecho → Proxy → Adjuntar proxies.",
+    "En la ventana, desmarca la casilla de la extensión del archivo (los proxies son .mov) y pulsa Adjuntar.",
+    "Elige el proxy del primer clip en la carpeta «Proxies» del proyecto: Premiere encuentra el resto solo.",
+    "Para montar con los proxies, activa el botón «Alternar proxies» del monitor (si no está, añádelo con el «+»).",
+]
+
+
+def _derivados(proyecto: Path, paso: str) -> dict[str, dict]:
+    con = bd.abrir_bd(proyecto)
+    try:
+        return {f["origen"]: dict(f) for f in con.execute("SELECT * FROM derivados WHERE paso = ?", (paso,))}
+    finally:
+        con.close()
+
+
+def _quien(codificador: str | None) -> str:
+    if not codificador:
+        return ""
+    return "procesador" if codificador.startswith("lib") else f"gráfica ({codificador})"
+
+
+def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: dict,
+                                 incidencias: list[str]) -> Path:
+    """Incidencias arriba; después, qué ha hecho cada paso y con qué, y cómo seguir en Premiere."""
+    proyecto = Path(proyecto)
+    con = bd.abrir_bd(proyecto)
+    try:
+        nombre = bd.leer_dato(con, "nombre") or proyecto.name
+    finally:
+        con.close()
+    partes = ["<h1>Informe de preparación</h1>",
+              f"<p class=\"dato\">{escape(nombre)} · {datetime.now():%Y-%m-%d %H:%M} · "
+              f"Vídeo hecho con {escape(codificador.get('texto', ''))}</p>"]
+    if incidencias:
+        partes.append("<h2>Cosas a revisar</h2>" + _lista(incidencias))
+    partes.append("<p class=\"ok\"><strong>El material original no se ha modificado</strong>: "
+                  "los convertidos y los proxies son archivos nuevos.</p>")
+
+    cfr = resultados.get("cfr")
+    if cfr:
+        hechos = _derivados(proyecto, "cfr")
+        partes.append("<h2>Convertir a fps fijos</h2><ul>"
+                      f"<li>{_plural(cfr.hechos, 'clip convertido', 'clips convertidos')} ahora; "
+                      f"{_plural(cfr.saltados, 'ya estaba hecho', 'ya estaban hechos')} de antes.</li>"
+                      f"<li class=\"{'mal' if cfr.errores else 'ok'}\">{len(cfr.errores)} con errores.</li></ul>")
+        if cfr.sustituciones:
+            filas = [[o.name, str(n.ruta.relative_to(proyecto)) if n.ruta.is_relative_to(proyecto) else str(n.ruta),
+                      _quien(hechos.get(str(o), {}).get("codificador"))]
+                     for o, n in cfr.sustituciones.items()]
+            partes.append(_tabla(["Clip", "Convertido", "Hecho con"], filas))
+            partes.append(
+                "<h3>Si ya has empezado a montar con el XML «rápido para empezar»</h3>"
+                "<p>No importes el XML «preparado»: se duplicarían los clips. En su lugar, en Premiere:</p><ol>"
+                "<li>Selecciona en el panel Proyecto los clips de la tabla de arriba.</li>"
+                "<li>Clic derecho → Desconectar → elige «Archivos de medios» y acepta.</li>"
+                "<li>Clic derecho → Vincular material → busca la carpeta «Convertidos» del proyecto y elige el "
+                "primero: Premiere encuentra el resto solo.</li></ol>"
+                "<p>Si todavía no has montado nada, importa directamente el XML «preparado».</p>")
+            girados = cfr.datos.get("girados") or []
+            if girados:
+                partes.append(
+                    "<p class=\"mal\">Estos clips son verticales: el convertido ya está de pie y el original estaba "
+                    f"tumbado con una marca de giro ({escape(', '.join(girados))}). Si al vincularlos Premiere "
+                    "avisa de que cambian las propiedades, acepta y revisa el encuadre en la secuencia. Si se ven "
+                    "mal, usa el XML «preparado» en un proyecto nuevo.</p>")
+
+    proxies = resultados.get("proxies")
+    if proxies:
+        usados = {}
+        for fila in _derivados(proyecto, "proxy").values():
+            if fila["estado"] == "hecho" and fila["codificador"]:
+                usados[_quien(fila["codificador"])] = True
+        partes.append("<h2>Proxies</h2><ul>"
+                      f"<li>{_plural(proxies.hechos, 'proxy hecho', 'proxies hechos')} ahora; "
+                      f"{_plural(proxies.saltados, 'ya estaba hecho', 'ya estaban hechos')} de antes.</li>"
+                      f"<li class=\"{'mal' if proxies.errores else 'ok'}\">{len(proxies.errores)} con errores.</li>"
+                      + (f"<li>Hechos con: {escape(', '.join(usados))}.</li>" if usados else "")
+                      + f"<li>Carpeta: {escape(str(proyecto / 'Proxies'))}</li></ul>"
+                      "<h3>Cómo usarlos en Premiere (Adjuntar proxies)</h3><ol>"
+                      + "".join(f"<li>{escape(p)}</li>" for p in _COMO_PROXIES) + "</ol>")
+
+    xml = resultados.get("xml")
+    if xml:
+        partes.append("<h2>Crear XML</h2>")
+        if xml.datos.get("xml"):
+            partes.append(f"<ul><li>Premiere y DaVinci: {escape(xml.datos['xml'])}</li>"
+                          f"<li>Final Cut: {escape(xml.datos.get('fcpxml') or '')}</li></ul>")
+        if xml.datos.get("aviso"):
+            partes.append(f"<p>{escape(xml.datos['aviso'])}</p>")
+        if xml.errores:
+            partes.append(_lista(xml.errores))
+
+    tokens = ruta_recurso("web", "tokens.css").read_text(encoding="utf-8")
+    html = (f"<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">"
+            f"<title>Informe de preparación — {escape(nombre)}</title>"
+            f"<style>{tokens}{_CSS}</style></head><body><main>{''.join(partes)}</main></body></html>")
+    carpeta = proyecto / "Informes"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = ruta_libre(carpeta, f"Preparación — {datetime.now():%Y-%m-%d %H-%M}.html")
+    guardar_seguro(ruta, html.encode("utf-8"))
+    return ruta

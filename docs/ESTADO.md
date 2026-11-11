@@ -108,6 +108,10 @@ ve tumbado. Decisión de el autor: se deja así y se gira a mano. La app avisa e
 revisar" de cada clip con giro. **Falta** una referencia exportada por Premiere con el
 vídeo importado directo (la que se intentó salió del clip importado por XML y no vale).
 Se revisará con material real de móvil. Detalle en la skill `premiere-xml`.
+**Fase 4 (clips de móvil con fps variable):** el convertido de Preparar ya sale de pie, sin
+marca de giro, y el XML «preparado» lo apunta así: en teoría el fallo queda resuelto para
+esos clips. **Pendiente de confirmar en Premiere**, junto con «Vincular material» del original
+tumbado al convertido de pie (el informe de Preparar avisa de esos clips).
 
 ## Pendiente de probar
 1. **Premiere 26.x** (PC del instituto o de un compañero): importar, cada uno en un

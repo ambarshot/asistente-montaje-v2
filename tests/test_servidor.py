@@ -272,3 +272,51 @@ def test_no_deja_dos_importaciones_a_la_vez(cliente, rodaje, tmp_path, monkeypat
     assert tercero.status_code == 409
     soltar.set()
     esperar_fin(cliente, primero.json()["id"])
+
+
+def _abrir_proyecto(cliente, tmp_path, tipo):
+    tmp_path.mkdir(exist_ok=True)
+    r = cliente.post("/api/proyectos", json={"padre": str(tmp_path), "nombre": "P", "tipo": tipo,
+                                             "plantilla": "dia_camara"})
+    assert r.status_code == 200, r.text
+
+
+def test_api_pasos_por_tipo(cliente, tmp_path):
+    assert cliente.get("/api/proyectos/pasos").status_code == 422   # sin proyecto
+    _abrir_proyecto(cliente, tmp_path / "a", "entrevista")
+    pasos = cliente.get("/api/proyectos/pasos").json()
+    assert [p["id"] for p in pasos] == ["cfr", "proxies", "xml"]
+    assert all(p["nombre"] and p["descripcion"] for p in pasos)
+    por_id = {p["id"]: p for p in pasos}
+    assert por_id["proxies"]["activo"] is False and por_id["proxies"]["ajustes"] == {"solo_pesados": True}
+    assert por_id["cfr"]["activo"] is True
+    _abrir_proyecto(cliente, tmp_path / "b", "reel")
+    assert {p["id"]: p["activo"] for p in cliente.get("/api/proyectos/pasos").json()}["proxies"] is True
+
+
+def test_api_codificador(cliente, monkeypatch):
+    from asistente import servidor as _servidor
+    monkeypatch.setattr(_servidor, "detectar", lambda ffmpeg: {"h264_nvenc": {"8": True}})
+    r = cliente.get("/api/codificador")
+    assert r.status_code == 200 and "NVIDIA" in r.json()["texto"]
+
+
+def test_api_preparar(cliente, tmp_path, monkeypatch):
+    import threading as _hilos
+    from asistente import servidor as _servidor
+    soltar = _hilos.Event()
+    recibido = []
+    monkeypatch.setattr(_servidor, "preparar", lambda ctx, proyecto, pasos: recibido.append((proyecto, pasos))
+                        or soltar.wait(5) and {"ok": True})
+    assert cliente.post("/api/preparar", json={"pasos": {}}).status_code == 422   # sin proyecto
+    _abrir_proyecto(cliente, tmp_path, "reel")
+    primero = cliente.post("/api/preparar", json={"pasos": {"proxies": {"activo": False}}})
+    assert primero.status_code == 200
+    segundo = cliente.post("/api/preparar", json={"pasos": {}})
+    assert segundo.status_code == 409 and "en marcha" in segundo.json()["mensaje"]
+    importar = cliente.post("/api/trabajos", json={"tipo": "importar", "importacion": 1})
+    assert importar.status_code == 409
+    soltar.set()
+    fin = esperar_fin(cliente, primero.json()["id"])
+    assert fin["estado"] == "terminado" and fin["tipo"] == "preparar"
+    assert recibido == [(tmp_path / "P", {"proxies": {"activo": False}})]
