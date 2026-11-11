@@ -95,7 +95,7 @@ def _ficha_convertida(ficha, ruta: Path, fps: Fraction, datos: dict):
                                rotacion=0)
 
 
-def _borrar(ruta: Path) -> None:
+def borrar(ruta: Path) -> None:
     try:
         ruta.unlink(missing_ok=True)
     except OSError:
@@ -162,10 +162,10 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                 if problema:
                     raise FfmpegFallido("El convertido no ha salido igual que el original.", problema)
             except Cancelado:
-                _borrar(parte)
+                borrar(parte)
                 raise
             except (FfmpegFallido, SondaFallida) as error:
-                _borrar(parte)
+                borrar(parte)
                 if sin_espacio(error.detalle):
                     raise ErrorParaUsuario(f"No queda espacio en {destino.anchor or destino.parent}. Libera espacio "
                                            "y pulsa Empezar otra vez: lo ya hecho no se repite.", error.detalle)
