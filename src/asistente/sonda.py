@@ -4,7 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
-_SIN_VENTANA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+from asistente.procesos import SIN_VENTANA as _SIN_VENTANA, matar_arbol
 
 
 class SondaFallida(Exception):
@@ -12,14 +12,6 @@ class SondaFallida(Exception):
         super().__init__(mensaje)
         self.mensaje = mensaje
         self.detalle = detalle
-
-
-def _matar_arbol(proceso: subprocess.Popen) -> None:
-    """Mata el proceso y sus hijos (si no, un hijo puede dejar las tuberías abiertas)."""
-    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proceso.pid)], capture_output=True,
-                   stdin=subprocess.DEVNULL, creationflags=_SIN_VENTANA, timeout=10)
-    proceso.kill()
-    proceso.communicate()
 
 
 def sondear(ruta: Path, ffprobe: Path, limite: float = 30) -> dict:
@@ -35,7 +27,7 @@ def sondear(ruta: Path, ffprobe: Path, limite: float = 30) -> dict:
     try:
         salida, errores = proceso.communicate(timeout=limite)
     except subprocess.TimeoutExpired as error:
-        _matar_arbol(proceso)
+        matar_arbol(proceso)
         raise SondaFallida("Leer este archivo ha tardado demasiado y lo he saltado.",
                            f"Límite: {limite} s") from error
 

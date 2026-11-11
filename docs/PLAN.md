@@ -1103,8 +1103,10 @@ Sync, AMF o libx264/libx265). Sin dependencias nuevas.
    repetido de esa cámara. Calidad alta (`-cq 16` / `-crf 16`; 10 bits solo si el
    original lo era), fecha y metadatos conservados. **Premiere tiene que ver
    exactamente las mismas pistas y canales de audio que en el original** (lección del
-   audio espacial del iPhone, skill `medios-camaras`): test que compara las pistas
-   visibles (sin `apac`) del original y del convertido. Gráfica → HEVC; CPU 8 bits → libx264 `-crf 16 -preset medium`
+   audio espacial del iPhone, skill `medios-camaras`). **La pista `apac` se conserva
+   copiada tal cual, sin recodificar** (`-c:a copy` de todas las pistas), para que Premiere
+   la siga ignorando: test con ffprobe que el convertido tiene **las mismas pistas, con el
+   mismo códec**, que el original. En los proxies `apac` se quita. Gráfica → HEVC; CPU 8 bits → libx264 `-crf 16 -preset medium`
    (libx265 es demasiado lento en CPU; solo para 10 bits/HDR).
 3. **Proxies** para «Adjuntar proxies» de Premiere: `Proxies\<misma ruta>\<nombre>.mov`,
    H.264 8 bits, **lado largo 1280** (un vertical sale 720×1280, no diminuto); si con
@@ -1275,8 +1277,9 @@ paso: cada vídeo VFR → `.parte` → verificar con ffprobe (CFR, duración ±1
 mismas pistas de audio, 10 bits conservado) → `os.replace` → `apuntar` → sustitución
 `dataclasses.replace(ficha, ruta=…, fps=…, fotogramas=…, duracion=…, vfr=False)` (fecha y
 cámara de la original). Si falla con la gráfica, repite con el siguiente codificador.
-- [ ] Tests: `test_vfr_sale_cfr_con_mismo_sonido`, `test_premiere_ve_las_mismas_pistas`
-  (muestra tipo iPhone: estéreo + 4 canales `apac`/cuádruple), `test_clip_cfr_no_se_toca`,
+- [ ] Tests: `test_vfr_sale_cfr_con_mismo_sonido`, `test_mismas_pistas_y_codecs_que_el_original`
+  (ffprobe: mismo número de pistas de audio, mismo `codec_name` y canales en cada una;
+  muestra tipo iPhone: estéreo + 4 canales que hace de `apac`, copiadas sin recodificar), `test_clip_cfr_no_se_toca`,
   `test_segunda_vez_lo_salta`, `test_fallo_de_gpu_repite_por_cpu` (codificador falso que
   falla), `test_clip_danado_incidencia_y_sigue`, `test_cancelar_no_deja_parte`,
   `test_original_intacto` (`huella_carpeta`).

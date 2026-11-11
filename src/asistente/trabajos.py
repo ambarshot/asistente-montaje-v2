@@ -1,7 +1,7 @@
 """Trabajos largos en segundo plano, con progreso, incidencias y cancelar.
 
 Fase 1: cada trabajo corre en un hilo y se cancela de forma cooperativa.
-(En la Fase 4 los pasos pesados pasan a procesos aparte con límite de tiempo.)
+(ffmpeg corre como proceso aparte con vigilante: ver procesos.py.)
 """
 
 import logging
@@ -39,6 +39,10 @@ class Contexto:
 
     def progreso(self, hecho: int, total: int | None, texto: str) -> None:
         self._gestor._actualizar(self._id, hecho=hecho, total=total, texto=texto)
+
+    def detalle(self, **campos) -> None:
+        """Campos extra en el estado del trabajo (p. ej. `pasos=[…]` en Preparar)."""
+        self._gestor._actualizar(self._id, **campos)
 
     def incidencia(self, texto: str) -> None:
         self._gestor._anadir_incidencia(self._id, texto)
