@@ -99,7 +99,7 @@ def validar(datos: dict) -> list[str]:
     return errores
 
 
-def _desde_dict(datos: dict, de_serie: bool) -> Plantilla:
+def plantilla_desde_dict(datos: dict, de_serie: bool) -> Plantilla:
     return Plantilla(id=datos["id"], nombre=datos["nombre"].strip(), descripcion=datos.get("descripcion", ""),
                      destinos=dict(datos["destinos"]), carpetas=list(datos.get("carpetas", [])), de_serie=de_serie)
 
@@ -115,7 +115,7 @@ def _leer(carpeta: Path, de_serie: bool) -> dict[str, Plantilla]:
             datos = json.loads(ruta.read_text(encoding="utf-8"))
             if validar(datos) or set(datos["destinos"]) != set(CLASES_PLANTILLA):
                 raise ValueError(validar(datos) or "faltan clases")
-            p = _desde_dict(datos, de_serie)
+            p = plantilla_desde_dict(datos, de_serie)
             resultado[p.id] = p
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             registro.warning("Plantilla %s saltada: %s", ruta, error)  # una mal escrita no rompe la app
@@ -158,7 +158,7 @@ def guardar_plantilla(datos: dict) -> Plantilla:
     datos["id"] = id_
     carpeta.mkdir(parents=True, exist_ok=True)
     (carpeta / f"{id_}.json").write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
-    return _desde_dict(datos, False)
+    return plantilla_desde_dict(datos, False)
 
 
 def borrar_plantilla(id_: str) -> None:

@@ -1,0 +1,59 @@
+"""Base de datos del proyecto (`_asistente/proyecto.db`): importaciones y estado de cada archivo.
+
+El estado por archivo es lo que permite reanudar una importación sin repetir lo hecho.
+"""
+
+import sqlite3
+import threading
+from pathlib import Path
+
+VERSION_ESQUEMA = 1
+
+_ESQUEMA = """
+CREATE TABLE IF NOT EXISTS datos (clave TEXT PRIMARY KEY, valor TEXT);
+CREATE TABLE IF NOT EXISTS importaciones (
+    id INTEGER PRIMARY KEY, creada TEXT NOT NULL, origenes TEXT NOT NULL, modo TEXT NOT NULL,
+    copia_seguridad TEXT, estado TEXT NOT NULL, resumen TEXT);
+CREATE TABLE IF NOT EXISTS archivos (
+    id INTEGER PRIMARY KEY, importacion_id INTEGER NOT NULL REFERENCES importaciones(id),
+    origen TEXT NOT NULL, tamano INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, clase TEXT NOT NULL,
+    destino TEXT NOT NULL, huella TEXT, estado TEXT NOT NULL, repetido_de INTEGER,
+    ficha TEXT, incidencia TEXT, tarjeta TEXT, UNIQUE(importacion_id, origen));
+CREATE INDEX IF NOT EXISTS archivos_tamano ON archivos(tamano);
+CREATE TABLE IF NOT EXISTS camaras (modelo TEXT NOT NULL, serie TEXT NOT NULL, carpeta TEXT NOT NULL,
+    PRIMARY KEY (modelo, serie));
+"""
+
+
+class BD(sqlite3.Connection):
+    """Conexión con un candado propio: el servidor y los trabajos pueden usarla desde hilos distintos."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.candado = threading.RLock()
+
+
+def ruta_bd(proyecto: Path) -> Path:
+    return Path(proyecto) / "_asistente" / "proyecto.db"
+
+
+def abrir_bd(proyecto: Path) -> BD:
+    con = sqlite3.connect(ruta_bd(proyecto), factory=BD, check_same_thread=False, timeout=10)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA foreign_keys=ON")
+    with con:
+        con.executescript(_ESQUEMA)
+        con.execute("INSERT OR IGNORE INTO datos(clave, valor) VALUES ('version_esquema', ?)",
+                    (str(VERSION_ESQUEMA),))
+    return con
+
+
+def leer_dato(con: sqlite3.Connection, clave: str) -> str | None:
+    fila = con.execute("SELECT valor FROM datos WHERE clave = ?", (clave,)).fetchone()
+    return fila[0] if fila else None
+
+
+def poner_dato(con: sqlite3.Connection, clave: str, valor: str) -> None:
+    with con:
+        con.execute("INSERT OR REPLACE INTO datos(clave, valor) VALUES (?, ?)", (clave, valor))
