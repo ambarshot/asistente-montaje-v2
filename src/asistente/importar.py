@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from asistente import bd
 from asistente.copia import DiscoLleno, FalloCopia, copiar_verificado, huella_archivo
 from asistente.crear_xml import xml_de_fichas
+from asistente.derivados import limpiar_partes as _limpiar_partes
 from asistente.fichas import ficha_de_dict
 from asistente.informe import escribir_informe, tamano_legible
 from asistente.montaje import dia_de_rodaje
@@ -41,16 +42,6 @@ def _cancelado(ctx) -> bool:
 def _poner_estado(con, importacion: int, estado: str) -> None:
     with con:
         con.execute("UPDATE importaciones SET estado = ? WHERE id = ?", (estado, importacion))
-
-
-def _limpiar_partes(carpeta: Path) -> None:
-    """Restos «.parte» de un cierre brusco: son copias a medias nuestras, nunca material."""
-    if carpeta.is_dir():
-        for resto in carpeta.rglob("*.parte"):
-            try:
-                resto.unlink()
-            except OSError as error:
-                registro.warning("No he podido borrar %s: %s", resto, error)
 
 
 _VERBOS = {"comprobando": "Comprobando", "copiando": "Copiando", "verificando": "Verificando"}

@@ -7,7 +7,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
-VERSION_ESQUEMA = 1
+VERSION_ESQUEMA = 2   # v2 (Fase 4): tabla `derivados` (convertidos y proxies)
 
 _ESQUEMA = """
 CREATE TABLE IF NOT EXISTS datos (clave TEXT PRIMARY KEY, valor TEXT);
@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS archivos (
 CREATE INDEX IF NOT EXISTS archivos_tamano ON archivos(tamano);
 CREATE TABLE IF NOT EXISTS camaras (modelo TEXT NOT NULL, serie TEXT NOT NULL, carpeta TEXT NOT NULL,
     PRIMARY KEY (modelo, serie));
+CREATE TABLE IF NOT EXISTS derivados (origen TEXT NOT NULL, paso TEXT NOT NULL, ajustes TEXT NOT NULL,
+    salida TEXT NOT NULL, tamano INTEGER, mtime_ns INTEGER, codificador TEXT, estado TEXT NOT NULL,
+    incidencia TEXT, PRIMARY KEY (origen, paso));
 """
 
 
@@ -44,8 +47,11 @@ def abrir_bd(proyecto: Path) -> BD:
     con.execute("PRAGMA foreign_keys=ON")
     with con:
         con.executescript(_ESQUEMA)
+        # Las tablas nuevas se crean arriba (IF NOT EXISTS): un proyecto antiguo solo sube de versión.
         con.execute("INSERT OR IGNORE INTO datos(clave, valor) VALUES ('version_esquema', ?)",
                     (str(VERSION_ESQUEMA),))
+        con.execute("UPDATE datos SET valor = ? WHERE clave = 'version_esquema' AND CAST(valor AS INTEGER) < ?",
+                    (str(VERSION_ESQUEMA), VERSION_ESQUEMA))
     return con
 
 
