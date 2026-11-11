@@ -50,7 +50,7 @@ def test_dos_destinos_lectura_unica(origen, tmp_path, monkeypatch):
 
 
 def test_verificacion_falla(origen, tmp_path, monkeypatch):
-    monkeypatch.setattr(copia, "leer_sin_cache", lambda ruta: "0" * 16)
+    monkeypatch.setattr(copia, "leer_sin_cache", lambda ruta, *a: "0" * 16)
     destino = tmp_path / "proyecto" / "C0001.MP4"
     with pytest.raises(FalloCopia) as error:
         copiar_verificado(origen, [destino], lambda n: None, lambda: False)
@@ -133,3 +133,10 @@ def test_avisa_de_la_fase(origen, tmp_path):
     fases = []
     copiar_verificado(origen, [tmp_path / "d" / "C0001.MP4"], lambda n: None, lambda: False, fase=fases.append)
     assert fases == ["copiando", "verificando"]
+
+
+@pytest.mark.parametrize("sin_cache", [False, True])
+def test_huella_se_puede_cancelar(origen, sin_cache):
+    with pytest.raises(Cancelado):
+        huella_archivo(origen, sin_cache=sin_cache, cancelado=lambda: True)
+    assert huella_archivo(origen, sin_cache=sin_cache, cancelado=lambda: False) == huella_archivo(origen)

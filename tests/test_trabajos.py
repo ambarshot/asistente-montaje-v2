@@ -130,3 +130,14 @@ def test_cancelar_todos_espera_a_que_acaben():
 def test_cancelar_todos_sin_trabajos():
     from asistente.trabajos import GestorTrabajos
     assert GestorTrabajos().cancelar_todos(espera=1) is True
+
+
+def test_hay_en_marcha_por_tipo():
+    gestor = GestorTrabajos()
+    soltar = threading.Event()
+    id_ = gestor.lanzar("importar", lambda ctx: soltar.wait(5))
+    assert gestor.hay_en_marcha("importar", "analizar")
+    assert not gestor.hay_en_marcha("xml")
+    soltar.set()
+    esperar(gestor, id_)
+    assert not gestor.hay_en_marcha("importar")

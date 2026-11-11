@@ -255,3 +255,20 @@ def test_tipos_con_su_plantilla(cliente):
     assert tipos["cortometraje"]["nombre"] == "Cortometraje"
     assert tipos["cortometraje"]["plantilla"] == "ficcion"
     assert list(tipos)[0] == "cortometraje"
+
+
+def test_no_deja_dos_importaciones_a_la_vez(cliente, rodaje, tmp_path, monkeypatch):
+    import threading as _hilos
+    from asistente import servidor as _servidor
+    soltar = _hilos.Event()
+    monkeypatch.setattr(_servidor, "importar", lambda ctx, *a: soltar.wait(5))
+    cliente.post("/api/proyectos", json={"padre": str(tmp_path), "nombre": "Corto", "tipo": "cortometraje",
+                                         "plantilla": "dia_camara"})
+    primero = cliente.post("/api/trabajos", json={"tipo": "importar", "importacion": 1})
+    assert primero.status_code == 200
+    segundo = cliente.post("/api/trabajos", json={"tipo": "importar", "importacion": 1})
+    assert segundo.status_code == 409 and "en marcha" in segundo.json()["mensaje"]
+    tercero = cliente.post("/api/trabajos", json={"tipo": "analizar", "origenes": [str(rodaje)], "modo": "copiar"})
+    assert tercero.status_code == 409
+    soltar.set()
+    esperar_fin(cliente, primero.json()["id"])

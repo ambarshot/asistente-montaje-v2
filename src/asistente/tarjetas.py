@@ -136,8 +136,9 @@ def clasificar(ctx, origen: Path) -> list[Entrada]:
                 if principal is not None:
                     e.clase, e.principal = "auxiliar", principal
                     break
-        if e.clase == "revisar" and _raiz_de_tarjeta(PurePath(e.relativa).parts):
-            e.clase = "sistema"  # dentro de una tarjeta, lo que no es material es su estructura
+        partes = PurePath(e.relativa).parts
+        if e.clase == "revisar" and _raiz_de_tarjeta(partes) and "DCIM" not in (p.upper() for p in partes):
+            e.clase = "sistema"  # dentro de una tarjeta, lo que no es material es su estructura (no en DCIM)
 
     if basura:
         total = sum(basura.values())

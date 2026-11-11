@@ -1,14 +1,66 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-10 (Fase 2 CERRADA con el visto bueno de el autor)_
+_Última actualización: 2026-11-11 (Fase 3 terminada; falta la prueba de el autor con el corto)_
 
-## Fase 2 — XML cuanto antes: qué hay
+## Fase 3 — Importar de verdad: qué hay
+- **Pantalla Proyecto:** crear (nombre, dónde, tipo de trabajo, plantilla de carpetas) o
+  abrir uno reciente u otro. Al elegir el tipo se propone su plantilla (Cortometraje →
+  Ficción, Reel → Reel / redes…) y se puede cambiar.
+- **Plantillas de carpetas:** «Por día y cámara» (`Material\fecha\cámara`) y las 5 de la
+  v1. Editor para crear, duplicar, editar y borrar las propias; las de serie nunca se
+  sobrescriben (se guarda una copia «(mía)»).
+- **Importar:** soltar o añadir varias tarjetas/carpetas → «Revisar antes de copiar»
+  (cámaras, días, repetidos, avisos, espacio en cada disco; si no cabe, no deja copiar y
+  dice por qué) → «Copiar y verificar».
+- **Tarjetas:** Sony, Canon, Panasonic, AVCHD, GoPro, DJI y DCIM, aunque estén dentro de
+  otras carpetas. Los archivos que acompañan a un clip (XML de Sony, LRV/THM…) viajan con él.
+  Cámaras del mismo modelo se separan por número de serie («Sony ILME-FX3 2»). Si dos
+  móviles sin número de serie caen en la misma carpeta, hay aviso.
+- **Repetidos solo por contenido** (tamaño + huella xxh64), nunca por nombre. Si dos clips
+  se llaman igual, el segundo se guarda como «C0001 (2).MP4».
+- **Copia verificada:** se lee el original una vez, se escribe en `.parte`, se relee del
+  disco sin la memoria de Windows y se compara la huella; solo entonces toma su nombre.
+  Copia de seguridad opcional en otro disco (`<copia>\<proyecto>\…`).
+- **Mientras copia:** archivo actual, si está copiando o verificando, cuántos van y
+  tiempo que queda. Cancelar (o Esc) deja todo limpio; **Continuar** sigue sin repetir lo
+  verificado (también tras disco lleno, tarjeta desconectada o cierre de la app).
+- **Al terminar:** los errores salen arriba, en color de aviso, con consejo («no formatees
+  la tarjeta…»). XML en `Proyecto\XML\` (con todo lo importado en el proyecto) e informe
+  en `Proyecto\Informes\` (HTML y CSV para Excel).
+- **Usar el material donde está** (sin copiar): solo crea el XML, con aviso de no mover ni
+  renombrar los originales.
+- Sin proyecto sigue estando lo de la Fase 2: «Solo crear un XML de una carpeta» (los XML
+  van a `Documentos\Asistente de montaje\XML\`).
+- 351 pruebas automáticas pasan (incluidas las de teclado). Instalador:
+  `dist\instalador\AsistenteMontaje-0.3.0-instalador.exe`.
+
+## Revisión final de la Fase 3
+Un revisor independiente no encontró nada que toque los originales. Arreglados sus 7
+fallos importantes, cada uno con su prueba:
+- Dos copias a la vez de la misma importación (doble clic, o Continuar con otra en marcha).
+- Un clip daba por «repetido» aunque su copia anterior se hubiera borrado del proyecto.
+- Un nombre ocupado en la carpeta de la copia de seguridad bloqueaba también la copia principal.
+- Un archivo ilegible paraba toda la revisión (ahora se anota y se intenta copiar).
+- Calcular huellas de clips grandes no se podía cancelar hasta acabar el archivo.
+- Si fallaba el original de un clip repetido en otra tarjeta, ahora se copia esa otra copia.
+- Fotos RAW/HIF y archivos raros dentro de `DCIM` quedaban escondidos; ahora van a Fotos o a Revisar.
+
+**Detalles menores aplazados:** el XML y el informe se escriben después de dar la
+importación por terminada (si fallan, no hay informe); al empezar se borran todos los
+`.parte` del proyecto (también uno que fuera material con esa extensión); si la relectura
+sin caché no es posible, se verifica con lectura normal sin decirlo en el informe; si
+falta el disco de destino al crear carpetas, el mensaje dice «no encuentro el original»;
+en el CSV, nombres que empiezan por `=`, `+`, `-` o `@` Excel los puede tomar como
+fórmulas; una plantilla con la carpeta «_asistente » (con espacio final) pasa la
+comprobación; «Continuar» describe siempre el resultado como copia.
+
+## Fase 2 — XML cuanto antes
 - Botón **Crear XML** tras elegir carpeta: lee la carpeta con ffprobe (sin copiar ni
   tocar nada) y escribe dos archivos: **XML FCP7** (Premiere y DaVinci) y **FCPXML 1.10**
   (Final Cut y DaVinci). Bins por día de rodaje → cámara, secuencia **Todo el material**
   en orden de rodaje, y botón **Abrir carpeta**.
-- Se guardan en `Documentos\Asistente de montaje\XML\` (plan B mientras no haya
-  proyectos; en la Fase 3 irán a la subcarpeta `XML` del proyecto). Nunca dentro del
+- Sin proyecto se guardan en `Documentos\Asistente de montaje\XML\`; con proyecto
+  (Fase 3), en su subcarpeta `XML`. Nunca dentro del
   material y nunca se sobrescribe un XML anterior (añade " (2)").
 - **Formatos de vídeo que se leen:** MP4, MOV, M4V, MXF, MTS/M2TS (AVCHD), MPG, 3GP, AVI,
   MKV y otros menos comunes (probados con archivos reales: MTS, MXF, MPG, 3GP, M4V).
@@ -19,7 +71,7 @@ _Última actualización: 2026-11-10 (Fase 2 CERRADA con el visto bueno de el aut
 - Formato de la secuencia: el más repetido; `construir_proyecto` ya acepta el formato
   del perfil (los perfiles llegan en la Fase 4).
 - Marcadores con los colores reales de Premiere: rojo y azul; el verde va sin color.
-- 195 pruebas automáticas pasan. Instalador: `dist\instalador\AsistenteMontaje-0.2.0-instalador.exe`.
+- 195 pruebas automáticas pasaban al cerrar la Fase 2 (instalador 0.2.0).
 
 ## Probado por el autor
 - **Premiere 27.0:** el XML (forma nueva, "como lo exporta Premiere") importa sin error:
@@ -92,6 +144,7 @@ Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en edito
 - **Fase 1** — esqueleto e instalador. Probada por el autor: instala, arrastrar carpeta y
   ventana bien. Arreglados los 8 detalles de su revisión.
 - **Fase 2** — XML FCP7 y FCPXML (arriba). Cerrada el 2026-11-10. Plan en `docs/PLAN.md`.
+- **Fase 3** — Importar de verdad (arriba). Terminada el 2026-11-11. Plan en `docs/PLAN.md`.
 
 ## Cómo se trabaja con el código
 - Entorno: `.venv` (Python 3.12, creado con uv). Cachés y herramientas en
@@ -119,6 +172,7 @@ Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en edito
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).
 
 ## Siguiente paso concreto
-**Fase 3 — Importar de verdad** (proyecto, tarjetas por marca, copia verificada,
-clasificación, informe, reanudar), empezando por su plan detallado. Recordar: los XML
-pasan a guardarse en la subcarpeta `XML` del proyecto.
+1. **el autor prueba la Fase 3 con el cortometraje** (pasos en el último mensaje de la
+   Fase 3) y, si hay vídeo vertical de móvil, saca la referencia de Premiere
+   (`referencia-vertical-premiere.xml`). Lo que salga se arregla antes de seguir.
+2. Después, **Fase 4** según `docs/PLAN.md`.

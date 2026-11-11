@@ -256,3 +256,26 @@ def test_fallidos_con_consejo(rodaje, tmp_path, monkeypatch):
 def test_sin_fallidos_lista_vacia(rodaje, tmp_path):
     proyecto, imp = _preparar(rodaje, tmp_path)
     assert importar(Ctx(), proyecto, imp)["fallidos"] == []
+
+
+def test_si_falla_el_original_se_copia_su_repetido(rodaje, tmp_path, monkeypatch):
+    proyecto, imp = _preparar(rodaje, tmp_path)
+    filas = _filas(proyecto, imp)
+    repetido = next(f for f in filas if f["estado"] == "repetido" and f["clase"] != "auxiliar"
+                    and any(o["id"] == f["repetido_de"] for o in filas))
+    original = next(o for o in filas if o["id"] == repetido["repetido_de"])
+    real = modulo.copiar_verificado
+
+    def falla_el_original(origen, destinos, avance, cancelado, **kw):
+        if str(origen) == original["origen"]:
+            raise FalloCopia("lectura", "sector dañado")
+        return real(origen, destinos, avance, cancelado, **kw)
+
+    monkeypatch.setattr(modulo, "copiar_verificado", falla_el_original)
+    resultado = importar(Ctx(), proyecto, imp)
+    assert resultado["fallidos"] == []
+    assert (proyecto / original["destino"]).is_file()
+    despues = {f["id"]: f for f in _filas(proyecto, imp)}
+    assert despues[repetido["id"]]["estado"] == "verificado"
+    assert despues[original["id"]]["estado"] == "repetido"
+    assert "copia idéntica" in despues[original["id"]]["incidencia"]

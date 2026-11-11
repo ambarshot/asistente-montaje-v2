@@ -10,7 +10,8 @@ TIPOS = {
     "video": {"mp4", "mov", "m4v", "mxf", "mts", "m2ts", "m2t", "ts", "avi", "mkv", "mpg", "mpeg",
               "3gp", "3g2", "webm", "wmv", "mod", "tod", "vob", "dv", "flv", "braw", "r3d", "crm", "insv"},
     "audio": {"wav", "mp3", "m4a", "aac", "flac", "aif", "aiff", "bwf"},
-    "foto": {"jpg", "jpeg", "png", "heic", "dng", "arw", "cr2", "cr3", "nef", "tif", "tiff"},
+    "foto": {"jpg", "jpeg", "png", "heic", "heif", "hif", "dng", "arw", "cr2", "cr3", "nef", "tif", "tiff",
+             "raf", "orf", "rw2", "pef", "srw", "nrw", "gpr", "webp"},
 }
 
 

@@ -38,18 +38,24 @@ def _es_disco_lleno(error: OSError) -> bool:
     return error.errno == errno.ENOSPC or getattr(error, "winerror", None) in _ERRORES_DISCO_LLENO
 
 
-def huella_archivo(ruta: Path, sin_cache: bool = False) -> str:
-    """Huella xxh64 (hex) del archivo, leído en bloques de 8 MB (solo lectura)."""
+def _nunca() -> bool:
+    return False
+
+
+def huella_archivo(ruta: Path, sin_cache: bool = False, cancelado: Callable[[], bool] = _nunca) -> str:
+    """Huella xxh64 (hex) del archivo, leído en bloques de 8 MB (solo lectura). Cancelable en cada bloque."""
     if sin_cache:
-        return leer_sin_cache(ruta)
+        return leer_sin_cache(ruta, cancelado)
     huella = xxhash.xxh64()
     with open(ruta, "rb") as archivo:
         while bloque := archivo.read(BLOQUE):
+            if cancelado():
+                raise Cancelado()
             huella.update(bloque)
     return huella.hexdigest()
 
 
-def _huella_sin_cache_windows(ruta: Path) -> str:
+def _huella_sin_cache_windows(ruta: Path, cancelado: Callable[[], bool] = _nunca) -> str:
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateFileW.restype = ctypes.c_void_p
     kernel32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
@@ -68,6 +74,8 @@ def _huella_sin_cache_windows(ruta: Path) -> str:
         direccion = ctypes.addressof(ctypes.c_char.from_buffer(bufer))
         huella, leidos = xxhash.xxh64(), ctypes.c_uint32(0)
         while True:
+            if cancelado():
+                raise Cancelado()
             if not kernel32.ReadFile(manejador, direccion, BLOQUE, ctypes.byref(leidos), None):
                 raise ctypes.WinError(ctypes.get_last_error())
             if leidos.value == 0:
@@ -84,14 +92,14 @@ def _huella_sin_cache_windows(ruta: Path) -> str:
             pass  # aún hay una vista de ctypes; se libera al recoger la basura
 
 
-def leer_sin_cache(ruta: Path) -> str:
+def leer_sin_cache(ruta: Path, cancelado: Callable[[], bool] = _nunca) -> str:
     """Huella leyendo del disco y no de la memoria de Windows. Si no se puede, lectura normal."""
     if os.name == "nt":
         try:
-            return _huella_sin_cache_windows(Path(ruta))
+            return _huella_sin_cache_windows(Path(ruta), cancelado)
         except OSError as error:
             registro.info("Lectura sin caché no disponible para %s (%s): lectura normal", ruta, error)
-    return huella_archivo(ruta)
+    return huella_archivo(ruta, cancelado=cancelado)
 
 
 def copiar_verificado(origen: Path, destinos: list[Path], avance: Callable[[int], None],
@@ -166,7 +174,7 @@ def copiar_verificado(origen: Path, destinos: list[Path], avance: Callable[[int]
             if cancelado():
                 raise Cancelado()
             try:
-                obtenida = leer_sin_cache(parte)
+                obtenida = leer_sin_cache(parte, cancelado)
             except OSError as error:
                 raise FalloCopia("verificacion", f"No he podido releer la copia: {error}") from error
             if obtenida != esperada:

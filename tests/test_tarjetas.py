@@ -98,3 +98,21 @@ def test_sony_xml_roto(tmp_path):
     (tmp_path / "roto.xml").write_text("<NonRealTimeMeta><Device", encoding="utf-8")
     assert sony.leer_xml(tmp_path / "roto.xml") == {}
     assert sony.leer_xml(tmp_path / "no existe.xml") == {}
+
+
+def test_desconocido_en_dcim_va_a_revisar(tmp_path):
+    d = tmp_path / "Fuji" / "DCIM" / "100_FUJI"
+    d.mkdir(parents=True)
+    (d / "DSCF0001.RAF").write_bytes(b"1")
+    (d / "DSCF0002.HIF").write_bytes(b"2")
+    entradas = {e.ruta.name: e for e in clasificar(Ctx(), tmp_path)}
+    assert entradas["DSCF0001.RAF"].clase == "foto"
+    assert entradas["DSCF0002.HIF"].clase == "foto"
+
+
+def test_desconocido_suelto_en_dcim_no_se_esconde(tmp_path):
+    d = tmp_path / "Cam" / "DCIM" / "100MEDIA"
+    d.mkdir(parents=True)
+    (d / "RARO0001.XYZ").write_bytes(b"1")
+    entradas = {e.ruta.name: e for e in clasificar(Ctx(), tmp_path)}
+    assert entradas["RARO0001.XYZ"].clase == "revisar"

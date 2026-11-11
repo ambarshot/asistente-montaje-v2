@@ -115,9 +115,11 @@ def test_misma_tarjeta_dos_veces_todo_repetido(rodaje, tmp_path):
     primera = analizar(Ctx(), proyecto, [rodaje / "Tarjeta A"], "copiar", None)
     con = bd.abrir_bd(proyecto)
     with con:  # como si la primera importación se hubiera copiado y verificado
-        for fila in con.execute("SELECT id, origen FROM archivos").fetchall():
+        for fila in con.execute("SELECT id, origen, destino FROM archivos").fetchall():
             con.execute("UPDATE archivos SET estado='verificado', huella=? WHERE id=?",
                         (huella_archivo(Path(fila["origen"])), fila["id"]))
+            (proyecto / fila["destino"]).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(fila["origen"], proyecto / fila["destino"])
         con.execute("UPDATE importaciones SET estado='terminada' WHERE id=?", (primera["importacion"],))
     con.close()
     segunda = analizar(Ctx(), proyecto, [rodaje / "Tarjeta A"], "copiar", None)
@@ -219,3 +221,48 @@ def test_no_toca_el_origen(rodaje, tmp_path):
     antes = huella_carpeta(rodaje)
     analizar(Ctx(), _proyecto(tmp_path), [rodaje], "copiar", tmp_path / "copia")
     assert huella_carpeta(rodaje) == antes
+
+
+def _importar_todo(proyecto, rodaje):
+    from asistente.importar import importar
+    resultado = analizar(Ctx(), proyecto, [rodaje], "copiar", None)
+    importar(Ctx(), proyecto, resultado["importacion"], crear_xml=False)
+
+
+def test_repetido_de_copia_borrada_se_vuelve_a_copiar(rodaje, tmp_path):
+    proyecto = _proyecto(tmp_path)
+    _importar_todo(proyecto, rodaje)
+    borrado = proyecto / "Material/2026-11-10/Sony ILME-FX3/C0001.MP4"
+    borrado.unlink()
+    resultado = analizar(Ctx(), proyecto, [rodaje / "Tarjeta A"], "copiar", None)
+    fila = _filas(proyecto, resultado["importacion"])[rodaje / "Tarjeta A/PRIVATE/M4ROOT/CLIP/C0001.MP4"]
+    assert fila["estado"] == "pendiente"
+
+
+def test_nombre_ocupado_en_la_copia_de_seguridad(rodaje, tmp_path):
+    proyecto = _proyecto(tmp_path)
+    copia = tmp_path / "Copias"
+    ajeno = copia / proyecto.name / "Material/2026-11-10/Sony ILME-FX3/C0001.MP4"
+    ajeno.parent.mkdir(parents=True)
+    ajeno.write_bytes(b"de otro proyecto con el mismo nombre")
+    resultado = analizar(Ctx(), proyecto, [rodaje / "Tarjeta A"], "copiar", copia)
+    fila = _filas(proyecto, resultado["importacion"])[rodaje / "Tarjeta A/PRIVATE/M4ROOT/CLIP/C0001.MP4"]
+    assert fila["destino"] == "Material/2026-11-10/Sony ILME-FX3/C0001 (2).MP4"
+
+
+def test_archivo_ilegible_no_tumba_el_analisis(rodaje, tmp_path, monkeypatch):
+    from asistente import plan_importacion
+    real = plan_importacion.huella_archivo
+
+    def ilegible(ruta, *a, **kw):
+        if Path(ruta).name == "copia del móvil.MOV":
+            raise OSError(23, "Error de datos (comprobación de redundancia cíclica)")
+        return real(ruta, *a, **kw)
+
+    monkeypatch.setattr(plan_importacion, "huella_archivo", ilegible)
+    proyecto = _proyecto(tmp_path)
+    ctx = Ctx()
+    resultado = analizar(ctx, proyecto, [rodaje], "copiar", None)
+    fila = _filas(proyecto, resultado["importacion"])[rodaje / "Repetido/copia del móvil.MOV"]
+    assert fila["estado"] == "pendiente"
+    assert any("copia del móvil.MOV" in i for i in ctx.incidencias)

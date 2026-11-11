@@ -24,7 +24,7 @@ from asistente.proyecto import plantilla_del_proyecto
 from asistente.rutas import buscar_herramienta
 from asistente.sonda import SondaFallida, sondear
 from asistente.tarjetas import Entrada, clasificar
-from asistente.trabajos import ErrorParaUsuario
+from asistente.trabajos import Cancelado, ErrorParaUsuario
 
 registro = logging.getLogger(__name__)
 
@@ -151,6 +151,14 @@ def analizar(ctx, proyecto: Path, origenes: list[Path], modo: str, copia: Path |
         con.close()
 
 
+def _cancelado(ctx) -> bool:
+    try:
+        ctx.comprobar_cancelado()
+        return False
+    except Cancelado:
+        return True
+
+
 class _CtxQueAnota:
     """Pasa todo al contexto real y además guarda las incidencias para el informe."""
 
@@ -185,19 +193,32 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
         _leer_medio(ctx, fila, ffprobe, sony.leer_xml(xml) if xml else {})
 
     # 2. Repetidos por contenido (solo al copiar): mismo tamaño → se compara la huella.
-    huellas: dict[Path, str] = {}
+    huellas: dict[Path, str | None] = {}
 
-    def huella(fila: _Fila) -> str:
+    def huella(fila: _Fila) -> str | None:
+        """None si no se deja leer: entonces no se da por repetido y se intentará copiar (y avisar)."""
         if fila.entrada.ruta not in huellas:
             ctx.comprobar_cancelado()
-            huellas[fila.entrada.ruta] = huella_archivo(fila.entrada.ruta)
+            ctx.progreso(0, None, f"Comparando «{fila.entrada.ruta.name}» con otros del mismo tamaño…")
+            try:
+                huellas[fila.entrada.ruta] = huella_archivo(fila.entrada.ruta, cancelado=lambda: _cancelado(ctx))
+            except OSError as error:
+                huellas[fila.entrada.ruta] = None
+                ctx.incidencia(f"«{fila.entrada.ruta.name}»: no he podido leerlo entero para buscar repetidos "
+                               f"({error.strerror or error}). Lo intentaré copiar igualmente.")
         fila.huella = huellas[fila.entrada.ruta]
         return fila.huella
 
+    # Lo ya importado solo cuenta si su copia sigue en el proyecto con el mismo tamaño.
     previas = defaultdict(list)
     for f in con.execute("SELECT id, tamano, huella, destino FROM archivos WHERE estado = 'verificado' "
                          "AND huella IS NOT NULL AND clase != 'sistema'"):
-        previas[f["tamano"]].append(f)
+        try:
+            sigue = (proyecto / f["destino"]).stat().st_size == f["tamano"]
+        except OSError:
+            sigue = False
+        if sigue:
+            previas[f["tamano"]].append(f)
     vistas: dict[int, list[_Fila]] = defaultdict(list)
     if modo == "copiar":
         ctx.progreso(0, None, "Buscando archivos repetidos…")
@@ -206,12 +227,12 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
                 continue  # los auxiliares siguen a su clip: nunca se descartan por su cuenta
             tamano = fila.entrada.tamano
             for previa in previas.get(tamano, []):
-                if huella(fila) == previa["huella"]:
+                if huella(fila) is not None and huella(fila) == previa["huella"]:
                     fila.estado, fila.repetido_de, fila.destino = "repetido", previa["id"], previa["destino"]
                     break
             else:
                 for otra in vistas[tamano]:
-                    if huella(fila) == huella(otra):
+                    if huella(fila) is not None and huella(fila) == huella(otra):
                         fila.estado, fila.repetido_de_fila = "repetido", otra
                         break
             if fila.estado != "repetido":
@@ -222,8 +243,11 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
         "SELECT destino FROM archivos WHERE estado IN ('verificado', 'pendiente') "
         "AND importacion_id IN (SELECT id FROM importaciones WHERE estado != 'analizada')")}
 
-    def ocupado(relativa: str) -> bool:
-        return relativa.lower() in ocupados or (proyecto / relativa).exists()
+    raiz_copia = copia / proyecto.name if copia is not None else None
+
+    def ocupado(relativa: str) -> bool:  # en el proyecto o en la copia de seguridad
+        return (relativa.lower() in ocupados or (proyecto / relativa).exists()
+                or (raiz_copia is not None and (raiz_copia / relativa).exists()))
 
     # Carpeta de cámara en orden de rodaje: la cámara que graba antes se queda el nombre sin número.
     camaras = [f for f in filas if f.clase in ("video", "audio", "foto") and f.ficha]

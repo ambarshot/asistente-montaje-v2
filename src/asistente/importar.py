@@ -117,8 +117,9 @@ def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
             for destino in destinos:  # lo que ya está copiado y es idéntico no se copia otra vez
                 if destino.exists():
                     informar("comprobando")
-                    huella = huella or huella_archivo(origen)
-                    if destino.stat().st_size != fila["tamano"] or huella_archivo(destino, sin_cache=True) != huella:
+                    huella = huella or huella_archivo(origen, cancelado=lambda: _cancelado(ctx))
+                    if destino.stat().st_size != fila["tamano"] or huella_archivo(
+                            destino, sin_cache=True, cancelado=lambda: _cancelado(ctx)) != huella:
                         raise FalloCopia("escritura", f"Ya hay otro archivo distinto en «{destino}».")
                 else:
                     faltan.append(destino)
@@ -136,7 +137,39 @@ def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
             con.execute("UPDATE archivos SET estado = ?, huella = ?, incidencia = ? WHERE id = ?",
                         (estado, huella, incidencia, fila["id"]))
         hecho += fila["tamano"]
+        if estado == "error":
+            sustituto = _sustituto(con, imp["id"], fila)
+            if sustituto is not None:
+                filas.append(sustituto)
+                bytes_total += sustituto["tamano"]
+        elif fila["repetido_de"] is not None:
+            _resuelto_con(con, imp["id"], fila)
     ctx.progreso(bytes_total, bytes_total or None, "Copia terminada")
+
+
+def _sustituto(con, importacion: int, fallida: dict) -> dict | None:
+    """Si el original no se ha podido copiar y en esta importación hay otro idéntico (de otra tarjeta),
+    se copia ese al mismo destino. Se marca «pendiente» y guarda en repetido_de el original al que sustituye."""
+    raiz = fallida["repetido_de"] if fallida["repetido_de"] is not None else fallida["id"]
+    otra = con.execute("SELECT * FROM archivos WHERE importacion_id = ? AND repetido_de = ? AND estado = 'repetido' "
+                       "AND clase != 'auxiliar' ORDER BY id LIMIT 1", (importacion, raiz)).fetchone()
+    if otra is None:
+        return None
+    with con:
+        con.execute("UPDATE archivos SET estado = 'pendiente' WHERE id = ?", (otra["id"],))
+    return {**dict(otra), "estado": "pendiente"}
+
+
+def _resuelto_con(con, importacion: int, copiada: dict) -> None:
+    """Un sustituto verificado: el original que falló (y otros sustitutos fallidos) pasan a repetidos de él."""
+    raiz = copiada["repetido_de"]
+    texto = (f"No he podido copiar este original; he copiado su copia idéntica «{copiada['origen']}», "
+             "que ya está verificada.")
+    with con:
+        con.execute("UPDATE archivos SET estado = 'repetido', repetido_de = ?, incidencia = ? "
+                    "WHERE importacion_id = ? AND estado = 'error' AND (id = ? OR repetido_de = ?)",
+                    (copiada["id"], texto, importacion, raiz, raiz))
+        con.execute("UPDATE archivos SET repetido_de = NULL WHERE id = ?", (copiada["id"],))
 
 
 def _fichas_del_proyecto(con, proyecto: Path) -> list:

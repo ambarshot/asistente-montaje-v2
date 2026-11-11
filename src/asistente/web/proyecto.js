@@ -248,9 +248,15 @@
 
   // ---------- Trabajos (revisar e importar) ----------
   async function lanzar(tipo, cuerpo, titulo) {
-    if (estado.trabajo) return;
+    if (estado.trabajo || estado.lanzando) return;  // un doble clic no lanza dos trabajos
+    estado.lanzando = true;
     ocultarAviso();
-    const r = await api("POST", "/api/trabajos", cuerpo);
+    let r;
+    try {
+      r = await api("POST", "/api/trabajos", cuerpo);
+    } finally {
+      estado.lanzando = false;
+    }
     if (!r.ok) { avisoDe(r, "No he podido empezar."); return; }
     estado.trabajo = r.datos.id;
     estado.tipoTrabajo = tipo;

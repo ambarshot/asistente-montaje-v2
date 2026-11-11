@@ -266,3 +266,15 @@ def test_editor_plantillas_errores(pagina, url):  # noqa: F811
     dialogo.get_by_role("button", name="Guardar").click()
     expect(pagina.locator("#pl-errores")).to_be_visible()
     expect(dialogo).to_be_visible()
+
+
+def test_doble_clic_lanza_una_sola_copia(pagina, url, proyecto, rodaje):  # noqa: F811
+    abrir_reciente(pagina, url)
+    soltar(pagina, rodaje)
+    revisar(pagina)
+    peticiones = []
+    pagina.on("request", lambda r: peticiones.append(r) if r.method == "POST" and r.url.endswith("/api/trabajos") else None)
+    pagina.get_by_role("button", name="Copiar y verificar").dblclick()
+    expect(pagina.get_by_role("heading", name="Importación terminada")).to_be_focused(timeout=LARGO)
+    assert len(peticiones) == 1
+    expect(pagina.locator("#aviso")).to_be_hidden()

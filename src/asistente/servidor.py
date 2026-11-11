@@ -121,6 +121,10 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
 
     @app.post("/api/trabajos", dependencies=[Depends(exigir_clave)])
     def lanzar(peticion: PeticionTrabajo):
+        if peticion.tipo in ("analizar", "importar") and gestor.hay_en_marcha("analizar", "importar"):
+            return JSONResponse(status_code=409, content={
+                "mensaje": "Ya hay una revisión o una copia en marcha. Espera a que termine o cancélala.",
+                "detalle": ""})
         if peticion.tipo == "analizar":
             proyecto = proyecto_abierto()
             if not peticion.origenes:
