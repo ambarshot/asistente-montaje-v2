@@ -1,0 +1,21 @@
+{
+  "id": "ficcion",
+  "nombre": "Ficción (corto / largo)",
+  "descripcion": "Estructura clásica de rodaje: brutos por día y cámara, sonido directo, guion y partes.",
+  "destinos": {
+    "video": "01_BRUTOS/{dia}/{camara}",
+    "audio": "02_SONIDO/DIRECTO/{dia}/{camara}",
+    "foto": "03_FOTOS/{dia}",
+    "documento": "05_DOCUMENTOS",
+    "revisar": "99_OTROS/{tarjeta}"
+  },
+  "carpetas": [
+    "02_SONIDO/MUSICA",
+    "02_SONIDO/EFECTOS",
+    "04_GRAFICOS",
+    "05_DOCUMENTOS/GUION",
+    "05_DOCUMENTOS/PARTES",
+    "06_PROYECTOS",
+    "07_EXPORTS"
+  ]
+}

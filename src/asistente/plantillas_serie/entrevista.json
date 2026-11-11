@@ -1,0 +1,20 @@
+{
+  "id": "entrevista",
+  "nombre": "Entrevista",
+  "descripcion": "Cámaras de la entrevista, sonido directo y recursos.",
+  "destinos": {
+    "video": "01_VIDEO/{dia}/{camara}",
+    "audio": "02_SONIDO/{dia}/{camara}",
+    "foto": "04_FOTOS/{dia}",
+    "documento": "06_DOCUMENTOS",
+    "revisar": "99_OTROS/{tarjeta}"
+  },
+  "carpetas": [
+    "01_VIDEO/RECURSOS",
+    "03_MUSICA",
+    "05_GRAFICOS",
+    "06_DOCUMENTOS/PREGUNTAS",
+    "07_PROYECTOS",
+    "08_EXPORTS"
+  ]
+}

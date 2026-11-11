@@ -1,0 +1,13 @@
+{
+  "id": "dia_camara",
+  "nombre": "Por día y cámara",
+  "descripcion": "La de siempre: material por día de rodaje y cámara, documentos aparte.",
+  "destinos": {
+    "video": "Material/{dia}/{camara}",
+    "audio": "Material/{dia}/{camara}",
+    "foto": "Material/{dia}/{camara}",
+    "documento": "Documentos",
+    "revisar": "Revisar/{tarjeta}"
+  },
+  "carpetas": []
+}

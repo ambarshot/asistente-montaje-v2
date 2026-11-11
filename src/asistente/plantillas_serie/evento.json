@@ -1,0 +1,18 @@
+{
+  "id": "evento",
+  "nombre": "Evento",
+  "descripcion": "Varias cámaras y grabadoras: todo ordenado por día y por cámara.",
+  "destinos": {
+    "video": "01_VIDEO/{dia}/{camara}",
+    "audio": "02_AUDIO/{dia}/{camara}",
+    "foto": "04_FOTOS/{dia}/{camara}",
+    "documento": "06_DOCUMENTOS",
+    "revisar": "99_OTROS/{tarjeta}"
+  },
+  "carpetas": [
+    "03_MUSICA",
+    "05_GRAFICOS",
+    "07_PROYECTOS",
+    "08_EXPORTS"
+  ]
+}

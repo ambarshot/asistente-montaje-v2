@@ -10,7 +10,8 @@ SRC = RAIZ / "src"
 a = Analysis(
     [str(RAIZ / "empaquetado" / "lanzador.py")],
     pathex=[str(SRC)],
-    datas=[(str(SRC / "asistente" / "web"), "web")],
+    datas=[(str(SRC / "asistente" / "web"), "web"),
+           (str(SRC / "asistente" / "plantillas_serie"), "plantillas_serie")],
     hiddenimports=collect_submodules("uvicorn") + ["asistente.ventana", "asistente.comprobar"],
     excludes=["tkinter", "pytest", "playwright", "PyInstaller", "_pytest", "IPython"],
     noarchive=False,

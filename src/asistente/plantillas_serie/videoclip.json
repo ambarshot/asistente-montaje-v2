@@ -1,0 +1,18 @@
+{
+  "id": "videoclip",
+  "nombre": "Videoclip",
+  "descripcion": "Tomas de playback, la canción y el audio de referencia de cámara.",
+  "destinos": {
+    "video": "01_VIDEO/{dia}/{camara}",
+    "audio": "03_AUDIO_REFERENCIA/{dia}/{camara}",
+    "foto": "04_FOTOS/{dia}",
+    "documento": "06_DOCUMENTOS",
+    "revisar": "99_OTROS/{tarjeta}"
+  },
+  "carpetas": [
+    "02_CANCION",
+    "05_GRAFICOS",
+    "07_PROYECTOS",
+    "08_EXPORTS"
+  ]
+}

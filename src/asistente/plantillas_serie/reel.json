@@ -1,0 +1,18 @@
+{
+  "id": "reel",
+  "nombre": "Reel / redes y trabajos pequeños",
+  "descripcion": "Pocas carpetas: vídeo, audio, gráficos, documentos, proyecto y exports.",
+  "destinos": {
+    "video": "01_VIDEO/{dia}/{camara}",
+    "audio": "02_AUDIO/{dia}/{camara}",
+    "foto": "03_GRAFICOS/FOTOS",
+    "documento": "04_DOCUMENTOS",
+    "revisar": "04_DOCUMENTOS/OTROS/{tarjeta}"
+  },
+  "carpetas": [
+    "02_AUDIO/MUSICA",
+    "03_GRAFICOS",
+    "05_PROYECTO",
+    "06_EXPORTS"
+  ]
+}
