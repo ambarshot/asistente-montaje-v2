@@ -646,3 +646,385 @@ vertical tipo iPhone, solo audio, nombre con `&`) y deja el `.xml` y el `.fcpxml
   para leer el valor real de `pproColor`.
 - [ ] `docs/ESTADO.md` → comprobar que no se sube ninguna clave ni vídeo → commit → push.
 - [ ] Tras la prueba de el autor: apuntar el resultado en `premiere-xml` → "Comprobado en editores".
+
+---
+
+# Fase 3 — Importar de verdad: plan detallado
+
+> **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea,
+> casillas `- [ ]`. Escrito el 2026-11-11; **visto bueno de el autor el mismo día**, con sus
+> matices: plantillas de carpetas elegibles y editables (como la v1), aviso de móviles
+> sin número de serie mezclados, aviso fuerte en "usar donde está" y repetidos solo por
+> contenido (nunca por nombre).
+
+**Objetivo:** creo o abro un proyecto, arrastro una o varias tarjetas o carpetas
+(aunque estén desordenadas), la app me enseña qué ha encontrado y cuánto espacio
+necesita, copia todo verificado a carpetas ordenadas por día y cámara, deja el XML en
+`Proyecto\XML`, escribe un informe y, si se corta, continúa donde lo dejó. El original
+nunca se toca.
+
+**Arquitectura:** dos trabajos encadenados. **Analizar** (solo lee: lista, reconoce
+tarjetas por marca, pasa ffprobe, decide el destino de cada archivo, detecta repetidos
+y calcula espacio) guarda un plan en la base de datos del proyecto. **Importar** ejecuta
+ese plan archivo a archivo (copia con lectura única, `.parte`, verificación releyendo
+sin la caché de Windows con xxh64) apuntando el estado de cada archivo en SQLite: eso
+es lo que permite reanudar. Al final, XML e informe. La lógica no sabe nada de la
+pantalla; la pantalla nueva tiene dos vistas: **Proyecto** e **Importar**.
+
+**Tecnología:** lo de las Fases 1–2 + `sqlite3` (de serie) + **`xxhash`** (dependencia
+nueva, pequeña) + `ctypes` para `CreateFileW` sin caché, ocultar `_asistente` y detectar
+el disco físico.
+
+## Restricciones globales
+- Las de las Fases 1–2 siguen valiendo (127.0.0.1 + clave, textos sencillos, CSS con
+  tokens, tests sin internet ni material real, ffprobe con 30 s por archivo).
+- **El original solo se abre con `"rb"`** y solo lo leen la copia y ffprobe. Ningún
+  `os.utime`, `rename`, `remove` ni atributo sobre una ruta de origen. Test
+  `huella_carpeta` (tamaño + `mtime_ns` + md5) antes y después en todos los trabajos.
+- Destinos validados con `realpath` + `normcase`: el proyecto y la copia de seguridad
+  no pueden estar dentro de un origen ni un origen dentro de ellos; la copia de
+  seguridad no puede estar dentro del proyecto ni el proyecto dentro de ella.
+- Todo lo escrito pasa por `.parte` → verificación → `os.replace`. Nunca se sobrescribe:
+  nombre repetido con contenido distinto → ` (2)`. Al cancelar se borran los `.parte`
+  propios; al empezar una importación se borran los que quedaran de un cierre brusco.
+- Un archivo raro → incidencia (fase: lectura / escritura / verificación / análisis) y
+  se sigue. Solo paran: disco lleno (`ENOSPC`), destino desaparecido y Cancelar.
+- Ningún archivo desaparece en silencio: todo lo que no es basura se copia a algún
+  sitio y sale en el informe.
+
+## Decisiones (confirmadas por el autor)
+1. **Carpeta del proyecto = plantilla elegible.** Por defecto, la plantilla "Por día y
+   cámara" (abajo). También vienen las 5 de la v1 (Ficción, Reel, Videoclip, Evento,
+   Entrevista: `C:\dev\asistente-montaje\app\plantillas\*.json`, adaptadas) y se pueden
+   **crear, duplicar y editar** plantillas propias. La plantilla se copia dentro del
+   proyecto al crearlo: editarla después no mueve nada de proyectos ya hechos.
+   `XML`, `Informes` y `_asistente` no dependen de la plantilla. Plantilla por defecto:
+   ```
+   <Proyecto>\
+     Material\2026-11-10\Sony ILME-FX3\C0001.MP4 (+ C0001M01.XML)
+     Material\2026-11-10\Zoom F6\…wav
+     Documentos\     parte de script, guion, PDF, Excel, Word…
+     Revisar\        lo que ffprobe no pudo leer y lo desconocido (con su ruta original)
+     XML\            los XML (decisión de la Fase 2)
+     Informes\       informe de cada importación (HTML + CSV)
+     _asistente\     base de datos y archivos de sistema de las tarjetas (oculta)
+   ```
+   Día como fecha ISO (`2026-11-10`) para que el orden no cambie al añadir otro día
+   después; el "Día 1 — 10 nov 2026" sigue en los bins del XML. Estructura siempre igual
+   aunque haya una sola cámara (el proyecto puede crecer). Nombres originales (no se
+   renombra salvo choque).
+2. **Dos cámaras del mismo modelo:** si se conoce el número de serie (Sony lo da), la
+   segunda se llama `Sony ILME-FX3 2`. Sin número de serie no se pueden distinguir y van
+   juntas (los nombres repetidos llevan ` (2)`); **el informe y el resumen avisan** si en
+   una carpeta de cámara sin número de serie hay clips de orígenes distintos (otra
+   tarjeta o carpeta de primer nivel): "Puede que sean dos aparatos del mismo modelo".
+3. **Copia de seguridad opcional** en un segundo disco, escrita a la vez (el original se
+   lee una sola vez). Aviso si los dos destinos están en el mismo disco físico.
+4. **"Usar el material donde está"** (sin copiar): se analiza igual, el XML apunta al
+   original y no se escribe nada en él. **Aviso claro** al elegirlo, en el resumen y en
+   el informe: "El XML depende de que no muevas ni renombres los originales ni
+   desconectes el disco. Si lo haces, el editor no encontrará los clips."
+5. **Archivos repetidos solo por contenido** (mismo tamaño **y** misma huella xxh64,
+   nunca por nombre): se copian una vez; el informe lista los demás. Mismo nombre con
+   contenido distinto (`C0001.MP4` de dos tarjetas) **siempre se copian los dos**.
+   Arrastrar la misma tarjeta dos veces no duplica nada.
+6. **Fotos** a la carpeta de su día y cámara con la fecha del archivo (sin exiftool en esta
+   fase; si la fecha es mala, se anota). No entran en el XML.
+7. **Tipo de trabajo** (reel, videoclip, evento, entrevista, cortometraje) se elige al
+   crear el proyecto y se guarda; todavía no cambia nada (perfiles: Fase 4). Guion,
+   canción y parte de script como "extras": fuera de esta fase; el parte de script se
+   importa como documento a `Documentos\` y se usará en la Fase 8.
+8. **Sin proyecto** sigue existiendo "Crear XML de una carpeta" (plan B,
+   `Documentos\Asistente de montaje\XML`).
+9. Copia en hilo con cancelar cooperativo cada bloque de 8 MB (los procesos aparte con
+   límite de tiempo son de la Fase 4; la copia es solo disco).
+
+## Estructura de archivos
+```
+src/asistente/nombres.py        nombre_seguro(), validar_destinos(), mismo_disco_fisico()
+src/asistente/bd.py             abrir_bd(), esquema y versión
+src/asistente/plantillas.py     Plantilla, cargar/guardar/validar, destino de cada clase
+src/asistente/plantillas_serie/*.json  las de serie (por día y cámara + 5 de la v1)
+src/asistente/proyecto.py       crear/abrir proyecto, recientes, ocultar _asistente
+src/asistente/tarjetas.py       reconocer tarjetas y clasificar cada archivo de una carpeta
+src/asistente/marcas/sony.py    leer C0001M01.XML (modelo, serie, fecha, TC)
+src/asistente/fichas.py         (cambia) cámara de grabadoras BWF; ficha ↔ dict
+src/asistente/plan_importacion.py  trabajo analizar(): destino de cada archivo, repetidos, espacio
+src/asistente/copia.py          copiar_verificado(), huella_archivo(), leer_sin_cache()
+src/asistente/importar.py       trabajo importar(): ejecuta el plan, reanuda, XML, informe
+src/asistente/crear_xml.py      (cambia) xml_de_fichas() reutilizable desde importar
+src/asistente/informe.py        informe HTML + CSV
+src/asistente/servidor.py       (cambia) API de proyectos e importación
+src/asistente/ventana.py        (cambia) soltar varias carpetas; al cerrar, cancelar y limpiar
+src/asistente/web/*             vistas Proyecto e Importar
+tests/conftest.py               (cambia) fixture `rodaje` con tarjetas falsas generadas con ffmpeg
+tests/test_{nombres,bd,proyecto,tarjetas,sony,plan_importacion,copia,importar,informe}.py
+```
+
+## Esquema de la base de datos (`_asistente\proyecto.db`, `VERSION_ESQUEMA = 1`)
+- `datos(clave TEXT PRIMARY KEY, valor TEXT)`: nombre, tipo_trabajo, creado, version_esquema.
+- `importaciones(id INTEGER PK, creada TEXT, origenes TEXT /*JSON*/, modo TEXT
+  /*'copiar'|'donde_esta'*/, copia_seguridad TEXT NULL, estado TEXT
+  /*'analizada'|'en_marcha'|'terminada'|'cancelada'|'interrumpida'*/, resumen TEXT /*JSON*/)`
+- `archivos(id INTEGER PK, importacion_id INT, origen TEXT, tamano INT, mtime_ns INT,
+  clase TEXT /*'video'|'audio'|'foto'|'documento'|'sistema'|'auxiliar'|'revisar'*/,
+  destino TEXT /*relativo al proyecto; absoluto si 'donde_esta'*/, huella TEXT NULL,
+  estado TEXT /*'pendiente'|'verificado'|'repetido'|'error'*/, repetido_de INT NULL,
+  ficha TEXT NULL /*JSON*/, incidencia TEXT NULL, UNIQUE(importacion_id, origen))`
+- `camaras(modelo TEXT, serie TEXT, carpeta TEXT, PRIMARY KEY(modelo, serie))`
+
+## Review Focus (cada uno con su test en la tarea indicada)
+1. Cerrar la app o desenchufar la tarjeta a mitad de copia → al volver, "Continuar"
+   termina sin repetir lo verificado y sin dejar `.parte` (T6).
+2. Disco de destino lleno a mitad → para con "No queda espacio en …", lo copiado queda
+   verificado y el resto pendiente; el original intacto (T5, T6).
+3. Carpeta desordenada: el mismo clip en dos subcarpetas, dos `C0001.MP4` distintos de
+   dos tarjetas, un `.mp4` que solo tiene sonido y archivos sin extensión → uno copiado
+   una vez, el otro con ` (2)`, el sonido con el sonido y lo desconocido en `Revisar\` (T4, T6).
+4. Proyecto dentro de la carpeta del material (o al revés), o copia de seguridad dentro
+   del proyecto → mensaje claro antes de escribir nada (T1, T4).
+5. Nombres de cámara o de archivo con `:` `?` `*`, tildes, ñ, `CON`, puntos finales o
+   rutas muy largas → carpetas válidas en Windows y aviso si la ruta pasa de 240 (T1, T4).
+
+---
+
+### Tarea 1: Nombres y destinos seguros
+**Archivos:** `src/asistente/nombres.py`, `tests/test_nombres.py`.
+**Produce:** `nombre_seguro(texto: str, maximo: int = 80) -> str` (conserva tildes, ñ y
+espacios; quita `<>:"/\|?*` y caracteres de control; sin puntos ni espacios al final;
+`CON PRN AUX NUL COM1-9 LPT1-9` → añade `_`; vacío → `"Sin nombre"`);
+`validar_destinos(origenes: list[Path], proyecto: Path, copia: Path | None) -> None`
+(lanza `ErrorParaUsuario` según la restricción de destinos; usa `salida.dentro_de`);
+`mismo_disco_fisico(a: Path, b: Path) -> bool | None`
+(`IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS`; `None` si no se puede saber).
+- [ ] Tests: `test_nombre_seguro_tabla` (`"Sony: A/B?"`→`"Sony A B"`, `"CON"`→`"CON_"`,
+  `"Año 2º."`→`"Año 2º"`, 200 caracteres → 80), `test_proyecto_dentro_del_origen`,
+  `test_origen_dentro_del_proyecto`, `test_copia_dentro_del_proyecto`,
+  `test_mayusculas_distintas_misma_ruta`, `test_misma_letra_es_mismo_disco`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 2: Proyecto y base de datos
+**Archivos:** `src/asistente/bd.py`, `src/asistente/proyecto.py`, `tests/test_bd.py`,
+`tests/test_proyecto.py`.
+**Produce:** `abrir_bd(proyecto: Path) -> sqlite3.Connection` (crea el esquema; WAL;
+`check_same_thread=False` con un candado por conexión); `TIPOS_TRABAJO = ("reel",
+"videoclip", "evento", "entrevista", "cortometraje")`;
+`crear_proyecto(padre: Path, nombre: str, tipo: str, plantilla: Plantilla) -> Path`
+(guarda la plantilla en `datos` como JSON; crea `XML`, `Informes`, `_asistente` y las
+`carpetas_a_crear()` de la plantilla, y oculta `_asistente`; si la carpeta existe y no es proyecto → error "Ya existe
+una carpeta con ese nombre…"; si es proyecto → lo abre);
+`abrir_proyecto(ruta: Path) -> dict` (`{ruta, nombre, tipo, importaciones: [...],
+pendiente: id | None}`; sin `_asistente\proyecto.db` → error "Esta carpeta no es un
+proyecto del asistente."); `recientes() -> list[dict]` y `anotar_reciente(ruta)`
+(`carpeta_datos()/recientes.json`, máx. 10, quita los que ya no existen).
+`salida.carpeta_xml(proyecto)` ya devuelve `proyecto/XML` (Fase 2).
+- [ ] Tests: `test_crear_estructura`, `test_asistente_oculta`, `test_nombre_con_tildes`,
+  `test_carpeta_existente_no_proyecto`, `test_abrir_no_proyecto`, `test_esquema_version`,
+  `test_recientes_max_10_y_sin_borrados`, `test_importacion_interrumpida_es_pendiente`,
+  `test_plantilla_queda_guardada_en_el_proyecto` (editar la plantilla después no cambia
+  la del proyecto).
+- [ ] Rojo → verde. Commit (esta tarea va **después** de la 2b).
+
+### Tarea 2b: Plantillas de carpetas
+**Archivos:** `src/asistente/plantillas.py`, `src/asistente/plantillas_serie/*.json`,
+`empaquetado/asistente.spec` (datos), `tests/test_plantillas.py`.
+**Produce:** `CLASES_PLANTILLA = ("video", "audio", "foto", "documento", "revisar")`;
+marcadores `{dia}` (fecha ISO del día de rodaje), `{camara}`, `{tarjeta}` (nombre de la
+tarjeta o carpeta de origen); `@dataclass Plantilla(id: str, nombre: str, descripcion:
+str, destinos: dict[str, str], carpetas: list[str], de_serie: bool)`;
+`Plantilla.carpeta_para(clase, dia, camara, tarjeta) -> PurePosixPath` (cada parte por
+`nombres.nombre_seguro`; clase sin destino → el de `revisar`);
+`Plantilla.carpetas_a_crear() -> list[str]` (fijas + parte fija de cada destino);
+`validar(datos: dict) -> list[str]` (errores en español: ruta absoluta, `..`, marcador
+desconocido, `XML`/`Informes`/`_asistente` reservados, falta nombre; destino vacío se
+rellena con el de la plantilla por defecto); `cargar_plantillas() -> dict[str,
+Plantilla]` (de serie + las del usuario en `carpeta_datos()/plantillas/*.json`; una mal
+escrita se salta y se anota en el registro); `guardar_plantilla(datos) -> Plantilla`
+(valida; id nuevo con `nombre_seguro`; **nunca** sobrescribe una de serie: editarla =
+guardar copia propia); `borrar_plantilla(id)` (solo propias); `PLANTILLA_POR_DEFECTO =
+"dia_camara"`: `video/audio/foto` → `Material/{dia}/{camara}`, `documento` → `Documentos`,
+`revisar` → `Revisar/{tarjeta}`. Las 5 de la v1 se adaptan: `musica`/`graficos` →
+`documento`/`foto` según su carpeta; `subtitulos`/`metadatos`/`otros` → `revisar`;
+`exports` y `carpetas` → `carpetas`.
+- [ ] Tests: `test_por_defecto_destinos`, `test_seis_de_serie_cargan`,
+  `test_carpeta_para_limpia_nombres` (`{camara}` = `"Sony: FX3?"`), `test_validar_errores`
+  (tabla), `test_guardar_y_cargar_propia`, `test_editar_de_serie_crea_copia`,
+  `test_plantilla_rota_se_salta`, `test_borrar_solo_propias`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 3: Tarjetas por marca
+**Archivos:** `src/asistente/tarjetas.py`, `src/asistente/marcas/__init__.py`,
+`src/asistente/marcas/sony.py`, `src/asistente/fichas.py`, `tests/test_tarjetas.py`,
+`tests/test_sony.py`, `tests/test_fichas.py`, `tests/conftest.py`.
+**Produce:** `@dataclass Entrada(ruta: Path, relativa: str, tamano: int, mtime_ns: int,
+clase: str, tarjeta: str, principal: Path | None)`;
+`clasificar(ctx, origen: Path) -> list[Entrada]` (usa `inventario.listar_archivos`).
+Reconoce raíces de tarjeta a **cualquier profundidad**: Sony (`PRIVATE\M4ROOT`,
+`XDROOT`), Canon (`DCIM` + `CANONMSC`, `CONTENTS\CLIPS0xx`), Panasonic (`PRIVATE\PANA_GRP`,
+`PRIVATE\AVCHD`), GoPro (`DCIM\1xxGOPRO`), DJI (`DCIM\DJI_*`, `DCIM\1xxMEDIA`); lo demás es
+"carpeta suelta". Clases: medios por `inventario.tipo_de`; `documento` (`pdf doc docx xls
+xlsx csv ods odt txt rtf fdx fountain pages numbers`); `sistema` (lista de
+`medios-camaras/references/metadatos.md`, solo bajo una raíz de tarjeta); `auxiliar`
+(mismo nombre o sufijo `M01`/`R01` y extensión `xml thm xmp lrf srt aae cpi bim`, con
+`principal`); basura (`Thumbs.db desktop.ini ._* ~$* .DS_Store`, `System Volume
+Information`, `$RECYCLE.BIN`) → no se devuelve y se cuenta en una incidencia; lo demás →
+`revisar`. `sony.leer_xml(ruta: Path) -> dict` (`{modelo, serie, fecha, tc, fps}`; sin
+namespace; TC BCD con las máscaras de la skill; `None` en lo que falte; XML roto → `{}`).
+`fichas`: cámara de sonido = `encoded_by` > `originator` > `coding_history` `T=` antes que
+la carpeta; `ficha_a_dict(f) -> dict` y `ficha_de_dict(d) -> Ficha` (ida y vuelta exacta).
+Fixture `rodaje` (sesión): tarjeta Sony falsa (`PRIVATE\M4ROOT\CLIP\C0001.MP4` +
+`C0001M01.XML` escrito a mano con serie, `MEDIAPRO.XML`, `STATUS.BIN`), segunda tarjeta
+Sony con otra serie y otro `C0001.MP4`, carpeta "Móvil Ana" con vertical tipo iPhone, wav
+BWF de "Zoom F6" (`-write_bext 1`), `.mp4` solo sonido, `parte de script.xlsx` (bytes
+cualquiera), `Thumbs.db`, `notas` sin extensión, un clip copiado dos veces en
+subcarpetas, `roto.mp4`.
+- [ ] Tests: `test_reconoce_sony_anidada`, `test_sistema_solo_bajo_tarjeta`,
+  `test_auxiliar_sigue_a_su_clip`, `test_basura_no_se_devuelve_pero_se_cuenta`,
+  `test_documento_y_revisar`, `test_sony_xml_tc_bcd` (`00364203` → `03:42:36:00`),
+  `test_sony_xml_roto`, `test_camara_bwf`, `test_ficha_dict_ida_y_vuelta`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 4: Analizar (plan de importación)
+**Archivos:** `src/asistente/plan_importacion.py`, `src/asistente/montaje.py`,
+`tests/test_plan_importacion.py`.
+**Consume:** T1, T2, T3, `sonda.sondear`, `fichas.ficha_desde_ffprobe`,
+`montaje._dia_de_rodaje` (pasa a pública: `dia_de_rodaje`).
+**Produce:** `analizar(ctx, proyecto: Path, origenes: list[Path], modo: str,
+copia: Path | None) -> dict` → crea la fila de `importaciones` (`analizada`) y las de
+`archivos` (`pendiente`) y devuelve `{importacion, videos, audios, fotos, documentos,
+revisar, repetidos, camaras: [..], dias: [..], bytes_a_copiar, espacio: [{unidad,
+necesario, libre, suficiente}], avisos: [..]}`. Reglas:
+destino = `plantilla_del_proyecto.carpeta_para(clase, día ISO, carpeta de cámara,
+tarjeta) / <nombre>`;
+cámara = Sony XML (modelo + serie) > ficha; carpeta de cámara vía tabla `camaras`
+(decisión 2); auxiliar = carpeta de su principal; lo que ffprobe no lee → clase
+`revisar` (conserva su `<relativa>` debajo); `sistema` →
+`_asistente/tarjetas/<importación> <tarjeta>/<relativa>`. Choque de nombre en destino
+(en el plan o ya en el proyecto) → ` (2)` al clip **y a sus auxiliares**. Repetidos:
+mismo tamaño que otro archivo (del plan o del proyecto) → huella xxh64 del original
+en ese momento; igual → `repetido_de`. **El nombre nunca cuenta para repetidos.**
+Avisos: carpeta de cámara sin número de serie con clips de orígenes distintos
+(decisión 2); `donde_esta` → el aviso de la decisión 4. Espacio = lo que se copia × 1,02 por unidad
+(proyecto y copia en la misma unidad suman). Aviso si una ruta destino pasa de 240
+caracteres. `modo='donde_esta'`: `destino` = ruta original, nada que copiar, espacio 0.
+Volver a analizar con una importación `analizada` sin empezar la sustituye.
+- [ ] Tests (con `rodaje`): `test_destinos_por_dia_y_camara`, `test_dos_series_dos_carpetas`,
+  `test_repetido_se_copia_una_vez`, `test_c0001_de_dos_tarjetas` (`C0001 (2).MP4` y
+  `C0001 (2)M01.XML`), `test_mp4_solo_audio_va_con_sonido`, `test_roto_y_desconocido_a_revisar`,
+  `test_espacio_suma_por_unidad`, `test_misma_tarjeta_dos_veces_todo_repetido`,
+  `test_donde_esta_no_copia` (y lleva el aviso), `test_nombre_de_camara_raro`,
+  `test_no_toca_el_origen`, `test_mismo_nombre_mismo_tamano_distinto_contenido_se_copian_los_dos`,
+  `test_movil_sin_serie_de_dos_origenes_avisa`, `test_plantilla_reel_cambia_destinos`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 5: Copia verificada
+**Archivos:** `src/asistente/copia.py`, `tests/test_copia.py`, `pyproject.toml`
+(`xxhash`), `empaquetado/asistente.spec` (si hace falta `hiddenimports`).
+**Produce:** `class DiscoLleno(Exception)`; `class FalloCopia(Exception)` con `fase`
+(`lectura|escritura|verificacion`); `huella_archivo(ruta: Path, sin_cache=False) -> str`
+(xxh64 hex); `copiar_verificado(origen: Path, destinos: list[Path], avance:
+Callable[[int], None], cancelado: Callable[[], bool]) -> str` (huella). Lectura única en
+bloques de 8 MB escribiendo a todos los `destino.parte`; `flush` + `fsync`; `os.utime`
+**del destino** con las fechas del original; relectura de cada `.parte` con
+`leer_sin_cache` (`CreateFileW` + `FILE_FLAG_NO_BUFFERING`, búfer alineado de `mmap`;
+si falla, lectura normal y se anota en el registro); huella distinta → borra `.parte` y
+`FalloCopia("verificacion")`; igual → `os.replace`. `errno.ENOSPC` o `winerror 112` →
+borra `.parte` y `DiscoLleno`. Cancelado → borra `.parte` y `Cancelado`.
+- [ ] Tests: `test_copia_identica_y_fecha`, `test_dos_destinos_lectura_unica` (espía
+  de `open`: el origen se abre 1 vez), `test_verificacion_falla` (monkeypatch de
+  `leer_sin_cache` con otra huella → sin final ni `.parte`), `test_disco_lleno`,
+  `test_cancelar_limpia`, `test_sin_cache_igual_que_normal` (archivo de 20 MB + 3 bytes),
+  `test_origen_intacto`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 6: Importar, reanudar y XML del proyecto
+**Archivos:** `src/asistente/importar.py`, `src/asistente/crear_xml.py`,
+`tests/test_importar.py`, `tests/test_crear_xml.py`.
+**Consume:** T2, T4, T5. **Produce:** `xml_de_fichas(fichas: list[Ficha], nombre: str,
+destino: Path) -> tuple[Path, Path]` (sacado de `crear_xml`, que pasa a usarlo);
+`importar(ctx, proyecto: Path, importacion: int, crear_xml: bool = True) -> dict` →
+`{copiados, verificados, repetidos, errores, bytes, xml, fcpxml, informe_html,
+informe_csv, carpeta}`. Recorre los `pendiente` en el orden del plan; marca `en_marcha`;
+borra `.parte` viejos del proyecto; si un destino ya existe con su tamaño y huella →
+`verificado` sin copiar; progreso por bytes ("Copiando 12 de 340 · 4,2 de 120 GB · quedan
+unos 15 min"); error de un archivo → `error` + incidencia y sigue; `DiscoLleno` o
+destino desaparecido → `interrumpida` + `ErrorParaUsuario`; `Cancelado` → `cancelada`.
+Al terminar: XML con las fichas de vídeo/sonido verificadas (ruta = destino) en
+`Proyecto\XML` con el nombre del proyecto; informe (T7); `terminada`. En `donde_esta`
+solo XML e informe. Reanudar = volver a llamar con la misma importación.
+- [ ] Tests (con `rodaje`): `test_importa_y_verifica_todo`, `test_xml_apunta_a_las_copias`
+  (todos los `pathurl` dentro de `Material\`), `test_cancelar_y_continuar` (cancelar tras
+  el 2.º archivo; continuar copia solo el resto: espía de `copiar_verificado`),
+  `test_interrumpida_por_cierre` (estado `en_marcha` + `.parte` suelto → se limpia y sigue),
+  `test_disco_lleno_para_y_reanuda`, `test_error_de_lectura_sigue`,
+  `test_copia_de_seguridad_identica`, `test_donde_esta_solo_xml`, `test_no_toca_el_origen`;
+  los de `crear_xml` siguen en verde.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 7: Informe
+**Archivos:** `src/asistente/informe.py`, `tests/test_informe.py`.
+**Produce:** `escribir_informe(proyecto: Path, importacion: int, incidencias: list[str])
+-> tuple[Path, Path]` en `Informes\Importación <n> — <AAAA-MM-DD HH-MM>.html|.csv`.
+HTML autónomo (CSS en línea a partir de `tokens.css`, oscuro, español): resumen (archivos,
+GB, tiempo, cámaras, días, plantilla), **"El material original no se ha modificado"**
+(solo se abrió para leer), avisos del análisis (móviles mezclados, "usar donde está"),
+cosas a revisar, repetidos (cuál se copió), errores y tabla por
+archivo. CSV (`;`, UTF-8 con BOM para Excel): origen, destino, clase, tamaño, huella,
+estado, incidencia.
+- [ ] Tests: `test_html_y_csv_existen`, `test_csv_abre_en_excel` (BOM y `;`),
+  `test_nombres_raros_escapados_en_html`, `test_cuentas_cuadran`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 8: API y ventana
+**Archivos:** `src/asistente/servidor.py`, `src/asistente/ventana.py`, `tests/test_servidor.py`.
+**Produce (todas con `X-Clave`):** `GET /api/proyectos/recientes`; `POST /api/proyectos
+{padre, nombre, tipo, plantilla}`; `GET /api/plantillas`; `POST /api/plantillas {datos}`
+(422 con la lista de errores de `validar`); `DELETE /api/plantillas/{id}`; `POST /api/proyectos/abrir {ruta}`; `POST /api/trabajos
+{tipo:"analizar", proyecto, origenes, modo, copia}` y `{tipo:"importar", proyecto,
+importacion, crear_xml}`; `POST /api/abrir {que: "proyecto"|"xml"|"informe"}` (abre en el
+Explorador rutas que **guarda el servidor** del proyecto abierto, nunca las de la página).
+Ventana: al soltar envía **todas** las carpetas; al cerrar con un trabajo en marcha, lo
+cancela y espera hasta 5 s a que limpie sus `.parte`.
+- [ ] Tests: `test_crear_y_abrir_proyecto`, `test_analizar_e_importar_de_principio_a_fin`,
+  `test_abrir_no_acepta_rutas_de_la_pagina`, `test_sin_clave_403` (rutas nuevas).
+- [ ] Rojo → verde. Commit.
+
+### Tarea 9: Diseño de las vistas (Hallmark) — **parada: capturas a el autor**
+**Archivos:** `src/asistente/web/{index.html,app.css}`.
+**Proyecto:** "Nuevo proyecto" (nombre, dónde con "Elegir carpeta…", tipo de trabajo,
+**plantilla de carpetas** con vista previa en árbol y "Crear o editar plantillas…") ·
+**Editor de plantillas** (`<dialog>`): lista (de serie / mías), nombre, un campo por
+clase con botones para insertar `{dia}` `{camara}` `{tarjeta}`, carpetas fijas, vista
+previa con un ejemplo, errores junto a su campo; Duplicar, Guardar, Borrar (solo propias) ·
+"Abrir proyecto" (recientes + "Elegir carpeta…") · enlace secundario "Solo crear un XML
+de una carpeta" (lo de la Fase 2). **Importar** (cabecera con el nombre del proyecto y
+"Abrir carpeta del proyecto"): lista de orígenes (soltar varias, quitar cada una), modo
+(Copiar al proyecto / Usar donde está, este con el aviso de la decisión 4 visible al
+elegirlo), copia de seguridad opcional, "Crear XML al
+terminar" (marcado) → **Revisar antes de copiar** → resumen (qué hay, cámaras, días,
+repetidos, cosas a revisar, **espacio necesario y libre por disco**) → **Copiar y
+verificar** → progreso con Cancelar → resultado (informe, XML, abrir carpeta, cosas a
+revisar). Aviso "Hay una importación sin terminar" con **Continuar**.
+- [ ] Maqueta con datos falsos; capturas de cada estado → **enseñarlas a el autor y esperar
+  su visto bueno** antes de la Tarea 10.
+
+### Tarea 10: Interfaz conectada y accesible
+**Archivos:** `src/asistente/web/app.js`, `tests/test_interfaz.py`.
+- [ ] Conectar las vistas a la API (sondeo 300 ms, Esc cancela, foco al título de cada
+  resultado, `aria-live`, errores en lenguaje sencillo con detalle plegado).
+- [ ] Tests Playwright: `test_crear_proyecto_con_teclado`, `test_abrir_reciente`,
+  `test_importar_de_principio_a_fin` (API simulada), `test_espacio_insuficiente_bloquea`
+  (botón desactivado con la razón), `test_continuar_importacion`,
+  `test_quitar_origen_con_teclado`, `test_editor_plantillas_con_teclado` (duplicar,
+  editar, error junto al campo, guardar, Esc devuelve el foco),
+  `test_donde_esta_muestra_aviso`; los de la Fase 2 siguen en verde.
+- [ ] `hallmark audit` (sloplint `--scope app`) sin FAIL. Commit.
+
+### Tarea 11: Cierre
+- [ ] Versión 0.3.0 (`__init__.py`, `instalador.iss`); `build.ps1` → instalador nuevo y
+  `--comprobar` del exe OK (con `xxhash` dentro).
+- [ ] Revisión del código de la fase (requesting-code-review, en esta sesión).
+- [ ] Pasos numerados para el autor con el cortometraje real y qué comprobar; si hay vídeo
+  vertical de móvil, cómo sacar la **referencia de Premiere** (importar directo la copia
+  del clip vertical → secuencia → Exportar → Final Cut Pro XML).
+- [ ] `docs/ESTADO.md` → comprobar que no se sube ninguna clave ni vídeo → commit → push.
