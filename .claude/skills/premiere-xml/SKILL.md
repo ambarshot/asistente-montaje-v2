@@ -171,9 +171,13 @@ con `scripts\xml_bins_de_prueba.py`:
   vacío (carpetas fijas de la plantilla) lleva una secuencia mínima
   **«(vacío, puedes borrarla)»**, con el formato de «Todo el material» y un id propio
   (uuid distinto) para que Premiere no las junte.
-- Una secuencia vacía con `<duration>0</duration>` sale acabando en **23:00:00:01**. Por
-  eso se escribe con `duration` mínima de **1** y timecode de inicio 00:00:00:00.
-  (Pendiente de confirmar en Premiere que ya sale bien.)
+- **Premiere junta las secuencias vacías que se llaman igual** (probado 2026-11-11 con 9 bins
+  vacíos: solo quedó EFECTOS, el primero). Por eso cada relleno se llama
+  **«(vacío) <bin>, puedes borrarla»** (si el bin se repite, «GUION 2»). Pendiente de confirmar.
+- Una secuencia vacía sale con duración 00:00:00:00 y fin de medio **23:00:00:01** aunque el
+  XML diga `<duration>1</duration>` (probado 2026-11-11): Premiere calcula la duración con lo
+  que hay dentro. Se está probando meter 1 fotograma de generador FCP7 («Slug» o «Color»)
+  con `scripts\xml_vacios_de_prueba.py`.
 
 ### DaVinci Resolve — sin probar
 Ni el XML FCP7 ni el FCPXML. Dudas: ¿trae las dos secuencias?, ¿los eventos del

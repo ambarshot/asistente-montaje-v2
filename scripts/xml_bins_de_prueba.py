@@ -6,7 +6,7 @@ Crea en pruebas-xml\\Corto de prueba\\ (no va a git) un proyecto pequeño con la
 grabadora, y el XML en su subcarpeta XML. Comprueba:
   - Bins iguales a las carpetas, también los vacíos (02_SONIDO › MUSICA, 04_GRAFICOS…).
   - El bin «Secuencias» (el último) con «Todo el material» dentro.
-  - Cada bin vacío lleva una secuencia «(vacío, puedes borrarla)» de 1 fotograma desde 00:00:00:00
+  - Cada bin vacío lleva una secuencia «(vacío) <bin>, puedes borrarla» de 1 fotograma desde 00:00:00:00
     (Premiere 27.0 borra los bins vacíos de verdad).
 """
 

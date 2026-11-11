@@ -8,7 +8,7 @@ marca de giro) y un WAV de grabadora. Comprueba:
   - «Por día»: Día 1 y Día 2 con las tres cámaras en orden de rodaje y su audio.
   - «Por cámara»: una por cámara, con un marcador al empezar cada día; la del móvil, vertical 30p.
   - El WAV de la grabadora no está en ninguna secuencia.
-  - Los bins vacíos (02_SONIDO › MUSICA…) llevan «(vacío, puedes borrarla)» de 1 fotograma
+  - Los bins vacíos (02_SONIDO › MUSICA…) llevan «(vacío) <bin>, puedes borrarla» de 1 fotograma
     desde 00:00:00:00.
 """
 
