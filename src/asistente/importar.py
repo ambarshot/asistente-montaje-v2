@@ -1,0 +1,185 @@
+"""Trabajo «Importar»: ejecuta el plan de una importación analizada, archivo a archivo.
+
+El estado de cada archivo se apunta en la base de datos al terminarlo: así, si se cancela, se
+llena el disco, se desconecta la tarjeta o se cierra la app, volver a lanzarlo continúa donde
+se quedó sin repetir lo verificado. Al final, XML del proyecto (todo lo importado) e informe.
+"""
+
+import dataclasses
+import json
+import logging
+import time
+from pathlib import Path
+
+from asistente import bd
+from asistente.copia import DiscoLleno, FalloCopia, copiar_verificado, huella_archivo
+from asistente.crear_xml import xml_de_fichas
+from asistente.fichas import ficha_de_dict
+from asistente.informe import escribir_informe, tamano_legible
+from asistente.salida import carpeta_xml
+from asistente.trabajos import Cancelado, ErrorParaUsuario
+
+registro = logging.getLogger(__name__)
+
+_FASES = {"lectura": "no he podido leer el original", "escritura": "no he podido escribir la copia",
+          "verificacion": "la copia no ha salido idéntica al original"}
+
+
+def _cancelado(ctx) -> bool:
+    try:
+        ctx.comprobar_cancelado()
+        return False
+    except Cancelado:
+        return True
+
+
+def _poner_estado(con, importacion: int, estado: str) -> None:
+    with con:
+        con.execute("UPDATE importaciones SET estado = ? WHERE id = ?", (estado, importacion))
+
+
+def _limpiar_partes(carpeta: Path) -> None:
+    """Restos «.parte» de un cierre brusco: son copias a medias nuestras, nunca material."""
+    if carpeta.is_dir():
+        for resto in carpeta.rglob("*.parte"):
+            try:
+                resto.unlink()
+            except OSError as error:
+                registro.warning("No he podido borrar %s: %s", resto, error)
+
+
+def _texto_progreso(numero: int, total: int, hecho: int, bytes_total: int, inicio: float) -> str:
+    texto = f"Copiando {numero} de {total} · {tamano_legible(hecho)} de {tamano_legible(bytes_total)}"
+    transcurrido = time.monotonic() - inicio
+    if hecho and transcurrido > 3:
+        restante = transcurrido * (bytes_total - hecho) / hecho
+        texto += f" · quedan unos {max(1, round(restante / 60))} min" if restante >= 60 else " · queda menos de un minuto"
+    return texto
+
+
+def importar(ctx, proyecto: Path, importacion: int, crear_xml: bool = True) -> dict:
+    proyecto = Path(proyecto)
+    con = bd.abrir_bd(proyecto)
+    try:
+        return _importar(ctx, con, proyecto, importacion, crear_xml)
+    finally:
+        con.close()
+
+
+def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
+    origenes = [Path(o) for o in json.loads(imp["origenes"])]
+    filas = [dict(f) for f in con.execute(
+        "SELECT * FROM archivos WHERE importacion_id = ? AND estado IN ('pendiente', 'error') ORDER BY id",
+        (imp["id"],))]
+    _limpiar_partes(proyecto)
+    if copia is not None:
+        _limpiar_partes(copia)
+    bytes_total, hecho, inicio = sum(f["tamano"] for f in filas), 0, time.monotonic()
+    for numero, fila in enumerate(filas, start=1):
+        ctx.comprobar_cancelado()
+        origen = Path(fila["origen"])
+        ctx.progreso(hecho, bytes_total or None, _texto_progreso(numero, len(filas), hecho, bytes_total, inicio))
+        if not origen.exists():
+            perdida = next((o for o in origenes if origen.is_relative_to(o) and not o.exists()), None)
+            if perdida is not None:
+                raise ErrorParaUsuario(f"No encuentro «{perdida}». Conecta la tarjeta o el disco y pulsa Continuar.",
+                                       str(origen))
+        if not proyecto.is_dir():
+            raise ErrorParaUsuario("No encuentro la carpeta del proyecto. Conecta su disco y pulsa Continuar.",
+                                   str(proyecto))
+        if copia is not None and not Path(copia.anchor).exists():
+            raise ErrorParaUsuario("No encuentro el disco de la copia de seguridad. Conéctalo y pulsa Continuar.",
+                                   str(copia))
+        destinos = [proyecto / fila["destino"]] + ([copia / fila["destino"]] if copia is not None else [])
+        estado, huella, incidencia = "verificado", fila["huella"], None
+        try:
+            faltan = []
+            for destino in destinos:  # lo que ya está copiado y es idéntico no se copia otra vez
+                if destino.exists():
+                    huella = huella or huella_archivo(origen)
+                    if destino.stat().st_size != fila["tamano"] or huella_archivo(destino, sin_cache=True) != huella:
+                        raise FalloCopia("escritura", f"Ya hay otro archivo distinto en «{destino}».")
+                else:
+                    faltan.append(destino)
+            if faltan:
+                huella = copiar_verificado(origen, faltan, lambda n: None, lambda: _cancelado(ctx))
+        except FalloCopia as error:
+            estado = "error"
+            incidencia = f"{_FASES.get(error.fase, error.fase).capitalize()}: {error.detalle}"
+            ctx.incidencia(f"«{origen.name}»: {incidencia}")
+        except OSError as error:  # p. ej. el original existe pero no se deja leer
+            estado, incidencia = "error", f"No he podido copiarlo: {error.strerror or error}"
+            ctx.incidencia(f"«{origen.name}»: {incidencia}")
+        with con:
+            con.execute("UPDATE archivos SET estado = ?, huella = ?, incidencia = ? WHERE id = ?",
+                        (estado, huella, incidencia, fila["id"]))
+        hecho += fila["tamano"]
+    ctx.progreso(bytes_total, bytes_total or None, "Copia terminada")
+
+
+def _fichas_del_proyecto(con, proyecto: Path) -> list:
+    """Todo el vídeo y sonido del proyecto: lo copiado y verificado, y lo usado donde está."""
+    fichas = []
+    for fila in con.execute(
+            "SELECT a.ficha, a.destino, i.modo FROM archivos a JOIN importaciones i ON i.id = a.importacion_id "
+            "WHERE a.ficha IS NOT NULL AND a.clase IN ('video', 'audio') AND "
+            "((i.modo = 'copiar' AND a.estado = 'verificado') OR "
+            " (i.modo = 'donde_esta' AND a.estado = 'pendiente' AND i.estado = 'terminada')) ORDER BY a.id"):
+        ruta = proyecto / fila["destino"] if fila["modo"] == "copiar" else Path(fila["destino"])
+        fichas.append(dataclasses.replace(ficha_de_dict(json.loads(fila["ficha"])), ruta=ruta))
+    return fichas
+
+
+def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> dict:
+    fila = con.execute("SELECT * FROM importaciones WHERE id = ?", (importacion,)).fetchone()
+    if fila is None:
+        raise ErrorParaUsuario("No encuentro esa importación en el proyecto.", str(importacion))
+    imp = dict(fila)
+    if imp["estado"] == "terminada":
+        raise ErrorParaUsuario("Esta importación ya está terminada.", str(importacion))
+    copia = Path(imp["copia_seguridad"]) / proyecto.name if imp["copia_seguridad"] else None
+    inicio = time.monotonic()
+    _poner_estado(con, importacion, "en_marcha")
+    if imp["modo"] == "copiar":
+        try:
+            _copiar(ctx, con, proyecto, imp, copia)
+        except Cancelado:
+            _poner_estado(con, importacion, "cancelada")
+            raise
+        except DiscoLleno as error:
+            _poner_estado(con, importacion, "interrumpida")
+            raise ErrorParaUsuario("No queda espacio en el disco de destino. Libera espacio y pulsa Continuar: "
+                                   "lo ya copiado está verificado y no se repite.", str(error)) from error
+        except ErrorParaUsuario:
+            _poner_estado(con, importacion, "interrumpida")
+            raise
+    _poner_estado(con, importacion, "terminada")
+
+    resumen = json.loads(imp["resumen"] or "{}")
+    resumen["segundos"] = round(time.monotonic() - inicio)
+    with con:
+        con.execute("UPDATE importaciones SET resumen = ? WHERE id = ?",
+                    (json.dumps(resumen, ensure_ascii=False), importacion))
+
+    xml = fcpxml = None
+    incidencias = []
+    if crear_xml:
+        ctx.progreso(0, None, "Escribiendo los XML…")
+        fichas = _fichas_del_proyecto(con, proyecto)
+        if any(f.tipo == "video" for f in fichas):
+            xml, fcpxml = xml_de_fichas(fichas, bd.leer_dato(con, "nombre") or proyecto.name, carpeta_xml(proyecto))
+        else:
+            incidencias.append("No hay vídeos en el proyecto: no he creado el XML.")
+            ctx.incidencia(incidencias[-1])
+    html, csv_ = escribir_informe(proyecto, importacion, incidencias)
+
+    cuenta = {e: n for e, n in con.execute(
+        "SELECT estado, COUNT(*) FROM archivos WHERE importacion_id = ? GROUP BY estado", (importacion,))}
+    copiados = con.execute("SELECT COALESCE(SUM(tamano), 0) FROM archivos WHERE importacion_id = ? "
+                           "AND estado = 'verificado'", (importacion,)).fetchone()[0]
+    return {"verificados": cuenta.get("verificado", 0), "repetidos": con.execute(
+                "SELECT COUNT(*) FROM archivos WHERE importacion_id = ? AND estado = 'repetido' "
+                "AND clase != 'auxiliar'", (importacion,)).fetchone()[0],
+            "errores": cuenta.get("error", 0), "bytes": copiados,
+            "xml": str(xml) if xml else None, "fcpxml": str(fcpxml) if fcpxml else None,
+            "informe_html": str(html), "informe_csv": str(csv_), "carpeta": str(proyecto)}

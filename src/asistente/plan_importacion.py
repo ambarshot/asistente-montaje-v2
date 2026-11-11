@@ -151,7 +151,22 @@ def analizar(ctx, proyecto: Path, origenes: list[Path], modo: str, copia: Path |
         con.close()
 
 
+class _CtxQueAnota:
+    """Pasa todo al contexto real y además guarda las incidencias para el informe."""
+
+    def __init__(self, ctx):
+        self._ctx, self.incidencias = ctx, []
+
+    def incidencia(self, texto: str) -> None:
+        self.incidencias.append(texto)
+        self._ctx.incidencia(texto)
+
+    def __getattr__(self, nombre):
+        return getattr(self._ctx, nombre)
+
+
 def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
+    ctx = _CtxQueAnota(ctx)
     plantilla = plantilla_del_proyecto(con)
     ctx.progreso(0, None, "Buscando archivos…")
     entradas: list[Entrada] = []
@@ -314,6 +329,7 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
         "dias": sorted({dia_de_rodaje(datetime.fromisoformat(f.ficha["fecha"])).isoformat()
                         for f in utiles if f.ficha}),
         "bytes_a_copiar": bytes_a_copiar, "espacio": espacio, "avisos": avisos,
+        "incidencias": ctx.incidencias,
     }
     ctx.comprobar_cancelado()
     with con:

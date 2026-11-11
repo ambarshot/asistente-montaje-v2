@@ -100,7 +100,7 @@ def escribir_informe(proyecto: Path, importacion: int, incidencias: list[str]) -
     avisos = list(resumen.get("avisos") or [])
     if avisos:
         partes.append("<h2>Avisos</h2>" + _lista(avisos))
-    revisar = list(incidencias) + [f"«{a['origen']}»: {a['incidencia']}" for a in archivos if a["incidencia"]]
+    revisar = list(resumen.get("incidencias") or []) + list(incidencias)
     if revisar:
         partes.append("<h2>Cosas a revisar</h2>" + _lista(revisar))
     if errores:

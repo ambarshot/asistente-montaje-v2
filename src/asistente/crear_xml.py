@@ -33,6 +33,19 @@ def _aviso_de_otros(otros: list) -> str:
     return f"{len(otros)} archivos no son vídeo ni sonido y no entran en el XML: {detalle}."
 
 
+def xml_de_fichas(fichas: list, nombre: str, destino: Path) -> tuple[Path, Path]:
+    """Escribe el XML FCP7 y el FCPXML en `destino` (nunca sobrescribe: añade « (2)»)."""
+    proyecto = construir_proyecto(fichas, nombre)
+    xml, fcpxml = escribir_xmeml(proyecto), escribir_fcpxml(proyecto)
+    destino = Path(destino)
+    destino.mkdir(parents=True, exist_ok=True)
+    ruta_xml = ruta_libre(destino, f"{nombre} — Premiere y DaVinci.xml")
+    guardar_seguro(ruta_xml, xml)
+    ruta_fcpxml = ruta_libre(destino, f"{nombre} — Final Cut y DaVinci.fcpxml")
+    guardar_seguro(ruta_fcpxml, fcpxml)
+    return ruta_xml, ruta_fcpxml
+
+
 def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
     carpeta, destino = Path(carpeta), Path(destino)
     if dentro_de(destino, carpeta):
@@ -79,16 +92,9 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
     if otros:
         ctx.incidencia(_aviso_de_otros(otros))
 
-    nombre = carpeta.name or "Material"
-    proyecto = construir_proyecto(fichas, nombre)
     ctx.comprobar_cancelado()
     ctx.progreso(total, total, "Escribiendo los XML…")
-    xml, fcpxml = escribir_xmeml(proyecto), escribir_fcpxml(proyecto)
-    destino.mkdir(parents=True, exist_ok=True)
-    ruta_xml = ruta_libre(destino, f"{nombre} — Premiere y DaVinci.xml")
-    guardar_seguro(ruta_xml, xml)
-    ruta_fcpxml = ruta_libre(destino, f"{nombre} — Final Cut y DaVinci.fcpxml")
-    guardar_seguro(ruta_fcpxml, fcpxml)
+    ruta_xml, ruta_fcpxml = xml_de_fichas(fichas, carpeta.name or "Material", destino)
     return {"xml": str(ruta_xml), "fcpxml": str(ruta_fcpxml), "carpeta": str(destino),
             "clips": cuenta["video"], "audios": cuenta["audio"], "fotos": cuenta["foto"],
             "otros": len(otros)}
