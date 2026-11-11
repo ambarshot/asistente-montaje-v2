@@ -135,6 +135,26 @@ def _bins_por_carpetas(clips: list[Clip], carpetas: dict, vacios) -> list[Bin]:
     return raiz.hijos
 
 
+NOMBRE_RELLENO = "(vacío, puedes borrarla)"
+
+
+def _rellenar_vacios(bins: list[Bin], formato: Formato) -> None:
+    """Premiere 27.0 borra los bins vacíos de un XML (probado 2026-11-11), pero conserva un bin con una
+    secuencia dentro: cada bin vacío lleva una secuencia mínima que el montador puede borrar."""
+    numero = 0
+
+    def recorrer(lista):
+        nonlocal numero
+        for b in lista:
+            if not b.hijos:
+                numero += 1
+                b.hijos.append(Secuencia(f"relleno-{numero}", NOMBRE_RELLENO, formato.fps, formato.ancho,
+                                         formato.alto))
+            recorrer([h for h in b.hijos if isinstance(h, Bin)])
+
+    recorrer(bins)
+
+
 def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None = None,
                        carpetas: dict | None = None, bins_vacios=()) -> Proyecto:
     """`carpetas` (ruta → partes de su carpeta en el proyecto): bins como en el disco, más
@@ -167,6 +187,10 @@ def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None
             secuencia.items.append(Item(clip, inicio, 0, largo))
             inicio += largo
         proyecto.secuencias.append(secuencia)
+    if carpetas is not None:
+        s = proyecto.secuencias[0] if proyecto.secuencias else None
+        _rellenar_vacios(proyecto.bins, Formato(ancho=s.ancho, alto=s.alto, fps=s.fps) if s
+                         else Formato(ancho=1920, alto=1080, fps=Fraction(25)))
     return proyecto
 
 

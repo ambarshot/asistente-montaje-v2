@@ -32,10 +32,11 @@ _Última actualización: 2026-11-11 (Fase 3 CERRADA: probada por el autor con su
 - Sin proyecto sigue estando lo de la Fase 2: «Solo crear un XML de una carpeta» (los XML
   van a `Documentos\Asistente de montaje\XML\`).
 - **Bins del XML = carpetas de la plantilla** (p. ej. `01_BRUTOS › día › cámara`,
-  `02_SONIDO › DIRECTO › día › grabadora`), también sin copiar; las carpetas fijas de la
-  plantilla salen como bins vacíos (`02_SONIDO › MUSICA`…) y las secuencias van al bin
-  **«Secuencias»** (el último; también en el XML sin proyecto).
-- 358 pruebas automáticas pasan (incluidas las de teclado). Instalador:
+  `02_SONIDO › DIRECTO › día › grabadora`), también sin copiar. Las carpetas fijas de la
+  plantilla (`02_SONIDO › MUSICA`…) salen como bins con una secuencia mínima
+  «(vacío, puedes borrarla)», porque Premiere borra los bins vacíos. Las secuencias de la
+  app van al bin **«Secuencias»** (el último; también en el XML sin proyecto).
+- 359 pruebas automáticas pasan (incluidas las de teclado). Instalador:
   `dist\instalador\AsistenteMontaje-0.3.0-instalador.exe`.
 
 ## Probado por el autor (Fase 3, instalador 0.3.0, 2026-11-11)
@@ -43,9 +44,16 @@ Con su cortometraje real (varias cámaras, sonido aparte, parte de script): revi
 de copiar, copia verificada, Cancelar y Continuar, informe, originales sin cambios y el XML
 en Premiere 27.0 sin clips sin conexión. Todo bien. Pidió los bins por plantilla (hecho).
 
-**Pendiente de probar:** si Premiere 27.0 conserva los **bins vacíos** del XML. XML de
-prueba: `.venv\Scripts\python scripts\xml_bins_de_prueba.py` (pasos y alternativa en
-la skill `premiere-xml`).
+**Bins en Premiere 27.0 (probado):** bins anidados y «Secuencias» bien; los bins vacíos
+los borra, pero conserva un bin con una secuencia dentro → relleno «(vacío, puedes
+borrarla)» (decisión de el autor). La secuencia vacía salía acabando en 23:00:00:01: ahora
+dura 1 fotograma desde 00:00:00:00 (falta confirmarlo en Premiere). Detalle en la skill
+`premiere-xml`; XML de prueba: `.venv\Scripts\python scripts\xml_bins_de_prueba.py`.
+
+**Secuencias automáticas acordadas:** stringouts por día y cámara (Fase 4), sincronizada y
+multicámara apilada que el autor convierte en Premiere (Fase 5), selects (Fase 7), assembly
+del corto desde el parte de script (Fase 8), por texto o guion (Fase 9). Todas al bin
+«Secuencias».
 
 ## Revisión final de la Fase 3
 Un revisor independiente no encontró nada que toque los originales. Arreglados sus 7
@@ -185,6 +193,6 @@ Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en edito
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).
 
 ## Siguiente paso concreto
-1. el autor prueba en Premiere 27.0 el XML de bins vacíos (skill `premiere-xml`) y, si hay
-   vídeo vertical de móvil, saca la referencia `referencia-vertical-premiere.xml`.
+1. Cuando pueda: confirmar en Premiere que «(vacío, puedes borrarla)» ya no acaba en
+   23:00:00:01 y, si hay vídeo vertical de móvil, sacar `referencia-vertical-premiere.xml`.
 2. **Fase 4 — Preparar** según `docs/PLAN.md` (incluye los stringouts por día y por cámara).

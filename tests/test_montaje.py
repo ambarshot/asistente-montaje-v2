@@ -145,7 +145,12 @@ def test_bins_segun_las_carpetas_del_proyecto():
     assert nombres_bin(brutos) == ["2026-11-10"] and nombres_bin(brutos.hijos[0]) == ["Sony ILME-FX3"]
     assert brutos.hijos[0].hijos[0].hijos[0].ficha is sony
     assert nombres_bin(sonido) == ["DIRECTO", "MUSICA"]
-    assert sonido.hijos[1].hijos == [] and fotos.hijos == []
+    relleno = sonido.hijos[1].hijos  # Premiere borra los bins vacíos: llevan una secuencia mínima
+    assert [s.nombre for s in relleno] == ["(vacío, puedes borrarla)"]
+    assert (relleno[0].fps, relleno[0].ancho, relleno[0].alto) == (Fraction(25), 3840, 2160)
+    assert [s.nombre for s in fotos.hijos] == ["(vacío, puedes borrarla)"]
+    assert relleno[0].id != fotos.hijos[0].id
+    assert brutos.hijos[0].hijos[0].hijos == [p.secuencias[0].items[0].clip]  # los bins con clips no
     assert sonido.hijos[0].hijos[0].hijos[0].hijos[0].ficha is zoom
 
 

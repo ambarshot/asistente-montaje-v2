@@ -225,7 +225,8 @@ def test_secuencias_dentro_del_bin_secuencias_al_final():
     assert nombres == ["01_BRUTOS", "02_SONIDO", "Secuencias"]
     assert hijos.findall("bin")[-1].find("children/sequence/name").text == "Todo el material"
     musica = hijos.findall("bin")[1].find("children/bin")
-    assert musica.findtext("name") == "MUSICA" and len(musica.find("children")) == 0
+    assert musica.findtext("name") == "MUSICA"
+    assert [s.findtext("name") for s in musica.find("children")] == ["(vacío, puedes borrarla)"]
     assert Bin  # noqa
 
 
@@ -236,3 +237,13 @@ def test_bin_con_secuencia_vacia():
     raiz = ET.fromstring(escribir_xmeml(p))
     vacio = [b for b in raiz.iter("bin") if b.findtext("name") == "Vacío B"][0]
     assert vacio.find("children/sequence/name").text == "(bin vacío)"
+
+
+def test_secuencia_vacia_dura_un_fotograma_desde_cero():
+    from asistente.montaje import Bin, Secuencia
+    p = construir_proyecto([ficha("D:/Rodaje/C0001.MP4")], "Corto")
+    p.bins.append(Bin("Vacío", [Secuencia("vacia-1", "(vacío, puedes borrarla)", Fraction(25), 1920, 1080)]))
+    raiz = ET.fromstring(escribir_xmeml(p))
+    vacia = [s for s in raiz.iter("sequence") if s.findtext("name") == "(vacío, puedes borrarla)"][0]
+    assert vacia.findtext("duration") == "1"
+    assert vacia.findtext("timecode/string") == "00:00:00:00" and vacia.findtext("timecode/frame") == "0"

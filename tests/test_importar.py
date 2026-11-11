@@ -298,7 +298,7 @@ def test_bins_del_xml_siguen_la_plantilla(rodaje, tmp_path):
     assert {"01_BRUTOS", "02_SONIDO", "03_FOTOS", "05_DOCUMENTOS", "06_PROYECTOS"} <= set(nombres)
     assert _bin(raiz, "01_BRUTOS", "2026-11-10", "Sony ILME-FX3").find("clip") is not None
     assert _bin(raiz, "02_SONIDO", "DIRECTO", "2026-11-10").find("bin") is not None
-    assert len(_bin(raiz, "02_SONIDO", "MUSICA")) == 0
+    assert [s.findtext("name") for s in _bin(raiz, "02_SONIDO", "MUSICA")] == ["(vacío, puedes borrarla)"]
     assert _bin(raiz, "Secuencias").find("sequence") is not None
 
 

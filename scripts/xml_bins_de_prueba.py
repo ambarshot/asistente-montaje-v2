@@ -6,11 +6,11 @@ Crea en pruebas-xml\\Corto de prueba\\ (no va a git) un proyecto pequeño con la
 grabadora, y el XML en su subcarpeta XML. Comprueba:
   - Bins iguales a las carpetas, también los vacíos (02_SONIDO › MUSICA, 04_GRAFICOS…).
   - El bin «Secuencias» (el último) con «Todo el material» dentro.
-  - «ZZ Prueba B»: la alternativa si Premiere borra los bins vacíos (un bin con una secuencia vacía).
+  - Cada bin vacío lleva una secuencia «(vacío, puedes borrarla)» de 1 fotograma desde 00:00:00:00
+    (Premiere 27.0 borra los bins vacíos de verdad).
 """
 
 import sys
-from fractions import Fraction
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -21,7 +21,7 @@ from xml_de_prueba import X264, ffmpeg, imagen, sonido  # noqa: E402
 
 from asistente.fcpxml import escribir_fcpxml  # noqa: E402
 from asistente.fichas import ficha_desde_ffprobe  # noqa: E402
-from asistente.montaje import Bin, Secuencia, construir_proyecto  # noqa: E402
+from asistente.montaje import construir_proyecto  # noqa: E402
 from asistente.plantillas import cargar_plantillas  # noqa: E402
 from asistente.rutas import buscar_herramienta  # noqa: E402
 from asistente.salida import guardar_seguro  # noqa: E402
@@ -53,8 +53,6 @@ def main():
         fichas.append(ficha)
         carpetas[ruta] = Path(relativa).parent.parts
     proyecto = construir_proyecto(fichas, "Corto de prueba", carpetas=carpetas, bins_vacios=plantilla.bins_fijos())
-    proyecto.bins.append(Bin("ZZ Prueba B", [Secuencia("vacia-1", "Bin vacío (secuencia de relleno)",
-                                                       Fraction(25), 1920, 1080)]))
     salida = PROYECTO / "XML"
     salida.mkdir(exist_ok=True)
     xml = salida / "Prueba bins — Premiere y DaVinci.xml"

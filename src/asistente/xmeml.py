@@ -242,7 +242,8 @@ class _Escritor:
     def _secuencia(self, padre, s: Secuencia):
         e = _sub(padre, "sequence", id=s.id, explodedTracks="true")
         _sub(e, "uuid", self._uuid(s))
-        _sub(e, "duration", s.duracion)
+        # Una secuencia vacía con duración 0 sale en Premiere acabando en 23:00:00:01: mínimo 1 fotograma.
+        _sub(e, "duration", max(s.duracion, 1))
         _rate(e, s.fps)
         _sub(e, "name", s.nombre)
         media = _sub(e, "media")
