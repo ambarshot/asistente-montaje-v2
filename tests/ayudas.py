@@ -22,6 +22,9 @@ class Ctx:
     def incidencia(self, texto):
         self.incidencias.append(texto)
 
+    def detalle(self, **campos):
+        self.detalles = campos
+
     def comprobar_cancelado(self):
         self.comprobaciones += 1
         if self.cancelar_tras is not None and self.comprobaciones > self.cancelar_tras:

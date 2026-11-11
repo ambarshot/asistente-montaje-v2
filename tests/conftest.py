@@ -122,3 +122,29 @@ def rodaje(tmp_path_factory):
     (raiz / "notas").write_text("apuntes", encoding="utf-8")
     (raiz / "roto.mp4").write_bytes(b"\0" * 5000)
     return raiz
+
+
+@pytest.fixture(scope="session")
+def moviles_vfr(tmp_path_factory):
+    """Clips de móvil con fps variable (pocos KB): «IMG_0001.MOV» tipo iPhone (30p VFR, H.264, pista
+    estéreo + pista de 4 canales que hace de la espacial, timecode y marca Apple) e «IMG_0002.MOV»
+    (HEVC 10 bits VFR)."""
+    ffmpeg = buscar_herramienta("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("No hay ffmpeg para generar muestras")
+    raiz = tmp_path_factory.mktemp("moviles")
+    vfr = "select='not(eq(mod(n\,7)\,3))*not(eq(mod(n\,11)\,5))'"
+    movil = ["-metadata", "com.apple.quicktime.make=Apple", "-metadata", "com.apple.quicktime.model=iPhone 15",
+             "-metadata", "creation_time=2026-11-10T10:00:00Z", "-movflags", "use_metadata_tags"]
+    _ffmpeg(ffmpeg, "-f", "lavfi", "-i", "testsrc=size=160x90:rate=30:duration=3",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=3:sample_rate=48000",
+            "-f", "lavfi", "-i", "anoisesrc=duration=3:sample_rate=48000",
+            "-map", "0:v", "-map", "1:a", "-map", "2:a", "-vf", vfr, "-fps_mode", "vfr",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac:a:0", "2",
+            "-filter:a:1", "pan=quad|c0=c0|c1=c0|c2=c0|c3=c0", "-timecode", "10:00:00:00", *movil,
+            str(raiz / "IMG_0001.MOV"))
+    _ffmpeg(ffmpeg, "-f", "lavfi", "-i", "testsrc=size=160x90:rate=30:duration=2",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=2:sample_rate=48000",
+            "-vf", vfr, "-fps_mode", "vfr", "-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le",
+            "-x265-params", "log-level=error", "-tag:v", "hvc1", "-c:a", "aac", *movil, str(raiz / "IMG_0002.MOV"))
+    return raiz
