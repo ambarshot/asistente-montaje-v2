@@ -21,4 +21,5 @@
   --ancho-contenido: 60rem; --alto-control: 40px; --alto-barra: 56px; --objetivo-toque: 44px;
   --ancho-dialogo: 34rem; --ancho-campo: 20rem; --alto-zona: 16rem; --grosor-medidor: 6px; --borde-control: 1px;
   --grosor-foco: 2px; --separacion-foco: 2px;
+  --ancho-interruptor: 44px; --alto-interruptor: 24px; --bola-interruptor: 16px;
 }
