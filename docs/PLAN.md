@@ -1039,3 +1039,302 @@ revisar). Aviso "Hay una importación sin terminar" con **Continuar**.
   vertical de móvil, cómo sacar la **referencia de Premiere** (importar directo la copia
   del clip vertical → secuencia → Exportar → Final Cut Pro XML).
 - [ ] `docs/ESTADO.md` → comprobar que no se sube ninguna clave ni vídeo → commit → push.
+
+---
+
+# Fase 4 — Preparar: plan detallado
+
+> **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea,
+> casillas `- [ ]`. Escrito el 2026-11-11; **visto bueno de el autor el mismo día**, con sus
+> matices (ya incluidos abajo): audio de cámara en los stringouts, el convertido con las
+> mismas pistas que ve Premiere, proxies con lado largo 1280 y comprobados como exige
+> «Adjuntar proxies», proxies también en reel, y dos XML con nombres claros y aviso.
+
+**Objetivo:** el XML trae, además de «Todo el material», un **stringout por cada día y
+por cada cámara**. Después de importar, la pantalla **Preparar** enseña los pasos con un
+interruptor cada uno (ya puestos según el tipo de trabajo), pulso **Empezar** y la app
+convierte los clips de móvil a fps fijos, hace proxies con la gráfica que haya (o con
+el procesador) y deja un XML nuevo que usa los clips convertidos. Se puede cancelar y
+continuar sin repetir lo hecho. El original nunca se toca.
+
+**Arquitectura:** primero los stringouts, que solo tocan el modelo de línea de tiempo
+(`montaje.py`) y los escritores: así se prueban en Premiere a mitad de fase. Luego el
+**motor de pasos**: cada paso es un módulo pequeño con la misma forma (id, nombre, de qué
+depende, función que recibe los clips y devuelve lo hecho e incidencias). Un **perfil**
+es la lista de pasos encendidos y sus ajustes, uno por tipo de trabajo. Lo hecho se
+apunta por clip en la base de datos (tabla `derivados`): eso permite continuar. ffmpeg
+corre como proceso aparte con vigilante (si se cuelga se mata, se anota y se sigue) y se
+puede cancelar en cualquier momento.
+
+**Tecnología:** lo de las Fases 1–3; ffmpeg GPL de `tools/` (h264/hevc por NVENC, Quick
+Sync, AMF o libx264/libx265). Sin dependencias nuevas.
+
+## Restricciones globales
+- Las de las Fases 1–3 siguen valiendo (originales solo como entrada de lectura,
+  `.parte` → verificación → `os.replace`, nunca sobrescribir, un archivo raro →
+  incidencia y se sigue, textos sencillos, CSS con tokens, tests sin internet).
+- **ffmpeg nunca escribe junto al original**: solo en `Convertidos\` y `Proxies\` del
+  proyecto. Test `huella_carpeta` antes/después del trabajo Preparar completo.
+- Todo ffmpeg pasa por `procesos.ejecutar_ffmpeg` (sin ventana, `-nostdin`, progreso por
+  `-progress pipe:1`, se mata con su árbol al cancelar o si se cuelga).
+- Si un codificador de gráfica falla con un clip, ese clip se repite con el siguiente de
+  la lista (al final, CPU) y el informe lo dice: nunca se queda sin hacer por la gráfica.
+- Sin NVIDIA todo funciona igual (más lento). `ASISTENTE_SIN_GPU=1` fuerza CPU (para
+  probar y para los tests).
+
+## Decisiones (confirmadas por el autor)
+1. **Stringouts** (van al bin «Secuencias», en dos sub-bins):
+   - `Secuencias › Por día`: una secuencia por día, **todas las cámaras en orden de
+     rodaje**, nombre «Día 1 — 10 nov 2026».
+   - `Secuencias › Por cámara`: una por cámara, **todos los días en orden de rodaje**,
+     nombre «Sony ILME-FX3», con un marcador de secuencia al empezar cada día
+     («Día 2 — 11 nov 2026») si hay más de uno.
+   - Clips de vídeo **con el audio de su propia cámara** (para visionar); sin el sonido
+     suelto de la grabadora (eso es la Fase 5). Clips seguidos sin hueco,
+     formato = el más repetido **en esa secuencia** (el móvil vertical tiene su
+     stringout vertical), salvo que el perfil fije uno.
+   - **No se crean si repiten «Todo el material»**: con un solo día no hay «Por día»;
+     con una sola cámara no hay «Por cámara» (el resumen lo dice en una línea).
+   - Salen también al importar y en «Solo crear un XML» (sin proyecto).
+2. **Convertir a fps fijos (VFR → CFR):** solo los clips con fps variable (móviles). El
+   convertido va a `Convertidos\<misma ruta que en el proyecto>` con **el mismo nombre**;
+   el XML usa el convertido en el bin donde estaba el original (el original sigue en
+   `Material\`, intacto, fuera del XML). fps de destino: el estándar más cercano al más
+   repetido de esa cámara. Calidad alta (`-cq 16` / `-crf 16`; 10 bits solo si el
+   original lo era), fecha y metadatos conservados. **Premiere tiene que ver
+   exactamente las mismas pistas y canales de audio que en el original** (lección del
+   audio espacial del iPhone, skill `medios-camaras`): test que compara las pistas
+   visibles (sin `apac`) del original y del convertido. Gráfica → HEVC; CPU 8 bits → libx264 `-crf 16 -preset medium`
+   (libx265 es demasiado lento en CPU; solo para 10 bits/HDR).
+3. **Proxies** para «Adjuntar proxies» de Premiere: `Proxies\<misma ruta>\<nombre>.mov`,
+   H.264 8 bits, **lado largo 1280** (un vertical sale 720×1280, no diminuto); si con
+   1280 el tamaño no sale exacto y par, el lado largo más cercano por debajo que sí lo dé
+   (4096×2160 → 1024×540), para que la **relación de aspecto sea idéntica** con píxel
+   cuadrado. **Mismos fps** (`-fps_mode passthrough`), mismos fotogramas y timecode, y
+   **las mismas pistas y canales que ve Premiere** (sin `apac`), sonido `pcm_s16le`,
+   `-noautorotate`. Cada una de estas condiciones tiene su test (en la v1 falló aquí). Ajuste «Solo clips pesados» (más
+   de 1920×1080, HEVC o 10 bits) **encendido por defecto**. No se vinculan por XML (no es
+   fiable): el informe explica en 3 pasos cómo adjuntarlos.
+4. **Codificador automático:** se prueba de verdad una vez (0,1 s de negro, 8 y 10 bits)
+   y se guarda en `carpeta_datos()/codificadores.json` (se repite si cambia ffmpeg o
+   pasan 30 días). Orden: NVENC → Quick Sync → AMF → CPU. Preparar dice cuál usará.
+5. **Perfiles (primera versión)** — lo que viene encendido según el tipo; el montador lo
+   cambia y se recuerda en el proyecto:
+
+   | Tipo | Fps fijos | Proxies | Stringouts día / cámara | XML |
+   |---|---|---|---|---|
+   | Reel | sí | sí (pesados) | sí / sí | sí |
+   | Videoclip | sí | sí (pesados) | sí / sí | sí |
+   | Evento | sí | sí (pesados) | sí / sí | sí |
+   | Entrevista | sí | no | sí / sí | sí |
+   | Cortometraje | sí | sí (pesados) | sí / sí | sí |
+6. **Flujo:** Importar sigue escribiendo su XML (ya con stringouts) para empezar cuanto
+   antes. Al terminar ofrece **«Siguiente: Preparar»**; Preparar también se abre desde el
+   proyecto. Nombres claros: `<Proyecto> — rápido para empezar — Premiere y DaVinci.xml`
+   (al importar) y `<Proyecto> — preparado — Premiere y DaVinci.xml` (al preparar; solo
+   si algo cambia respecto al rápido, si no, lo dice y no escribe otro). Aviso en la app y
+   en el informe: «Si ya has empezado a montar con el XML rápido, no importes este: se
+   duplicarían los clips. Para pasar a los convertidos sin perder lo montado: selecciona
+   en Premiere los clips de la lista → Desconectar → Vincular material → elige la carpeta
+   `Convertidos`» (la lista de clips afectados va en el informe).
+7. **Vigilante de ffmpeg:** se mata si pasa **120 s sin avanzar** o si supera
+   `300 s + 30 × duración del clip` (4K por CPU puede ir a 0,2× tiempo real).
+
+## Estructura de archivos
+```
+src/asistente/montaje.py         (cambia) stringouts; Secuencia.carpeta (sub-bin en «Secuencias»)
+src/asistente/xmeml.py           (cambia) sub-bins de «Secuencias»
+src/asistente/fcpxml.py          (cambia) varias secuencias en el evento «Secuencias»
+src/asistente/procesos.py        matar_arbol() (sale de sonda.py), ejecutar_ffmpeg() con vigilante
+src/asistente/codificadores.py   detectar, cachear y elegir codificador; argumentos de cada uno
+src/asistente/derivados.py       qué se ha hecho ya por clip y paso (tabla `derivados`)
+src/asistente/pasos/__init__.py  Paso, Entorno, ResultadoPaso, PASOS (orden), ejecutar_pasos()
+src/asistente/pasos/cfr.py       paso «Convertir a fps fijos»
+src/asistente/pasos/proxies.py   paso «Proxies»
+src/asistente/pasos/xml.py       paso «Crear XML» (stringouts, usando los convertidos)
+src/asistente/perfiles.py        PERFILES por tipo de trabajo; pasos guardados del proyecto
+src/asistente/preparar.py        trabajo preparar(): clips del proyecto → motor → informe
+src/asistente/informe.py         (cambia) escribir_informe_preparacion()
+src/asistente/bd.py              (cambia) VERSION_ESQUEMA = 2, tabla `derivados`
+src/asistente/trabajos.py        (cambia) Contexto.detalle(**campos): progreso por paso
+src/asistente/servidor.py        (cambia) API de Preparar
+src/asistente/web/*              vista Preparar
+scripts/xml_stringouts_de_prueba.py   XML para probar en Premiere a mitad de fase
+tests/test_{stringouts,procesos,codificadores,derivados,pasos,perfiles,cfr,proxies,preparar_trabajo}.py
+```
+
+## Esquema nuevo (`VERSION_ESQUEMA = 2`; un proyecto de la Fase 3 se actualiza al abrirlo)
+- `derivados(origen TEXT /*ruta del clip fuente*/, paso TEXT /*'cfr'|'proxy'*/,
+  ajustes TEXT /*huella de los ajustes*/, salida TEXT /*relativa al proyecto*/,
+  tamano INT, mtime_ns INT /*del clip fuente*/, codificador TEXT,
+  estado TEXT /*'hecho'|'error'*/, incidencia TEXT, PRIMARY KEY(origen, paso))`.
+- `datos`: clave `pasos` = JSON con los interruptores y ajustes elegidos la última vez.
+
+## Review Focus (cada uno con su test en la tarea indicada)
+1. Cancelar a mitad de un clip (o cerrar la app) → ningún `.parte` ni archivo a medias;
+   «Empezar» otra vez salta lo hecho y rehace lo cortado (T5, T6).
+2. La gráfica se detecta pero falla con un clip concreto (4K 10 bits, controlador) → ese
+   clip se hace por CPU y el informe lo dice (T4, T6).
+3. Un clip que cuelga ffmpeg o está dañado → el vigilante lo mata, incidencia y se sigue
+   con el siguiente (T3, T6).
+4. Un día con fps, tamaños y verticales mezclados, o clips de duración 0 → stringouts
+   con el formato más repetido, sin clips vacíos y sin fallo (T1).
+5. Disco lleno escribiendo proxies → para con «No queda espacio en …», sin restos, lo
+   hecho queda apuntado y el original intacto (T7).
+
+---
+
+### Tarea 1: Stringouts en el modelo
+**Archivos:** `src/asistente/montaje.py`, `tests/test_stringouts.py`.
+**Produce:** `Secuencia.carpeta: tuple[str, ...] = ()` (sub-bin dentro de «Secuencias»);
+`STRINGOUTS = ("dia", "camara")`; `construir_proyecto(..., stringouts=STRINGOUTS)` (tupla
+vacía = solo «Todo el material»). Ids `secuencia-dia-<n>`, `secuencia-camara-<n>`.
+Refactor: colocar clips seguidos pasa a
+`_secuencia_seguida(id_, nombre, clips, formato | None) -> Secuencia | None`.
+- [ ] Tests: `test_un_stringout_por_dia_con_todas_las_camaras` (2 días, 2 cámaras → 2
+  secuencias con `carpeta == ("Por día",)`, nombre «Día 1 — 10 nov 2026», orden de
+  rodaje), `test_un_stringout_por_camara_con_marcador_de_dia`,
+  `test_un_solo_dia_no_crea_por_dia`, `test_una_sola_camara_no_crea_por_camara`,
+  `test_audio_suelto_no_entra`, `test_formato_mayoritario_por_secuencia` (cámara
+  vertical → secuencia vertical), `test_clip_de_duracion_cero_no_entra`,
+  `test_madrugada_cuenta_como_dia_anterior`, `test_sin_stringouts_igual_que_fase_3`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 2: Escritores y XML de prueba — **parada: el autor prueba en Premiere**
+**Archivos:** `xmeml.py`, `fcpxml.py`, `crear_xml.py`, `importar.py`,
+`scripts/xml_stringouts_de_prueba.py`, `tests/test_xmeml.py`, `tests/test_fcpxml.py`.
+**Produce:** en xmeml, `Secuencias › Por día / Por cámara` como bins anidados (cada clip
+se define una vez y las secuencias lo referencian, como ya hace «Todo el material»); en
+FCPXML, todas en el evento «Secuencias» con nombre único.
+`xml_de_fichas(..., stringouts=STRINGOUTS, etiqueta: str | None = None)` (con proyecto,
+`etiqueta="rápido para empezar"` va en el nombre del archivo; sin proyecto, como ahora); el resultado de importar y de crear_xml dice
+cuántos stringouts hay.
+- [ ] Tests: `test_xmeml_stringouts_en_sub_bins`, `test_xmeml_clip_definido_una_vez` (un
+  `<file>` completo por clip aunque salga en 3 secuencias), `test_fcpxml_varias_secuencias`,
+  `test_uuid_de_secuencias_distintos`; los tests de referencia siguen en verde.
+- [ ] Script que genera `C:\prueba\stringouts.xml` con 2 días × 3 cámaras (una vertical)
+  y un bin vacío de plantilla. **Parada:** el autor lo importa en Premiere y comprueba
+  sub-bins, stringouts, marcadores de día y que «(vacío, puedes borrarla)» dura 1 fotograma.
+- [ ] Commit.
+
+### Tarea 3: Procesos con vigilante
+**Archivos:** `src/asistente/procesos.py`, `sonda.py` (usa `matar_arbol`), `trabajos.py`,
+`tests/test_procesos.py`.
+**Produce:** `matar_arbol(p: Popen) -> None`; `FfmpegFallido(mensaje, detalle)`;
+`ejecutar_ffmpeg(ctx, argumentos: list[str], duracion: float,
+al_avanzar: Callable[[float], None] | None = None, sin_avance: float = 120,
+limite: float | None = None) -> None` (detalle = últimas 20 líneas de stderr; al cancelar
+mata y lanza `Cancelado`); `Contexto.detalle(**campos)` (campos extra en el estado del trabajo).
+- [ ] Tests (ffmpeg de `tools/`, `skipif` si falta): `test_progreso_avanza`,
+  `test_cancelar_mata_el_proceso` (< 3 s), `test_sin_avance_lo_mata` (entrada lavfi con
+  `-re` y `sin_avance=1`), `test_error_trae_stderr`, `test_detalle_sale_en_el_estado`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 4: Codificadores
+**Archivos:** `src/asistente/codificadores.py`, `tests/test_codificadores.py`.
+**Produce:** `CANDIDATOS = {"h264": ["h264_nvenc", "h264_qsv", "h264_amf", "libx264"],
+"hevc": ["hevc_nvenc", "hevc_qsv", "hevc_amf", "libx265"]}`;
+`detectar(ffmpeg: Path, forzar: bool = False) -> dict[str, dict]` (por codificador:
+`{"8": bool, "10": bool}`; caché con ruta + tamaño + mtime de ffmpeg y fecha);
+`orden(familia: str, diez_bits: bool) -> list[str]` (disponibles en orden; respeta
+`ASISTENTE_SIN_GPU`); `args_video(codificador: str, uso: str /*'cfr'|'proxy'*/,
+diez_bits: bool) -> list[str]` (puras, con los valores de las decisiones 2 y 3).
+- [ ] Tests: `test_args_por_codificador_tabla`, `test_orden_sin_gpu_solo_cpu`,
+  `test_cache_se_reusa_y_caduca`, `test_detectar_con_ffmpeg_real_tiene_libx264`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 5: Lo ya hecho y motor de pasos
+**Archivos:** `bd.py`, `src/asistente/derivados.py`, `src/asistente/pasos/__init__.py`,
+`src/asistente/pasos/xml.py`, `src/asistente/perfiles.py`, `tests/test_derivados.py`,
+`tests/test_pasos.py`, `tests/test_perfiles.py`.
+**Produce:** migración v1→v2; `ya_hecho(con, proyecto, origen: Path, paso: str,
+ajustes: dict) -> Path | None` (salida si existe, el origen no cambió y los ajustes son
+iguales); `apuntar(con, proyecto, origen, paso, ajustes, salida, codificador, estado,
+incidencia=None)`; `limpiar_partes(carpeta: Path)`;
+`Entorno(proyecto, con, ffmpeg, ffprobe, fichas: list[Ficha], carpetas: dict)`;
+`ResultadoPaso(hechos: int, saltados: int, errores: list[str], sustituciones: dict[Path, Ficha])`;
+`Paso(id, nombre, descripcion, depende_de: tuple[str, ...], ejecutar: Callable[[ctx, Entorno, dict], ResultadoPaso])`;
+`ejecutar_pasos(ctx, entorno, activos: dict[str, dict]) -> dict[str, ResultadoPaso]` (en el
+orden de `PASOS`; un paso que falla entero se anota y los demás siguen; publica
+`pasos=[{id, nombre, estado, hecho, total}]` con `ctx.detalle`); `PERFILES` (decisión 5);
+`pasos_del_proyecto(con, tipo: str) -> dict`; `guardar_pasos(con, pasos: dict)`.
+El paso `xml` aplica las `sustituciones` (clip convertido en el bin del original).
+- [ ] Tests: `test_migracion_v1_a_v2_conserva_importaciones`, `test_ya_hecho_tabla`
+  (origen cambiado, ajustes distintos, salida borrada → `None`),
+  `test_paso_que_revienta_no_para_los_demas`, `test_dependencia_apagada_avisa`,
+  `test_cancelar_entre_pasos`, `test_perfil_por_tipo`,
+  `test_pasos_guardados_mandan_sobre_el_perfil`, `test_paso_xml_usa_sustituciones`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 6: Paso «Convertir a fps fijos»
+**Archivos:** `src/asistente/pasos/cfr.py`, `tests/conftest.py` (muestra VFR tipo móvil
+con pista de 4 canales y timecode), `tests/test_cfr.py`.
+**Produce:** `fps_destino(fichas_de_la_camara: list[Ficha]) -> Fraction`;
+`argumentos_cfr(ficha, salida: Path, codificador: str, fps: Fraction) -> list[str]`; el
+paso: cada vídeo VFR → `.parte` → verificar con ffprobe (CFR, duración ±1,5 fotogramas,
+mismas pistas de audio, 10 bits conservado) → `os.replace` → `apuntar` → sustitución
+`dataclasses.replace(ficha, ruta=…, fps=…, fotogramas=…, duracion=…, vfr=False)` (fecha y
+cámara de la original). Si falla con la gráfica, repite con el siguiente codificador.
+- [ ] Tests: `test_vfr_sale_cfr_con_mismo_sonido`, `test_premiere_ve_las_mismas_pistas`
+  (muestra tipo iPhone: estéreo + 4 canales `apac`/cuádruple), `test_clip_cfr_no_se_toca`,
+  `test_segunda_vez_lo_salta`, `test_fallo_de_gpu_repite_por_cpu` (codificador falso que
+  falla), `test_clip_danado_incidencia_y_sigue`, `test_cancelar_no_deja_parte`,
+  `test_original_intacto` (`huella_carpeta`).
+- [ ] Rojo → verde. Commit.
+
+### Tarea 7: Paso «Proxies»
+**Archivos:** `src/asistente/pasos/proxies.py`, `tests/test_proxies.py`.
+**Produce:** `es_pesado(ficha) -> bool`; `argumentos_proxy(ficha, salida: Path,
+codificador: str) -> list[str]`; el paso (sobre el convertido si lo hay): `.parte` →
+verificar (mismos fotogramas, timecode y pistas/canales que ve Premiere; lado largo 1280)
+→ `os.replace` → `apuntar`. Disco lleno → `ErrorParaUsuario` «No queda espacio en …».
+- [ ] Tests: `test_proxy_coincide_con_el_original` (fotogramas, TC, canales),
+  `test_proxy_misma_relacion_de_aspecto` (tabla: 3840×2160, 4096×2160, 1920×1080,
+  vertical 1080×1920, 1440×1080 → ancho/alto idéntico como fracción, par, SAR 1:1),
+  `test_proxy_mismos_fps` (25, 29,97, 50, 23,976 → `r_frame_rate` igual),
+  `test_proxy_mismas_pistas_de_audio` (pistas y canales visibles iguales),
+  `test_proxy_sin_pista_apac`, `test_solo_pesados`, `test_vertical_conserva_orientacion`,
+  `test_usa_el_convertido_si_existe`, `test_disco_lleno_para_sin_restos` (escritura que
+  lanza `ENOSPC`), `test_segunda_vez_lo_salta`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 8: Trabajo Preparar, informe y API
+**Archivos:** `src/asistente/preparar.py`, `informe.py`, `servidor.py`,
+`tests/test_preparar_trabajo.py`, `tests/test_servidor.py`.
+**Produce:** `preparar(ctx, proyecto: Path, pasos: dict) -> dict` (`{pasos: {id: {hechos,
+saltados, errores}}, xml, fcpxml, informe_html, codificador}`; una sola preparación a la
+vez por proyecto); `escribir_informe_preparacion(proyecto, resultados, codificador) -> Path`
+(incidencias arriba, qué se hizo en cada paso y con qué, y cómo adjuntar proxies en
+Premiere). API: `GET /api/proyectos/pasos` (nombre, descripción, encendido y ajustes),
+`POST /api/preparar`, `GET /api/codificador`.
+- [ ] Tests: `test_preparar_completo_con_rodaje` (CFR + proxies + XML con el convertido),
+  `test_preparar_dos_veces_no_repite`, `test_original_intacto`,
+  `test_dos_a_la_vez_rechaza`, `test_api_pasos_por_tipo`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 9: Diseño de la vista Preparar (Hallmark) — **parada: capturas a el autor**
+Lista de pasos (interruptor, nombre, una línea de qué hace y, en Proxies, «Solo clips
+pesados»), qué gráfica se usará y **Empezar**. Mientras va: progreso por paso
+(«Proxies · clip 4 de 20 · quedan 6 min») y Cancelar (y Esc). Al acabar: incidencias
+arriba, Abrir carpeta del XML, Ver informe. «Siguiente: Preparar» al final de Importar y
+acceso desde el proyecto abierto. Solo tokens de Hallmark.
+- [ ] Capturas con datos falsos y **parada** para el visto bueno.
+
+### Tarea 10: Interfaz conectada y accesible
+**Archivos:** `web/index.html`, `web/preparar.js`, `web/app.css`,
+`tests/test_interfaz_preparar.py`.
+- [ ] Interruptores `role="switch"` con nombre accesible; progreso en `aria-live`
+  educado; foco al título al cambiar de vista; Esc cancela.
+- [ ] Tests con webapp-testing (Edge del sistema, servidor con datos falsos): todo con
+  teclado, cancelar con Esc, incidencias anunciadas. `hallmark audit` sin FAIL. Commit.
+
+### Tarea 11: Cierre
+- [ ] `pytest -q` en verde; versión 0.4.0; instalador con `scripts\build.ps1` y
+  `--comprobar` del exe OK.
+- [ ] Revisión del código de la fase (requesting-code-review, en esta sesión).
+- [ ] Skills: `premiere-xml` (stringouts y sub-bins), `medios-camaras` (codificadores
+  con ffmpeg GPL, libx264 para CFR por CPU).
+- [ ] Pasos numerados para el autor: material de iPhone (VFR) en Premiere, adjuntar
+  proxies, y el instalador en un PC sin NVIDIA.
+- [ ] `docs/ESTADO.md` → comprobar que no se sube ninguna clave ni vídeo → commit → push
+  → «Fase terminada: puedes hacer /clear».
