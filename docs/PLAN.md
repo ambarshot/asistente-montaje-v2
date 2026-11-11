@@ -106,12 +106,23 @@ Más **Ajustes** (glosario, modelo de voz, carpetas) y **Acerca de** (licencias)
 
 ### Qué entrega
 - **XML FCP7** (Premiere, DaVinci, FilmCraft) y **FCPXML**, con:
-  - Bins ordenados (día / cámara / tipo; en cortos: escena / plano / toma).
-  - Secuencia **Todo el material** en orden de rodaje.
-  - Secuencia **Selects**: los mejores tramos ya recortados.
+  - Bins iguales a las carpetas de la plantilla del proyecto (desde la Fase 3), con las
+    carpetas fijas como bins aunque estén vacías; en cortos, además escena / plano / toma.
+  - **Todas las secuencias que genera la app van al bin «Secuencias»** (el último), que
+    también sirve para guardar las del montador.
+  - Secuencia **Todo el material** en orden de rodaje (Fase 2).
+  - **Stringouts por día y por cámara** (Fase 4, con el motor de pasos: cada uno se puede
+    activar o desactivar).
+  - Secuencia **Selects**: los mejores tramos ya recortados (Fase 7).
   - Secuencia **Sincronizado**: en videoclip, la canción abajo y cada toma alineada en
-    su pista; en entrevista/evento, el audio de la grabadora bajo su cámara.
-  - Secuencia **Sin silencios** y secuencia **Montaje por texto**.
+    su pista; en entrevista/evento/corto, el audio de la grabadora bajo su cámara (Fase 5).
+  - Secuencia **Multicámara**: cada cámara en su pista, alineadas por sonido, con el audio
+    de la grabadora (Fase 5). Va como secuencia normal con una pista por cámara: el XML
+    no crea con seguridad una "secuencia de origen multicámara" de Premiere; el montador
+    la convierte (comprobarlo en la Fase 5).
+  - **Assembly del corto** desde el parte de script: tomas buenas ordenadas por escena y
+    plano (Fase 8, junto al cruce del parte).
+  - Secuencia **Sin silencios** y secuencia **Montaje por texto / por guion** (Fase 9).
   - Marcadores: avisos técnicos, buena/mala, **beats de la canción**.
 - **Hoja de visionado (Excel)**, **transcripción (Word/TXT)** e **informe** del proceso.
 - **Subtítulos .srt de la pieza final.**
@@ -162,12 +173,12 @@ con algo que el usuario puede probar y **vuelve a generar el instalador**.
 | **1. Esqueleto e instalador** | Ventana, servidor local, pantalla base con Hallmark (oscuro, teclado), arrastrar una carpeta, un trabajo de prueba con progreso y cancelar. **Primer instalador .exe** con ffmpeg GPL y licencias. | Instalarlo en tu PC y en el de un compañero; arrastrar una carpeta. |
 | **2. XML cuanto antes** | Leer metadatos de una carpeta (sin copiar), modelo de línea de tiempo, XML FCP7 y FCPXML con bins, "Todo el material" y marcadores de prueba. | Abrirlo en Premiere y DaVinci con la lista de 9 comprobaciones (colores de marcador, tildes, vertical…). |
 | **3. Importar de verdad** | Proyecto, tarjetas por marca, copia verificada, clasificación, rutas validadas, informe, reanudar. | Importar una tarjeta real; comprobar que el original queda intacto. |
-| **4. Preparar** | Motor de pasos con interruptores, fps fijos, proxies, elección automática de codificador, primera versión de perfiles. | Material de iPhone; probar en un PC sin NVIDIA. |
-| **5. Sonido y ritmo** | Sincronizar por sonido, beats/BPM, secuencia Sincronizado. | Un videoclip con su canción y un evento con grabadora. |
+| **4. Preparar** | Motor de pasos con interruptores, fps fijos, proxies, elección automática de codificador, primera versión de perfiles. Stringouts por día y por cámara. | Material de iPhone; probar en un PC sin NVIDIA. |
+| **5. Sonido y ritmo** | Sincronizar por sonido, beats/BPM, secuencias Sincronizado y Multicámara (con el audio de la grabadora). | Un videoclip con su canción y un evento con grabadora. |
 | **6. Voz** | Descarga del modelo, transcripción, glosario, Buscar, Word/TXT. | Una entrevista corta. |
 | **7. Análisis y selects** | Avisos (incluidos borroso/barrido y barrido intencionado), puntuación, secuencia Selects. | Comparar las notas con tu criterio en un proyecto conocido. |
-| **8. Visionado y partes** | Pantalla Visionado, notas buena/mala, hoja Excel (exportar y reimportar), parte de script para cortos. | Un parte de script real tuyo. |
-| **9. Texto** | Montaje por texto, quitar silencios, guion opcional. | Entrevista y reel hablado. |
+| **8. Visionado y partes** | Pantalla Visionado, notas buena/mala, hoja Excel (exportar y reimportar), parte de script para cortos y assembly (tomas buenas por escena y plano). | Un parte de script real tuyo. |
+| **9. Texto** | Montaje por texto o por guion, quitar silencios. | Entrevista y reel hablado. |
 | **10. Subtítulos finales** | SRT a partir de la pieza exportada, con el glosario de nombres propios aplicado. | Un reel terminado con nombres propios. |
 | **11. Cierre** | Perfiles afinados, repaso de accesibilidad, manual de usuario, instalador final. | Que un compañero lo instale y use sin ayuda. |
 

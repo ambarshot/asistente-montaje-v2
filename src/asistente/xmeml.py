@@ -157,6 +157,8 @@ class _Escritor:
         for hijo in b.hijos:
             if isinstance(hijo, Bin):
                 self._bin(hijos, hijo)
+            elif isinstance(hijo, Secuencia):
+                self._secuencia(hijos, hijo)
             else:
                 self._clip(hijos, hijo)
 
@@ -299,8 +301,11 @@ class _Escritor:
         hijos = _sub(proyecto, "children")
         for b in self.p.bins:
             self._bin(hijos, b)
-        for s in self.p.secuencias:
-            self._secuencia(hijos, s)
+        if self.p.bin_secuencias:   # al final: los clips de sus secuencias ya están definidos en los bins
+            self._bin(hijos, Bin(self.p.bin_secuencias, list(self.p.secuencias)))
+        else:
+            for s in self.p.secuencias:
+                self._secuencia(hijos, s)
         ET.indent(raiz, space="  ")
         cuerpo = ET.tostring(raiz, encoding="unicode")
         return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n' + cuerpo + "\n").encode("utf-8")

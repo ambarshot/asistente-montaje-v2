@@ -118,3 +118,13 @@ def test_plantilla_por_tipo():
     assert all(id_ in serie for id_ in P.PLANTILLA_POR_TIPO.values())
     assert P.PLANTILLA_POR_TIPO["cortometraje"] == "ficcion"
     assert P.PLANTILLA_POR_TIPO["reel"] == "reel"
+
+
+def test_bins_fijos_de_la_plantilla():
+    ficcion = P.cargar_plantillas()["ficcion"]
+    bins = ficcion.bins_fijos()
+    for esperado in [("01_BRUTOS",), ("02_SONIDO", "DIRECTO"), ("03_FOTOS",), ("05_DOCUMENTOS",),
+                     ("02_SONIDO", "MUSICA"), ("06_PROYECTOS",)]:
+        assert esperado in bins
+    assert not any(b[0] == "99_OTROS" for b in bins)  # «revisar» no es un bin de montaje
+    assert ("Material",) in P.cargar_plantillas()["dia_camara"].bins_fijos()

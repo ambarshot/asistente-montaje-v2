@@ -279,3 +279,31 @@ def test_si_falla_el_original_se_copia_su_repetido(rodaje, tmp_path, monkeypatch
     assert despues[repetido["id"]]["estado"] == "verificado"
     assert despues[original["id"]]["estado"] == "repetido"
     assert "copia idéntica" in despues[original["id"]]["incidencia"]
+
+
+def _bin(raiz, *nombres):
+    actual = raiz.find("project/children")
+    for nombre in nombres:
+        actual = next(b for b in actual.findall("bin") if b.findtext("name") == nombre).find("children")
+    return actual
+
+
+def test_bins_del_xml_siguen_la_plantilla(rodaje, tmp_path):
+    proyecto = crear_proyecto(tmp_path / "proyectos", "Corto", "cortometraje", cargar_plantillas()["ficcion"])
+    imp = analizar(Ctx(), proyecto, [rodaje], "copiar", None)["importacion"]
+    resultado = importar(Ctx(), proyecto, imp)
+    raiz = ET.parse(resultado["xml"]).getroot()
+    nombres = [b.findtext("name") for b in raiz.find("project/children").findall("bin")]
+    assert nombres[-1] == "Secuencias"
+    assert {"01_BRUTOS", "02_SONIDO", "03_FOTOS", "05_DOCUMENTOS", "06_PROYECTOS"} <= set(nombres)
+    assert _bin(raiz, "01_BRUTOS", "2026-11-10", "Sony ILME-FX3").find("clip") is not None
+    assert _bin(raiz, "02_SONIDO", "DIRECTO", "2026-11-10").find("bin") is not None
+    assert len(_bin(raiz, "02_SONIDO", "MUSICA")) == 0
+    assert _bin(raiz, "Secuencias").find("sequence") is not None
+
+
+def test_bins_donde_esta_siguen_la_plantilla(rodaje, tmp_path):
+    proyecto = crear_proyecto(tmp_path / "proyectos", "Corto", "cortometraje", cargar_plantillas()["ficcion"])
+    imp = analizar(Ctx(), proyecto, [rodaje], "donde_esta", None)["importacion"]
+    raiz = ET.parse(importar(Ctx(), proyecto, imp)["xml"]).getroot()
+    assert _bin(raiz, "01_BRUTOS", "2026-11-10", "Sony ILME-FX3").find("clip") is not None

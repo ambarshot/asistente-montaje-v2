@@ -9,13 +9,15 @@ import dataclasses
 import json
 import logging
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from asistente import bd
 from asistente.copia import DiscoLleno, FalloCopia, copiar_verificado, huella_archivo
 from asistente.crear_xml import xml_de_fichas
 from asistente.fichas import ficha_de_dict
 from asistente.informe import escribir_informe, tamano_legible
+from asistente.montaje import dia_de_rodaje
+from asistente.proyecto import plantilla_del_proyecto
 from asistente.salida import carpeta_xml
 from asistente.trabajos import Cancelado, ErrorParaUsuario
 
@@ -172,17 +174,27 @@ def _resuelto_con(con, importacion: int, copiada: dict) -> None:
         con.execute("UPDATE archivos SET repetido_de = NULL WHERE id = ?", (copiada["id"],))
 
 
-def _fichas_del_proyecto(con, proyecto: Path) -> list:
-    """Todo el vídeo y sonido del proyecto: lo copiado y verificado, y lo usado donde está."""
-    fichas = []
+def _fichas_del_proyecto(con, proyecto: Path) -> tuple[list, dict]:
+    """Todo el vídeo y sonido del proyecto (lo copiado y verificado, y lo usado donde está) y, para cada
+    uno, su carpeta en el proyecto: la real si se copió; la que le daría la plantilla si está donde estaba."""
+    plantilla = plantilla_del_proyecto(con)
+    fichas, carpetas = [], {}
     for fila in con.execute(
-            "SELECT a.ficha, a.destino, i.modo FROM archivos a JOIN importaciones i ON i.id = a.importacion_id "
+            "SELECT a.ficha, a.destino, a.clase, a.tarjeta, i.modo FROM archivos a "
+            "JOIN importaciones i ON i.id = a.importacion_id "
             "WHERE a.ficha IS NOT NULL AND a.clase IN ('video', 'audio') AND "
             "((i.modo = 'copiar' AND a.estado = 'verificado') OR "
             " (i.modo = 'donde_esta' AND a.estado = 'pendiente' AND i.estado = 'terminada')) ORDER BY a.id"):
-        ruta = proyecto / fila["destino"] if fila["modo"] == "copiar" else Path(fila["destino"])
-        fichas.append(dataclasses.replace(ficha_de_dict(json.loads(fila["ficha"])), ruta=ruta))
-    return fichas
+        ficha = ficha_de_dict(json.loads(fila["ficha"]))
+        if fila["modo"] == "copiar":
+            ruta, carpeta = proyecto / fila["destino"], PurePosixPath(fila["destino"]).parent
+        else:
+            ruta = Path(fila["destino"])
+            carpeta = plantilla.carpeta_para(fila["clase"], dia_de_rodaje(ficha.fecha).isoformat(),
+                                             ficha.camara or "", fila["tarjeta"] or "")
+        fichas.append(dataclasses.replace(ficha, ruta=ruta))
+        carpetas[ruta] = carpeta.parts
+    return fichas, carpetas
 
 
 def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> dict:
@@ -220,9 +232,10 @@ def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> di
     incidencias = []
     if crear_xml:
         ctx.progreso(0, None, "Escribiendo los XML…")
-        fichas = _fichas_del_proyecto(con, proyecto)
+        fichas, carpetas = _fichas_del_proyecto(con, proyecto)
         if any(f.tipo == "video" for f in fichas):
-            xml, fcpxml = xml_de_fichas(fichas, bd.leer_dato(con, "nombre") or proyecto.name, carpeta_xml(proyecto))
+            xml, fcpxml = xml_de_fichas(fichas, bd.leer_dato(con, "nombre") or proyecto.name, carpeta_xml(proyecto),
+                                        carpetas, plantilla_del_proyecto(con).bins_fijos())
         else:
             incidencias.append("No hay vídeos en el proyecto: no he creado el XML.")
             ctx.incidencia(incidencias[-1])

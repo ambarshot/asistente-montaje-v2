@@ -131,3 +131,24 @@ def test_video_girado_avisa_de_que_puede_salir_tumbado():
         "«IMG_0002.MOV»: vídeo grabado con el móvil del revés; puede salir boca abajo en Premiere. "
         "Gíralo a mano.",
     ]
+
+
+def test_bins_segun_las_carpetas_del_proyecto():
+    sony = ficha("C0001.MP4", "2026-11-10 10:00")
+    zoom = ficha("ZOOM0001.WAV", "2026-11-10 10:05", camara="ZOOM F6", tipo="audio")
+    carpetas = {sony.ruta: ("01_BRUTOS", "2026-11-10", "Sony ILME-FX3"),
+                zoom.ruta: ("02_SONIDO", "DIRECTO", "2026-11-10", "ZOOM F6")}
+    vacios = [("02_SONIDO", "MUSICA"), ("03_FOTOS",), ("01_BRUTOS",)]
+    p = construir_proyecto([zoom, sony], "Corto", carpetas=carpetas, bins_vacios=vacios)
+    assert [b.nombre for b in p.bins] == ["01_BRUTOS", "02_SONIDO", "03_FOTOS"]
+    brutos, sonido, fotos = p.bins
+    assert nombres_bin(brutos) == ["2026-11-10"] and nombres_bin(brutos.hijos[0]) == ["Sony ILME-FX3"]
+    assert brutos.hijos[0].hijos[0].hijos[0].ficha is sony
+    assert nombres_bin(sonido) == ["DIRECTO", "MUSICA"]
+    assert sonido.hijos[1].hijos == [] and fotos.hijos == []
+    assert sonido.hijos[0].hijos[0].hijos[0].hijos[0].ficha is zoom
+
+
+def test_secuencias_van_a_su_bin():
+    p = construir_proyecto([ficha("C0001.MP4", "2026-11-10 10:00")], "Corto")
+    assert p.bin_secuencias == "Secuencias"

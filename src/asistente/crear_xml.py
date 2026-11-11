@@ -33,9 +33,11 @@ def _aviso_de_otros(otros: list) -> str:
     return f"{len(otros)} archivos no son vídeo ni sonido y no entran en el XML: {detalle}."
 
 
-def xml_de_fichas(fichas: list, nombre: str, destino: Path) -> tuple[Path, Path]:
-    """Escribe el XML FCP7 y el FCPXML en `destino` (nunca sobrescribe: añade « (2)»)."""
-    proyecto = construir_proyecto(fichas, nombre)
+def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | None = None,
+                  bins_vacios=()) -> tuple[Path, Path]:
+    """Escribe el XML FCP7 y el FCPXML en `destino` (nunca sobrescribe: añade « (2)»).
+    Con `carpetas` (ruta → partes), los bins siguen las carpetas del proyecto."""
+    proyecto = construir_proyecto(fichas, nombre, carpetas=carpetas, bins_vacios=bins_vacios)
     xml, fcpxml = escribir_xmeml(proyecto), escribir_fcpxml(proyecto)
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)

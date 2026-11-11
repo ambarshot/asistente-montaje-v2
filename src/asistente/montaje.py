@@ -76,6 +76,7 @@ class Proyecto:
     nombre: str
     bins: list[Bin] = field(default_factory=list)
     secuencias: list[Secuencia] = field(default_factory=list)
+    bin_secuencias: str | None = "Secuencias"   # las secuencias de la app van a este bin (el último)
 
 
 def _clave_rodaje(f: Ficha):
@@ -104,18 +105,54 @@ def _formato_mayoritario(videos: list[Ficha]) -> Formato:
     raise ValueError("sin vídeos")
 
 
-def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None = None) -> Proyecto:
+def _bins_por_carpetas(clips: list[Clip], carpetas: dict, vacios) -> list[Bin]:
+    """Bins iguales a las carpetas del proyecto en el disco (más las vacías de la plantilla)."""
+    raiz = Bin("")
+
+    def bajar(partes) -> Bin:
+        actual = raiz
+        for parte in partes:
+            siguiente = next((h for h in actual.hijos if isinstance(h, Bin) and h.nombre.lower() == parte.lower()),
+                             None)
+            if siguiente is None:
+                siguiente = Bin(parte)
+                actual.hijos.append(siguiente)
+            actual = siguiente
+        return actual
+
+    for partes in vacios:
+        bajar(partes)
+    for clip in clips:  # ya vienen en orden de rodaje
+        bajar(tuple(carpetas.get(clip.ficha.ruta) or ()) or ("Sin carpeta",)).hijos.append(clip)
+
+    def ordenar(b: Bin) -> None:
+        subs = sorted((h for h in b.hijos if isinstance(h, Bin)), key=lambda h: h.nombre.lower())
+        for s in subs:
+            ordenar(s)
+        b.hijos = subs + [h for h in b.hijos if not isinstance(h, Bin)]
+
+    ordenar(raiz)
+    return raiz.hijos
+
+
+def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None = None,
+                       carpetas: dict | None = None, bins_vacios=()) -> Proyecto:
+    """`carpetas` (ruta → partes de su carpeta en el proyecto): bins como en el disco, más
+    `bins_vacios` (las carpetas fijas de la plantilla). Sin `carpetas`: bins por día y cámara."""
     utiles = sorted((f for f in fichas if f.tipo in ("video", "audio")), key=_clave_rodaje)
     clips = [Clip(f"clip-{n}", f, f.ruta.name) for n, f in enumerate(utiles, start=1)]
 
     proyecto = Proyecto(nombre)
-    dias: dict[date, dict[str, list[Clip]]] = {}
-    for clip in clips:
-        dias.setdefault(_dia_de_rodaje(clip.ficha), {}).setdefault(clip.ficha.camara, []).append(clip)
-    for numero, dia in enumerate(sorted(dias), start=1):
-        camaras = dias[dia]
-        proyecto.bins.append(Bin(_nombre_dia(numero, dia),
-                                 [Bin(c, camaras[c]) for c in sorted(camaras, key=str.lower)]))
+    if carpetas is not None:
+        proyecto.bins = _bins_por_carpetas(clips, carpetas, bins_vacios)
+    else:
+        dias: dict[date, dict[str, list[Clip]]] = {}
+        for clip in clips:
+            dias.setdefault(_dia_de_rodaje(clip.ficha), {}).setdefault(clip.ficha.camara, []).append(clip)
+        for numero, dia in enumerate(sorted(dias), start=1):
+            camaras = dias[dia]
+            proyecto.bins.append(Bin(_nombre_dia(numero, dia),
+                                     [Bin(c, camaras[c]) for c in sorted(camaras, key=str.lower)]))
 
     videos = [c for c in clips if c.ficha.tipo == "video" and c.ficha.fps]
     if videos:

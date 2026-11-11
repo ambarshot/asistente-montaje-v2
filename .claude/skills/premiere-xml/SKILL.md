@@ -159,6 +159,25 @@ sigue entrando; (2) probar en un PC con 26.x los XML numerados de
 `scripts/xml_diagnostico.py` (1 a 7, A y B) y el antiguo
 `0-formato-antiguo-rechazado-por-26.3.xml`, y apuntar aquí el primero que falle.
 
+### Bins que siguen la plantilla y bins vacíos — PENDIENTE de comprobar (2026-11-11)
+Desde la Fase 3 los bins del XML son las carpetas del proyecto (p. ej. `01_BRUTOS › día ›
+cámara`, `02_SONIDO › DIRECTO › día › grabadora`), más las carpetas fijas de la plantilla
+como bins vacíos (`<bin><name>MUSICA</name><children/></bin>`), y las secuencias de la app
+dentro de un bin **«Secuencias»** que va el último (sus clips ya están definidos antes).
+- **No se sabe todavía si Premiere 27.0 conserva los bins vacíos de un XML.** No hay
+  documentación fiable; hay que probarlo.
+- XML de prueba: `.venv\Scripts\python scripts\xml_bins_de_prueba.py` → en
+  `pruebas-xml\Corto de prueba\XML\`. Lleva también «ZZ Prueba B»: un bin con una
+  secuencia vacía de relleno, que es la **alternativa** si Premiere borra los vacíos.
+- Comprobar: (1) importa sin error; (2) `01_BRUTOS › 2026-11-10 › Sony ILME-FX3` con el
+  clip y `02_SONIDO › DIRECTO › 2026-11-10 › ZOOM F6` con el WAV; (3) bins vacíos
+  `02_SONIDO › MUSICA`, `EFECTOS`, `03_FOTOS`, `04_GRAFICOS`, `05_DOCUMENTOS › GUION`,
+  `PARTES`, `06_PROYECTOS`, `07_EXPORTS`; (4) «Secuencias» con «Todo el material» que se
+  abre y reproduce; (5) «ZZ Prueba B» aparece con su secuencia vacía.
+- Si (3) falla y (5) funciona: rellenar cada bin vacío con una secuencia vacía. Si los
+  dos fallan: no generar bins vacíos y decirlo en el informe.
+- Apuntar aquí el resultado y quitar «PENDIENTE».
+
 ### DaVinci Resolve — sin probar
 Ni el XML FCP7 ni el FCPXML. Dudas: ¿trae las dos secuencias?, ¿los eventos del
 FCPXML salen como bins?, marcadores de secuencia (en FCPXML van en el clip).

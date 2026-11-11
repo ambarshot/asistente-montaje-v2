@@ -50,6 +50,20 @@ class Plantilla:
             partes.append(nombre_seguro(parte))
         return PurePosixPath(*partes)
 
+    def bins_fijos(self) -> list[tuple[str, ...]]:
+        """Carpetas de la plantilla que siempre son bins en el XML (aunque estén vacías): la parte fija
+        de cada destino de material y documentos, y las carpetas que se crean siempre. «Revisar» no."""
+        bins: list[tuple[str, ...]] = []
+        for ruta in [self.destinos[c] for c in ("video", "audio", "foto", "documento")] + list(self.carpetas):
+            partes = []
+            for parte in PurePosixPath(ruta).parts:
+                if "{" in parte:
+                    break
+                partes.append(nombre_seguro(parte))
+            if partes and tuple(partes) not in bins:
+                bins.append(tuple(partes))
+        return bins
+
     def carpetas_a_crear(self) -> list[str]:
         """Carpetas fijas + la parte fija de cada destino. «Revisar» solo se crea si algo va dentro."""
         crear = set(self.carpetas)

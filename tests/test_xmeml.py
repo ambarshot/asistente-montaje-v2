@@ -211,3 +211,28 @@ def test_snapshot():
     """Si cambia, revisar el diff a mano y, si es correcto, regenerar referencia.xml."""
     esperado = (DATOS / "referencia.xml").read_bytes().replace(b"\r\n", b"\n")  # git puede poner CRLF
     assert escribir_xmeml(proyecto_base()) == esperado
+
+
+def test_secuencias_dentro_del_bin_secuencias_al_final():
+    from asistente.montaje import Bin
+    p = construir_proyecto([ficha("D:/Rodaje/C0001.MP4")], "Corto",
+                           carpetas={Path("D:/Rodaje/C0001.MP4"): ("01_BRUTOS",)},
+                           bins_vacios=[("02_SONIDO", "MUSICA")])
+    raiz = ET.fromstring(escribir_xmeml(p))
+    hijos = raiz.find("project/children")
+    assert hijos.find("sequence") is None
+    nombres = [b.findtext("name") for b in hijos.findall("bin")]
+    assert nombres == ["01_BRUTOS", "02_SONIDO", "Secuencias"]
+    assert hijos.findall("bin")[-1].find("children/sequence/name").text == "Todo el material"
+    musica = hijos.findall("bin")[1].find("children/bin")
+    assert musica.findtext("name") == "MUSICA" and len(musica.find("children")) == 0
+    assert Bin  # noqa
+
+
+def test_bin_con_secuencia_vacia():
+    from asistente.montaje import Bin, Secuencia
+    p = construir_proyecto([ficha("D:/Rodaje/C0001.MP4")], "Corto")
+    p.bins.append(Bin("Vacío B", [Secuencia("vacia-1", "(bin vacío)", Fraction(25), 1920, 1080)]))
+    raiz = ET.fromstring(escribir_xmeml(p))
+    vacio = [b for b in raiz.iter("bin") if b.findtext("name") == "Vacío B"][0]
+    assert vacio.find("children/sequence/name").text == "(bin vacío)"

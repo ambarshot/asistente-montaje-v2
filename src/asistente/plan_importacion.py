@@ -253,6 +253,8 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
     camaras = [f for f in filas if f.clase in ("video", "audio", "foto") and f.ficha]
     for fila in sorted(camaras, key=lambda f: (f.ficha["fecha"], str(f.entrada.ruta).lower())):
         fila.camara = _carpeta_de_camara(con, fila.camara or "Sin cámara", fila.serie)
+        if "camara" in fila.ficha:   # el XML usa el mismo nombre que la carpeta (también sin copiar)
+            fila.ficha["camara"] = fila.camara
 
     ahora = con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM importaciones").fetchone()[0]
     principales = [f for f in filas if f.clase != "auxiliar"]
@@ -270,8 +272,6 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
         if fila.clase in ("video", "audio", "foto"):
             fecha = datetime.fromisoformat(fila.ficha["fecha"])
             carpeta = plantilla.carpeta_para(fila.clase, dia_de_rodaje(fecha).isoformat(), fila.camara, e.tarjeta)
-            if "camara" in fila.ficha:
-                fila.ficha["camara"] = fila.camara
             nombre = e.ruta.name
         elif fila.clase == "revisar":
             relativa = _relativa_a_tarjeta(e)
