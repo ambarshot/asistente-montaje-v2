@@ -162,3 +162,20 @@ def test_original_intacto(tmp_path, moviles_vfr):
     antes = huella_carpeta(entorno.proyecto / "01_BRUTOS")
     PASO_CFR.ejecutar(Ctx(), entorno, {"activo": True})
     assert huella_carpeta(entorno.proyecto / "01_BRUTOS") == antes
+
+
+def test_vertical_sale_derecho(tmp_path, moviles_vfr, muestras):
+    entorno = _entorno(tmp_path, moviles_vfr)
+    vertical = entorno.proyecto.joinpath(*CARPETA, "VERTICAL.MOV")
+    shutil.copy2(muestras / "vertical.mov", vertical)
+    f = ficha_desde_ffprobe(sondear(vertical, entorno.ffprobe), vertical, vertical.stat().st_mtime)
+    assert f.rotacion in (90, 270) and f.alto > f.ancho
+    entorno.fichas = [dataclasses.replace(f, vfr=True)]
+    entorno.carpetas = {vertical: CARPETA}
+    r = PASO_CFR.ejecutar(Ctx(), entorno, {"activo": True})
+    assert r.hechos == 1
+    datos, _ = _pistas(_convertido(entorno, "VERTICAL.MOV"))
+    video = next(s for s in datos["streams"] if s["codec_type"] == "video")
+    assert (video["width"], video["height"]) == (f.ancho, f.alto)
+    assert not any("rotation" in d for d in video.get("side_data_list", []))
+    assert r.sustituciones[vertical].rotacion == 0
