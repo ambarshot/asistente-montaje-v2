@@ -1,4 +1,5 @@
-// Interfaz de la Fase 1: elegir o soltar una carpeta, revisarla con progreso y cancelar.
+// Vista «sin proyecto» (Fases 1 y 2): elegir o soltar una carpeta, revisarla o crear su XML.
+// Las vistas Proyecto e Importar están en proyecto.js, que usa las ayudas de window.comun.
 "use strict";
 
 (function () {
@@ -296,15 +297,16 @@
   // ---------- Arrastrar y soltar ----------
   // Dentro de la app, Python recibe la ruta real y llama a asistente.recibirCarpeta().
   let profundidad = 0;
-  document.addEventListener("dragenter", (e) => { e.preventDefault(); profundidad += 1; $("zona").classList.add("esta-encima"); });
-  document.addEventListener("dragleave", () => { profundidad = Math.max(0, profundidad - 1); if (!profundidad) $("zona").classList.remove("esta-encima"); });
+  const marcarZonas = (encima) => { for (const z of document.querySelectorAll(".zona")) z.classList.toggle("esta-encima", encima); };
+  document.addEventListener("dragenter", (e) => { e.preventDefault(); profundidad += 1; marcarZonas(true); });
+  document.addEventListener("dragleave", () => { profundidad = Math.max(0, profundidad - 1); if (!profundidad) marcarZonas(false); });
   document.addEventListener("dragover", (e) => { e.preventDefault(); });
   document.addEventListener("drop", (e) => {
     e.preventDefault();
     profundidad = 0;
-    $("zona").classList.remove("esta-encima");
+    marcarZonas(false);
     if (!window.pywebview) {
-      mostrarAviso("Aquí no puedo leer la ruta de lo que sueltas. Pulsa «Elegir carpeta…».", "");
+      mostrarAviso("Aquí no puedo leer la ruta de lo que sueltas. Usa el botón para elegir la carpeta.", "");
     }
   });
 
@@ -322,8 +324,9 @@
   });
 
   function soltadoSinRuta() {
-    mostrarAviso("No he podido leer la ruta de lo que has soltado. Pulsa «Elegir carpeta…» y búscala.", "");
+    mostrarAviso("No he podido leer la ruta de lo que has soltado. Usa el botón para elegir la carpeta.", "");
   }
 
   window.asistente = { recibirCarpeta, soltadoSinRuta };
+  window.comun = { $, api, anunciar, mostrarAviso, ocultarAviso, tamanoLegible, formatoNumero };
 })();

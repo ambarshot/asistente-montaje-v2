@@ -46,7 +46,7 @@ def pagina(navegador, url):
     contexto = navegador.new_context(viewport={"width": 1200, "height": 800})
     p = contexto.new_page()
     p.add_init_script("window.__ruta = null; window.pywebview = { api: { elegir_carpeta: async () => window.__ruta } };")
-    p.goto(url)
+    p.goto(url + "#suelta")  # la vista «sin proyecto» de las Fases 1 y 2
     yield p
     contexto.close()
 
@@ -71,17 +71,17 @@ def test_nombres_accesibles(pagina):
     expect(pagina.get_by_role("button", name="Elegir carpeta…")).to_be_visible()
     expect(pagina.get_by_role("button", name="Acerca de")).to_be_visible()
     assert pagina.locator("[aria-live]").count() >= 1
-    assert pagina.locator("h1").count() == 1
+    assert pagina.locator("h1:visible").count() == 1
 
 
 def test_recorrido_con_teclado(pagina, carpeta):
     expect = sync_api.expect
     pagina.evaluate("r => { window.__ruta = r; }", str(carpeta))
     orden = []
-    for _ in range(3):
+    for _ in range(4):
         pagina.keyboard.press("Tab")
         orden.append(pagina.evaluate("document.activeElement.textContent.trim()"))
-    assert orden == ["Saltar al contenido", "Acerca de", "Elegir carpeta…"]
+    assert orden == ["Saltar al contenido", "Acerca de", "Volver a proyectos", "Elegir carpeta…"]
     pagina.keyboard.press("Enter")  # Elegir carpeta…
     expect(pagina.get_by_role("button", name="Crear XML")).to_be_focused()
     pagina.keyboard.press("Tab")
@@ -117,7 +117,7 @@ def test_ruta_escrita_sin_ventana(navegador, url, carpeta):
     expect = sync_api.expect
     contexto = navegador.new_context()
     p = contexto.new_page()
-    p.goto(url)
+    p.goto(url + "#suelta")
     p.get_by_role("button", name="Elegir carpeta…").click()
     campo = p.get_by_label("Ruta de la carpeta")
     expect(campo).to_be_focused()
@@ -250,18 +250,18 @@ def test_boton_elegir_explica_que_solo_se_ven_carpetas(pagina):
 
 def test_soltar_varias_carpetas_avisa(pagina, carpeta):
     expect = sync_api.expect
-    pagina.evaluate("r => window.asistente.recibirCarpeta(r, 2)", str(carpeta))
+    pagina.evaluate("r => window.asistente.recibirCarpetas([r, 'C:/otra', 'C:/otra2'])", str(carpeta))
     expect(pagina.locator("#elegida-nombre")).to_have_text("Tarjeta Año 2º")
     expect(pagina.locator("#elegida-nota")).to_have_text(
         "Has soltado 3 carpetas y solo uso la primera. Para revisar otra, suéltala sola.")
-    pagina.evaluate("r => window.asistente.recibirCarpeta(r, 0)", str(carpeta))
+    pagina.evaluate("r => window.asistente.recibirCarpetas([r])", str(carpeta))
     expect(pagina.locator("#elegida-nota")).to_be_hidden()
 
 
 def test_crear_xml_con_teclado(pagina, muestras):
     expect = sync_api.expect
     pagina.evaluate("r => { window.__ruta = r; }", str(muestras))
-    for _ in range(3):
+    for _ in range(4):  # Saltar, Acerca de, Volver a proyectos, Elegir carpeta…
         pagina.keyboard.press("Tab")
     pagina.keyboard.press("Enter")  # Elegir carpeta…
     expect(pagina.get_by_role("button", name="Crear XML")).to_be_focused()

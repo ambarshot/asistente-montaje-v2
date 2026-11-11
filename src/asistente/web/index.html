@@ -163,13 +163,17 @@
         <h2 id="trabajo-imp-titulo">Copiando</h2>
         <progress class="medidor" id="medidor-imp" aria-labelledby="trabajo-imp-titulo" aria-describedby="estado-imp"></progress>
         <div class="trabajo__fila">
-          <p class="trabajo__estado" id="estado-imp"></p>
+          <p class="trabajo__estado trabajo__estado--lineas" id="estado-imp"></p>
           <button type="button" class="boton boton--secundario" id="cancelar-imp">Cancelar</button>
         </div>
       </section>
 
       <section class="resultado" id="hecho" aria-labelledby="hecho-titulo" hidden>
         <h2 id="hecho-titulo" tabindex="-1">Importación terminada</h2>
+        <div class="fallidos" id="hecho-fallidos" hidden>
+          <h3 class="fallidos__titulo" id="hecho-fallidos-titulo"></h3>
+          <ul class="fallidos__lista" id="hecho-fallidos-lista"></ul>
+        </div>
         <p id="hecho-resumen"></p>
         <dl class="archivos" id="hecho-archivos"></dl>
         <div class="acciones">
@@ -328,5 +332,6 @@
   </dialog>
 
   <script src="/web/app.js"></script>
+  <script src="/web/proyecto.js"></script>
 </body>
 </html>
