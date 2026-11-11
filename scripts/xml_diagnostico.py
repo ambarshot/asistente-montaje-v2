@@ -44,7 +44,7 @@ def clip_del(p) -> Clip:
 
 def base():
     """Proyecto con un solo clip (A001) en sus bins y la secuencia «Todo el material»."""
-    return construir_proyecto([ficha("A001 Sony 25p.mp4")], "Diagnostico")
+    return construir_proyecto([ficha("A001 Sony 25p.mp4")], "Diagnostico", stringouts=())
 
 
 def con_vertical(p):
@@ -112,7 +112,7 @@ def xml_b_clip_sin_proyecto() -> bytes:
 
 def xml_7_completo() -> bytes:
     fichas = [ficha(r.name) for r in sorted(MUESTRAS.iterdir())]
-    p = construir_proyecto(fichas, "Prueba XML")
+    p = construir_proyecto(fichas, "Prueba XML", stringouts=())
     anadir_marcas_de_prueba(p)
     return escribir_xmeml(p)
 

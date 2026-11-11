@@ -77,7 +77,7 @@ def main():
     for ruta in sorted(MUESTRAS.iterdir()):
         fichas.append(ficha_desde_ffprobe(sondear(ruta, buscar_herramienta("ffprobe")), ruta,
                                           ruta.stat().st_mtime))
-    proyecto = construir_proyecto(fichas, "Prueba XML")
+    proyecto = construir_proyecto(fichas, "Prueba XML", stringouts=())
     anadir_marcas_de_prueba(proyecto)
     xml = SALIDA / "Prueba XML — Premiere y DaVinci.xml"
     fcpxml = SALIDA / "Prueba XML — Final Cut y DaVinci.fcpxml"

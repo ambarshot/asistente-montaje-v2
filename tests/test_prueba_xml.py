@@ -43,7 +43,7 @@ def test_marcas_en_el_primer_clip_rodado_no_en_el_primero_por_orden_alfabetico()
     from dataclasses import replace
     iphone = replace(ficha("IMG_0001.mov", 5), camara="Apple iPhone",
                      ruta=Path("D:/Prueba XML ñ á º/IMG_0001.mov"))
-    p = construir_proyecto([iphone, ficha("A001.mp4", 0)], "Prueba XML")
+    p = construir_proyecto([iphone, ficha("A001.mp4", 0)], "Prueba XML", stringouts=())
     anadir_marcas_de_prueba(p)
     raiz = ET.fromstring(escribir_xmeml(p))
     por_nombre = {c.findtext("name"): c for c in raiz.iter("clip")}

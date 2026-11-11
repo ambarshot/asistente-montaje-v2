@@ -12,6 +12,8 @@ from asistente.fichas import Ficha
 from asistente.tiempo import fotogramas_completos
 
 INICIO_DEL_DIA = timedelta(hours=5)  # lo grabado de madrugada cuenta como el día anterior
+STRINGOUTS = ("dia", "camara")      # secuencias extra que se crean por defecto
+CARPETA_DIA, CARPETA_CAMARA = "Por día", "Por cámara"   # sub-bins dentro de «Secuencias»
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
@@ -59,6 +61,7 @@ class Secuencia:
     alto: int
     items: list[Item] = field(default_factory=list)   # vídeo, con su audio enlazado si lo tiene
     marcadores: list[Marcador] = field(default_factory=list)
+    carpeta: tuple[str, ...] = ()   # sub-bin dentro del bin de secuencias
 
     @property
     def duracion(self) -> int:
@@ -155,10 +158,69 @@ def _rellenar_vacios(bins: list[Bin], formato: Formato) -> None:
     recorrer(bins)
 
 
+def _secuencia_seguida(id_: str, nombre: str, clips: list[Clip], formato: Formato | None,
+                       carpeta: tuple[str, ...] = ()) -> Secuencia | None:
+    """Los clips de vídeo uno detrás de otro, sin huecos (los de duración 0 no entran)."""
+    videos = [c for c in clips if c.ficha.tipo == "video" and c.ficha.fps]
+    if not videos:
+        return None
+    formato = formato or _formato_mayoritario([c.ficha for c in videos])
+    secuencia = Secuencia(id_, nombre, formato.fps, formato.ancho, formato.alto, carpeta=carpeta)
+    inicio = 0
+    for clip in videos:
+        f = clip.ficha
+        largo = f.fotogramas if f.fps == formato.fps else fotogramas_completos(f.duracion, formato.fps)
+        if largo <= 0:
+            continue
+        secuencia.items.append(Item(clip, inicio, 0, largo))
+        inicio += largo
+    return secuencia if secuencia.items else None
+
+
+def _stringouts(clips: list[Clip], formato: Formato | None, que) -> list[Secuencia]:
+    """Por día (todas las cámaras) y por cámara (todos los días), en orden de rodaje. Si solo hay un
+    día o una cámara no se crean: serían iguales que «Todo el material»."""
+    numero_dia = {d: n for n, d in enumerate(sorted({_dia_de_rodaje(c.ficha) for c in clips}), start=1)}
+    secuencias = []
+    if "dia" in que:
+        dias: dict[date, list[Clip]] = {}
+        for clip in clips:
+            dias.setdefault(_dia_de_rodaje(clip.ficha), []).append(clip)
+        candidatas = [_secuencia_seguida("", _nombre_dia(numero_dia[d], d), dias[d], formato, (CARPETA_DIA,))
+                      for d in sorted(dias)]
+        candidatas = [s for s in candidatas if s]
+        if len(candidatas) > 1:
+            for n, s in enumerate(candidatas, start=1):
+                s.id = f"secuencia-dia-{n}"
+            secuencias += candidatas
+    if "camara" in que:
+        camaras: dict[str, list[Clip]] = {}
+        for clip in clips:
+            if clip.ficha.tipo == "video":
+                camaras.setdefault(clip.ficha.camara, []).append(clip)
+        candidatas = [_secuencia_seguida("", c, camaras[c], formato, (CARPETA_CAMARA,))
+                      for c in sorted(camaras, key=str.lower)]
+        candidatas = [s for s in candidatas if s]
+        if len(candidatas) > 1:
+            for n, s in enumerate(candidatas, start=1):
+                s.id = f"secuencia-camara-{n}"
+                dias_de_s = {_dia_de_rodaje(i.clip.ficha) for i in s.items}
+                if len(dias_de_s) > 1:
+                    anterior = None
+                    for item in s.items:
+                        dia = _dia_de_rodaje(item.clip.ficha)
+                        if dia != anterior:
+                            s.marcadores.append(Marcador(_nombre_dia(numero_dia[dia], dia), entrada=item.inicio))
+                            anterior = dia
+            secuencias += candidatas
+    return secuencias
+
+
 def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None = None,
-                       carpetas: dict | None = None, bins_vacios=()) -> Proyecto:
+                       carpetas: dict | None = None, bins_vacios=(), stringouts=STRINGOUTS) -> Proyecto:
     """`carpetas` (ruta → partes de su carpeta en el proyecto): bins como en el disco, más
-    `bins_vacios` (las carpetas fijas de la plantilla). Sin `carpetas`: bins por día y cámara."""
+    `bins_vacios` (las carpetas fijas de la plantilla). Sin `carpetas`: bins por día y cámara.
+    `stringouts`: qué secuencias extra crear («dia», «camara»); vacío = solo «Todo el material»."""
     utiles = sorted((f for f in fichas if f.tipo in ("video", "audio")), key=_clave_rodaje)
     clips = [Clip(f"clip-{n}", f, f.ruta.name) for n, f in enumerate(utiles, start=1)]
 
@@ -176,17 +238,11 @@ def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None
 
     videos = [c for c in clips if c.ficha.tipo == "video" and c.ficha.fps]
     if videos:
-        formato = formato or _formato_mayoritario([c.ficha for c in videos])
-        secuencia = Secuencia("secuencia-1", "Todo el material", formato.fps, formato.ancho, formato.alto)
-        inicio = 0
-        for clip in videos:
-            f = clip.ficha
-            largo = f.fotogramas if f.fps == formato.fps else fotogramas_completos(f.duracion, formato.fps)
-            if largo <= 0:
-                continue
-            secuencia.items.append(Item(clip, inicio, 0, largo))
-            inicio += largo
-        proyecto.secuencias.append(secuencia)
+        todo = _secuencia_seguida("secuencia-1", "Todo el material", videos,
+                                  formato or _formato_mayoritario([c.ficha for c in videos]))
+        if todo:
+            proyecto.secuencias.append(todo)
+            proyecto.secuencias += _stringouts(clips, formato, stringouts)
     if carpetas is not None:
         s = proyecto.secuencias[0] if proyecto.secuencias else None
         _rellenar_vacios(proyecto.bins, Formato(ancho=s.ancho, alto=s.alto, fps=s.fps) if s
