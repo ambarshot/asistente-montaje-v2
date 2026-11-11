@@ -246,3 +246,12 @@ def test_abrir_no_acepta_rutas_de_la_pagina(cliente, tmp_path, monkeypatch):
     assert cliente.post("/api/abrir", json={"que": "informe"}).status_code == 404  # aún no hay informes
     cliente.post("/api/abrir", json={"que": "xml"})
     assert abiertas[-1] == tmp_path / "P" / "XML"
+
+
+def test_tipos_con_su_plantilla(cliente):
+    r = cliente.get("/api/tipos")
+    assert r.status_code == 200
+    tipos = {t["id"]: t for t in r.json()}
+    assert tipos["cortometraje"]["nombre"] == "Cortometraje"
+    assert tipos["cortometraje"]["plantilla"] == "ficcion"
+    assert list(tipos)[0] == "cortometraje"

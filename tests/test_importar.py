@@ -80,12 +80,12 @@ def test_cancelar_y_continuar(rodaje, tmp_path, monkeypatch):
     real = modulo.copiar_verificado
     llamadas, cancelar = [], [True]
 
-    def espia(origen, destinos, avance, cancelado):
+    def espia(origen, destinos, avance, cancelado, **kw):
         llamadas.append(Path(origen))
         if len(llamadas) == 3 and cancelar[0]:
             cancelar[0] = False
             raise Cancelado()
-        return real(origen, destinos, avance, cancelado)
+        return real(origen, destinos, avance, cancelado, **kw)
 
     monkeypatch.setattr(modulo, "copiar_verificado", espia)
     with pytest.raises(Cancelado):
@@ -121,7 +121,7 @@ def test_destino_ya_copiado_se_verifica_sin_copiar(rodaje, tmp_path, monkeypatch
     llamadas = []
     real = modulo.copiar_verificado
     monkeypatch.setattr(modulo, "copiar_verificado",
-                        lambda o, d, a, c: llamadas.append(Path(o)) or real(o, d, a, c))
+                        lambda o, d, a, c, **kw: llamadas.append(Path(o)) or real(o, d, a, c, **kw))
     importar(Ctx(), proyecto, imp)
     assert rodaje / "Tarjeta A/PRIVATE/M4ROOT/CLIP/C0001.MP4" not in llamadas
 
@@ -131,11 +131,11 @@ def test_disco_lleno_para_y_reanuda(rodaje, tmp_path, monkeypatch):
     real = modulo.copiar_verificado
     llamadas = []
 
-    def lleno_al_cuarto(origen, destinos, avance, cancelado):
+    def lleno_al_cuarto(origen, destinos, avance, cancelado, **kw):
         llamadas.append(origen)
         if len(llamadas) == 4:
             raise DiscoLleno("No space left on device")
-        return real(origen, destinos, avance, cancelado)
+        return real(origen, destinos, avance, cancelado, **kw)
 
     monkeypatch.setattr(modulo, "copiar_verificado", lleno_al_cuarto)
     with pytest.raises(ErrorParaUsuario, match="No queda espacio"):
@@ -152,10 +152,10 @@ def test_error_de_lectura_sigue(rodaje, tmp_path, monkeypatch):
     proyecto, imp = _preparar(rodaje, tmp_path)
     real = modulo.copiar_verificado
 
-    def falla_el_wav(origen, destinos, avance, cancelado):
+    def falla_el_wav(origen, destinos, avance, cancelado, **kw):
         if Path(origen).suffix == ".WAV":
             raise FalloCopia("lectura", "sector dañado")
-        return real(origen, destinos, avance, cancelado)
+        return real(origen, destinos, avance, cancelado, **kw)
 
     monkeypatch.setattr(modulo, "copiar_verificado", falla_el_wav)
     ctx = Ctx()
@@ -224,3 +224,35 @@ def test_informe_lleva_lo_visto_al_analizar(rodaje, tmp_path):
     texto = Path(importar(Ctx(), proyecto, imp)["informe_html"]).read_text(encoding="utf-8")
     assert "archivos del sistema que no son material" in texto
     assert texto.count("roto.mp4") >= 2  # en «Cosas a revisar» y en la tabla
+
+
+def test_progreso_dice_archivo_y_fase(rodaje, tmp_path):
+    proyecto, imp = _preparar(rodaje, tmp_path)
+    ctx = Ctx()
+    importar(ctx, proyecto, imp)
+    assert any(t.startswith("Copiando «C0001.MP4»") for t in ctx.textos)
+    assert any(t.startswith("Verificando «C0001.MP4»") for t in ctx.textos)
+    assert any("Archivo 1 de " in t for t in ctx.textos)
+
+
+def test_fallidos_con_consejo(rodaje, tmp_path, monkeypatch):
+    proyecto, imp = _preparar(rodaje, tmp_path)
+    real = modulo.copiar_verificado
+
+    def falla_el_wav(origen, destinos, avance, cancelado, **kw):
+        if Path(origen).suffix == ".WAV":
+            raise FalloCopia("lectura", "sector dañado")
+        return real(origen, destinos, avance, cancelado, **kw)
+
+    monkeypatch.setattr(modulo, "copiar_verificado", falla_el_wav)
+    resultado = importar(Ctx(), proyecto, imp)
+    [fallo] = resultado["fallidos"]
+    assert fallo["archivo"] == "ZOOM0001.WAV"
+    assert fallo["original"].endswith("ZOOM0001.WAV") and "sector dañado" in fallo["motivo"]
+    assert "No formatees" in fallo["consejo"] and "ZOOM0001.WAV" in fallo["consejo"]
+    assert "No formatees la tarjeta" in Path(resultado["informe_html"]).read_text(encoding="utf-8")
+
+
+def test_sin_fallidos_lista_vacia(rodaje, tmp_path):
+    proyecto, imp = _preparar(rodaje, tmp_path)
+    assert importar(Ctx(), proyecto, imp)["fallidos"] == []

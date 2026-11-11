@@ -127,3 +127,9 @@ def test_lectura_sin_cache_de_windows_funciona(tmp_path):
     ruta = tmp_path / "grande.bin"
     ruta.write_bytes(os.urandom(9 * 1024 * 1024 + 511))
     assert copia._huella_sin_cache_windows(ruta) == huella_archivo(ruta)
+
+
+def test_avisa_de_la_fase(origen, tmp_path):
+    fases = []
+    copiar_verificado(origen, [tmp_path / "d" / "C0001.MP4"], lambda n: None, lambda: False, fase=fases.append)
+    assert fases == ["copiando", "verificando"]

@@ -104,7 +104,11 @@ def escribir_informe(proyecto: Path, importacion: int, incidencias: list[str]) -
     if revisar:
         partes.append("<h2>Cosas a revisar</h2>" + _lista(revisar))
     if errores:
-        partes.append("<h2>Errores</h2>" + _tabla(["Original", "Qué ha pasado"],
+        partes.append("<h2>Errores</h2>"
+                      f"<p class=\"mal\">⚠ {len(errores)} {'archivo no se ha' if len(errores) == 1 else 'archivos no se han'}"
+                      " podido copiar. No formatees la tarjeta: solo están en el original. Cópialos a mano o vuelve"
+                      " a importar esa tarjeta (solo se copiará lo que falta).</p>"
+                      + _tabla(["Original", "Qué ha pasado"],
                                                   [[a["origen"], a["incidencia"] or ""] for a in errores]))
     if repetidos:
         filas = []

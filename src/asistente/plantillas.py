@@ -19,6 +19,9 @@ CLASES_PLANTILLA = ("video", "audio", "foto", "documento", "revisar")
 MARCADORES = ("{dia}", "{camara}", "{tarjeta}")
 RESERVADAS = ("xml", "informes", "_asistente")  # las pone la app, no la plantilla
 PLANTILLA_POR_DEFECTO = "dia_camara"
+# La que se propone al elegir el tipo de trabajo (se puede cambiar).
+PLANTILLA_POR_TIPO = {"cortometraje": "ficcion", "reel": "reel", "videoclip": "videoclip",
+                      "evento": "evento", "entrevista": "entrevista"}
 _VACIOS = {"{dia}": "Sin fecha", "{camara}": "Sin cámara", "{tarjeta}": "Sin tarjeta"}
 
 

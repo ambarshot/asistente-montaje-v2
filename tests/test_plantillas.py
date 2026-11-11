@@ -109,3 +109,12 @@ def test_borrar_solo_propias():
     assert p.id not in P.cargar_plantillas()
     with pytest.raises(P.PlantillaNoValida):
         P.borrar_plantilla("reel")
+
+
+def test_plantilla_por_tipo():
+    from asistente.proyecto import TIPOS_TRABAJO
+    assert set(P.PLANTILLA_POR_TIPO) == set(TIPOS_TRABAJO)
+    serie = P.cargar_plantillas()
+    assert all(id_ in serie for id_ in P.PLANTILLA_POR_TIPO.values())
+    assert P.PLANTILLA_POR_TIPO["cortometraje"] == "ficcion"
+    assert P.PLANTILLA_POR_TIPO["reel"] == "reel"

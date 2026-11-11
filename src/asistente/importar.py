@@ -48,13 +48,24 @@ def _limpiar_partes(carpeta: Path) -> None:
                 registro.warning("No he podido borrar %s: %s", resto, error)
 
 
-def _texto_progreso(numero: int, total: int, hecho: int, bytes_total: int, inicio: float) -> str:
-    texto = f"Copiando {numero} de {total} · {tamano_legible(hecho)} de {tamano_legible(bytes_total)}"
+_VERBOS = {"comprobando": "Comprobando", "copiando": "Copiando", "verificando": "Verificando"}
+
+
+def _texto_progreso(nombre: str, fase: str, numero: int, total: int, hecho: int, bytes_total: int,
+                    inicio: float) -> str:
+    """Dos líneas: qué archivo y qué se hace con él; luego cuánto va y cuánto queda."""
+    texto = (f"{_VERBOS[fase]} «{nombre}»\n"
+             f"Archivo {numero} de {total}. {tamano_legible(hecho)} de {tamano_legible(bytes_total)}.")
     transcurrido = time.monotonic() - inicio
     if hecho and transcurrido > 3:
         restante = transcurrido * (bytes_total - hecho) / hecho
-        texto += f" · quedan unos {max(1, round(restante / 60))} min" if restante >= 60 else " · queda menos de un minuto"
+        texto += f" Quedan unos {max(1, round(restante / 60))} min." if restante >= 60 else " Queda menos de un minuto."
     return texto
+
+
+def _consejo(nombre: str) -> str:
+    return (f"No formatees la tarjeta: «{nombre}» solo está en el original. Cópialo a mano desde allí, "
+            "o vuelve a importar esa tarjeta: lo ya copiado se reconoce como repetido y solo se copia lo que falta.")
 
 
 def importar(ctx, proyecto: Path, importacion: int, crear_xml: bool = True) -> dict:
@@ -78,7 +89,16 @@ def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
     for numero, fila in enumerate(filas, start=1):
         ctx.comprobar_cancelado()
         origen = Path(fila["origen"])
-        ctx.progreso(hecho, bytes_total or None, _texto_progreso(numero, len(filas), hecho, bytes_total, inicio))
+        en_curso = {"bytes": 0, "fase": "copiando"}
+
+        def informar(fase=None, bytes_=0, numero=numero, nombre=origen.name):
+            en_curso["fase"] = fase or en_curso["fase"]
+            en_curso["bytes"] += bytes_
+            ya = hecho + en_curso["bytes"]
+            ctx.progreso(ya, bytes_total or None,
+                         _texto_progreso(nombre, en_curso["fase"], numero, len(filas), ya, bytes_total, inicio))
+
+        informar("copiando")
         if not origen.exists():
             perdida = next((o for o in origenes if origen.is_relative_to(o) and not o.exists()), None)
             if perdida is not None:
@@ -96,13 +116,15 @@ def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
             faltan = []
             for destino in destinos:  # lo que ya está copiado y es idéntico no se copia otra vez
                 if destino.exists():
+                    informar("comprobando")
                     huella = huella or huella_archivo(origen)
                     if destino.stat().st_size != fila["tamano"] or huella_archivo(destino, sin_cache=True) != huella:
                         raise FalloCopia("escritura", f"Ya hay otro archivo distinto en «{destino}».")
                 else:
                     faltan.append(destino)
             if faltan:
-                huella = copiar_verificado(origen, faltan, lambda n: None, lambda: _cancelado(ctx))
+                huella = copiar_verificado(origen, faltan, lambda n: informar(bytes_=n), lambda: _cancelado(ctx),
+                                           fase=informar)
         except FalloCopia as error:
             estado = "error"
             incidencia = f"{_FASES.get(error.fase, error.fase).capitalize()}: {error.detalle}"
@@ -177,7 +199,11 @@ def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> di
         "SELECT estado, COUNT(*) FROM archivos WHERE importacion_id = ? GROUP BY estado", (importacion,))}
     copiados = con.execute("SELECT COALESCE(SUM(tamano), 0) FROM archivos WHERE importacion_id = ? "
                            "AND estado = 'verificado'", (importacion,)).fetchone()[0]
-    return {"verificados": cuenta.get("verificado", 0), "repetidos": con.execute(
+    fallidos = [{"archivo": Path(f["origen"]).name, "original": f["origen"], "motivo": f["incidencia"] or "",
+                 "consejo": _consejo(Path(f["origen"]).name)}
+                for f in con.execute("SELECT origen, incidencia FROM archivos WHERE importacion_id = ? "
+                                     "AND estado = 'error' ORDER BY id", (importacion,))]
+    return {"fallidos": fallidos, "verificados": cuenta.get("verificado", 0), "repetidos": con.execute(
                 "SELECT COUNT(*) FROM archivos WHERE importacion_id = ? AND estado = 'repetido' "
                 "AND clase != 'auxiliar'", (importacion,)).fetchone()[0],
             "errores": cuenta.get("error", 0), "bytes": copiados,

@@ -160,6 +160,11 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         proyectos.anotar_reciente(ruta)
         return datos
 
+    @app.get("/api/tipos", dependencies=[Depends(exigir_clave)])
+    def tipos():
+        orden = ("cortometraje", "reel", "videoclip", "evento", "entrevista")
+        return [{"id": t, "nombre": t.capitalize(), "plantilla": plantillas.PLANTILLA_POR_TIPO[t]} for t in orden]
+
     @app.get("/api/plantillas", dependencies=[Depends(exigir_clave)])
     def lista_plantillas():
         todas = plantillas.cargar_plantillas()

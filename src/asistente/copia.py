@@ -95,7 +95,8 @@ def leer_sin_cache(ruta: Path) -> str:
 
 
 def copiar_verificado(origen: Path, destinos: list[Path], avance: Callable[[int], None],
-                      cancelado: Callable[[], bool]) -> str:
+                      cancelado: Callable[[], bool],
+                      fase: Callable[[str], None] = lambda nombre: None) -> str:
     """Copia `origen` a todos los `destinos` leyéndolo una vez. Devuelve la huella del original.
 
     Lanza DiscoLleno, FalloCopia(fase) o Cancelado; en todos los casos borra sus «.parte».
@@ -128,6 +129,7 @@ def copiar_verificado(origen: Path, destinos: list[Path], avance: Callable[[int]
                     raise DiscoLleno(str(error)) from error
                 raise FalloCopia("escritura", str(error)) from error
             huella = xxhash.xxh64()
+            fase("copiando")
             while True:
                 if cancelado():
                     raise Cancelado()
@@ -159,6 +161,7 @@ def copiar_verificado(origen: Path, destinos: list[Path], avance: Callable[[int]
                 raise DiscoLleno(str(error)) from error
             raise FalloCopia("escritura", str(error)) from error
         esperada = huella.hexdigest()
+        fase("verificando")
         for parte in partes:
             if cancelado():
                 raise Cancelado()
