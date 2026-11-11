@@ -112,7 +112,8 @@ def rodaje(tmp_path_factory):
     _ffmpeg(ffmpeg, "-f", "lavfi", "-i", "sine=duration=2:sample_rate=48000", "-c:a", "pcm_s24le",
             "-write_bext", "1", "-metadata", "encoded_by=ZOOM F6",
             "-metadata", "coding_history=A=PCM,F=48000,W=24,M=mono,T=ZOOM F6;",
-            "-metadata", "creation_time=2026-11-10T10:00:00", str(raiz / "Sonido" / "ZOOM0001.WAV"))
+            "-metadata", "origination_date=2026-11-10", "-metadata", "origination_time=10:00:00",
+            str(raiz / "Sonido" / "ZOOM0001.WAV"))
     _ffmpeg(ffmpeg, "-f", "lavfi", "-i", "sine=duration=2:sample_rate=48000", "-c:a", "aac",
             "-metadata", "creation_time=2026-11-10T10:00:00Z", str(raiz / "Sonido" / "solo sonido.mp4"))
     (raiz / "parte de script.xlsx").write_bytes(b"PK\3\4 hoja falsa")

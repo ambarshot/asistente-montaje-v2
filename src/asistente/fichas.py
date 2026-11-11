@@ -127,6 +127,10 @@ def _es_apac(a: dict) -> bool:
 
 def _fecha(tags: dict, streams: list, mtime: float) -> datetime:
     textos = [tags.get("com.apple.quicktime.creationdate"), tags.get("creation_time")]
+    # Grabadoras BWF: «date» = 2026-11-10 y «creation_time» = 10:00:00 (hora local, por separado).
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", (tags.get("date") or "").strip()) and \
+            re.fullmatch(r"\d{2}:\d{2}:\d{2}", (tags.get("creation_time") or "").strip()):
+        textos.insert(0, f"{tags['date'].strip()}T{tags['creation_time'].strip()}")
     textos += [(s.get("tags") or {}).get("creation_time") for s in streams]
     for texto in textos:
         if not texto:
@@ -153,6 +157,11 @@ def _camara(tags: dict, ruta: Path) -> str:
         if nombre and nombre.upper() not in CARPETAS_DE_TARJETA and not _DCIM_SUB.match(nombre):
             return nombre
     return "Sin cámara"
+
+
+def camara_por_carpeta(ruta: Path) -> str:
+    """Sin metadatos (p. ej. fotos): el nombre de la carpeta, saltando las de la estructura de tarjeta."""
+    return _camara({}, ruta)
 
 
 def _camara_bwf(tags: dict) -> str | None:

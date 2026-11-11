@@ -5,7 +5,7 @@ Los escritores (xmeml, fcpxml) solo traducen este modelo; aquí no se escribe XM
 
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from fractions import Fraction
 
 from asistente.fichas import Ficha
@@ -82,8 +82,13 @@ def _clave_rodaje(f: Ficha):
     return (f.fecha, f.tc_inicio or "", f.ruta.name.lower(), str(f.ruta).lower())
 
 
+def dia_de_rodaje(fecha: datetime) -> date:
+    """El día de rodaje empieza a las 05:00: lo grabado de madrugada cuenta para el día anterior."""
+    return (fecha - INICIO_DEL_DIA).date()
+
+
 def _dia_de_rodaje(f: Ficha) -> date:
-    return (f.fecha - INICIO_DEL_DIA).date()
+    return dia_de_rodaje(f.fecha)
 
 
 def _nombre_dia(numero: int, dia: date) -> str:

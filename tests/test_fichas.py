@@ -199,3 +199,10 @@ def test_ficha_dict_ida_y_vuelta():
     d = ficha_a_dict(f)
     import json
     assert ficha_de_dict(json.loads(json.dumps(d))) == f
+
+
+def test_fecha_bwf_fecha_y_hora_separadas():
+    f = ficha_desde_ffprobe(datos(audio(canales=1, codec="pcm_s24le"), formato="wav",
+                                  formato_tags={"date": "2026-11-09", "creation_time": "18:30:05"}),
+                            Path("D:/Sonido/ZOOM0001.WAV"), MTIME)
+    assert f.fecha == datetime(2026, 11, 9, 18, 30, 5)
