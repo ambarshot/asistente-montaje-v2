@@ -19,8 +19,178 @@
   </header>
 
   <main id="principal" class="contenido" tabindex="-1">
-    <h1>Trae el material</h1>
-    <p class="entrada">Arrastra una tarjeta o una carpeta. Solo se lee: nada se mueve ni se cambia.</p>
+
+    <div class="aviso" id="aviso" role="group" aria-labelledby="aviso-texto" tabindex="-1" hidden>
+      <p class="aviso__texto" id="aviso-texto"></p>
+      <ul class="aviso__lista" id="aviso-lista" hidden></ul>
+      <details class="aviso__detalle" id="aviso-detalle" hidden>
+        <summary>Ver detalles</summary>
+        <pre id="aviso-detalle-texto"></pre>
+      </details>
+    </div>
+
+    <!-- Vista 1: proyecto -->
+    <div class="vista" id="vista-proyecto" data-vista="proyecto">
+      <h1 tabindex="-1">Proyecto</h1>
+
+      <section class="bloque" aria-labelledby="nuevo-titulo">
+        <h2 id="nuevo-titulo">Nuevo proyecto</h2>
+        <form class="formulario" id="form-nuevo" novalidate>
+          <div class="campo">
+            <label for="nuevo-nombre">Nombre</label>
+            <input type="text" id="nuevo-nombre" name="nombre" autocomplete="off" placeholder="Corto de fin de curso">
+          </div>
+          <div class="campo">
+            <label for="nuevo-padre">Dónde se guarda</label>
+            <div class="campo__fila">
+              <input type="text" id="nuevo-padre" name="padre" autocomplete="off" spellcheck="false" placeholder="D:\Proyectos">
+              <button type="button" class="boton boton--secundario" id="nuevo-elegir" aria-label="Elegir carpeta para el proyecto…">Elegir carpeta…</button>
+            </div>
+          </div>
+          <div class="campo">
+            <label for="nuevo-tipo">Tipo de trabajo</label>
+            <select id="nuevo-tipo" name="tipo">
+              <option value="cortometraje">Cortometraje</option>
+              <option value="reel">Reel</option>
+              <option value="videoclip">Videoclip</option>
+              <option value="evento">Evento</option>
+              <option value="entrevista">Entrevista</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="nuevo-plantilla">Carpetas del proyecto</label>
+            <div class="campo__fila">
+              <select id="nuevo-plantilla" name="plantilla" aria-describedby="plantilla-vista"></select>
+              <button type="button" class="boton boton--texto" id="abrir-plantillas">Crear o editar plantillas…</button>
+            </div>
+            <pre class="arbol" id="plantilla-vista" aria-label="Así quedarán las carpetas"></pre>
+          </div>
+          <div class="acciones">
+            <button type="submit" class="boton boton--primario" id="crear-proyecto">Crear proyecto</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="bloque" aria-labelledby="abrir-titulo">
+        <h2 id="abrir-titulo">Abrir proyecto</h2>
+        <ul class="recientes" id="recientes" aria-label="Proyectos recientes"></ul>
+        <p class="nota" id="recientes-vacio" hidden>Todavía no hay proyectos recientes.</p>
+        <div class="acciones">
+          <button type="button" class="boton boton--secundario" id="abrir-otro">Abrir otro proyecto…</button>
+          <button type="button" class="boton boton--texto" data-ir="suelta">Solo crear un XML de una carpeta</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Vista 2: importar al proyecto -->
+    <div class="vista" id="vista-importar" data-vista="importar" hidden>
+      <div class="cabecera">
+        <h1 id="importar-titulo" tabindex="-1">Importar</h1>
+        <div class="acciones">
+          <button type="button" class="boton boton--texto" id="abrir-proyecto">Abrir carpeta del proyecto</button>
+          <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
+        </div>
+      </div>
+      <p class="entrada" id="importar-datos"></p>
+
+      <div class="pendiente" id="pendiente" role="group" aria-labelledby="pendiente-texto" hidden>
+        <p id="pendiente-texto">Hay una importación sin terminar. Lo ya copiado está verificado y no se repite.</p>
+        <button type="button" class="boton boton--primario" id="continuar">Continuar la importación</button>
+      </div>
+
+      <section class="zona zona--compacta" id="zona-imp" aria-labelledby="zona-imp-titulo">
+        <h2 id="zona-imp-titulo" class="zona__titulo">Suelta aquí tarjetas o carpetas</h2>
+        <p class="zona__ayuda">Puedes soltar varias a la vez. Solo se leen: nada se mueve ni se cambia.</p>
+        <button type="button" class="boton boton--secundario" id="imp-elegir">Añadir carpeta…</button>
+      </section>
+
+      <section class="bloque" id="origenes-bloque" aria-labelledby="origenes-titulo" hidden>
+        <h2 id="origenes-titulo">Material a importar</h2>
+        <ul class="origenes" id="origenes"></ul>
+
+        <fieldset class="opciones">
+          <legend>Cómo importarlo</legend>
+          <label class="opcion"><input type="radio" name="modo" value="copiar" checked> Copiar al proyecto y verificar (recomendado)</label>
+          <label class="opcion"><input type="radio" name="modo" value="donde_esta" aria-describedby="aviso-donde-esta"> Usar el material donde está, sin copiar</label>
+          <p class="aviso-suave" id="aviso-donde-esta" hidden>El XML dependerá de que no muevas ni renombres los originales ni desconectes el disco. Si lo haces, el editor no encontrará los clips.</p>
+        </fieldset>
+
+        <fieldset class="opciones" id="opciones-copia">
+          <legend>Copia de seguridad</legend>
+          <label class="opcion"><input type="checkbox" id="con-copia"> Hacer también una copia en otro disco</label>
+          <div class="campo__fila" id="copia-fila" hidden>
+            <label class="visually-hidden" for="copia-ruta">Carpeta de la copia de seguridad</label>
+            <input type="text" id="copia-ruta" autocomplete="off" spellcheck="false" placeholder="E:\Copias">
+            <button type="button" class="boton boton--secundario" id="copia-elegir" aria-label="Elegir carpeta para la copia de seguridad…">Elegir carpeta…</button>
+          </div>
+        </fieldset>
+
+        <label class="opcion"><input type="checkbox" id="con-xml" checked> Crear el XML al terminar</label>
+
+        <div class="acciones">
+          <button type="button" class="boton boton--primario" id="revisar-antes">Revisar antes de copiar</button>
+        </div>
+      </section>
+
+      <section class="resultado" id="resumen" aria-labelledby="resumen-titulo" hidden>
+        <h2 id="resumen-titulo" tabindex="-1">Esto es lo que he encontrado</h2>
+        <table class="tabla">
+          <thead><tr><th scope="col">Qué</th><th scope="col" class="num">Archivos</th></tr></thead>
+          <tbody id="resumen-filas"></tbody>
+        </table>
+        <dl class="archivos" id="resumen-datos"></dl>
+        <div class="incidencias" id="resumen-avisos" hidden>
+          <h3>Avisos</h3>
+          <ul id="resumen-avisos-lista"></ul>
+        </div>
+        <div class="incidencias" id="resumen-incidencias" hidden>
+          <h3>Cosas a revisar</h3>
+          <ul id="resumen-incidencias-lista"></ul>
+        </div>
+        <table class="tabla" id="espacio" hidden>
+          <caption class="tabla__titulo">Espacio en disco</caption>
+          <thead><tr><th scope="col">Disco</th><th scope="col" class="num">Necesita</th><th scope="col" class="num">Libre</th><th scope="col">¿Cabe?</th></tr></thead>
+          <tbody id="espacio-filas"></tbody>
+        </table>
+        <div class="acciones">
+          <button type="button" class="boton boton--primario" id="copiar" aria-describedby="copiar-razon">Copiar y verificar</button>
+          <button type="button" class="boton boton--secundario" id="cambiar">Cambiar algo</button>
+        </div>
+        <p class="nota" id="copiar-razon" hidden></p>
+      </section>
+
+      <section class="trabajo" id="trabajo-imp" aria-labelledby="trabajo-imp-titulo" hidden>
+        <h2 id="trabajo-imp-titulo">Copiando</h2>
+        <progress class="medidor" id="medidor-imp" aria-labelledby="trabajo-imp-titulo" aria-describedby="estado-imp"></progress>
+        <div class="trabajo__fila">
+          <p class="trabajo__estado" id="estado-imp"></p>
+          <button type="button" class="boton boton--secundario" id="cancelar-imp">Cancelar</button>
+        </div>
+      </section>
+
+      <section class="resultado" id="hecho" aria-labelledby="hecho-titulo" hidden>
+        <h2 id="hecho-titulo" tabindex="-1">Importación terminada</h2>
+        <p id="hecho-resumen"></p>
+        <dl class="archivos" id="hecho-archivos"></dl>
+        <div class="acciones">
+          <button type="button" class="boton boton--primario" id="ver-informe">Ver informe</button>
+          <button type="button" class="boton boton--secundario" id="abrir-xml">Abrir carpeta de los XML</button>
+          <button type="button" class="boton boton--secundario" id="otra-importacion">Importar más material</button>
+        </div>
+        <div class="incidencias" id="hecho-incidencias" hidden>
+          <h3>Cosas a revisar</h3>
+          <ul id="hecho-incidencias-lista"></ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- Vista 3: sin proyecto (lo de la Fase 2) -->
+    <div class="vista" id="vista-suelta" data-vista="suelta" hidden>
+      <div class="cabecera">
+        <h1 tabindex="-1">Trae el material</h1>
+        <button type="button" class="boton boton--texto" data-ir="proyecto">Volver a proyectos</button>
+      </div>
+      <p class="entrada">Sin proyecto: crea el XML de una carpeta sin copiar nada. Los XML van a Documentos.</p>
 
     <section class="zona" id="zona" aria-labelledby="zona-titulo">
       <h2 id="zona-titulo" class="zona__titulo">Suelta aquí una carpeta</h2>
@@ -38,13 +208,6 @@
       </form>
     </section>
 
-    <div class="aviso" id="aviso" role="group" aria-labelledby="aviso-texto" tabindex="-1" hidden>
-      <p class="aviso__texto" id="aviso-texto"></p>
-      <details class="aviso__detalle" id="aviso-detalle" hidden>
-        <summary>Ver detalles</summary>
-        <pre id="aviso-detalle-texto"></pre>
-      </details>
-    </div>
 
     <section class="elegida" id="elegida" aria-labelledby="elegida-titulo" hidden>
       <h2 id="elegida-titulo">Carpeta elegida</h2>
@@ -103,8 +266,53 @@
       </div>
     </section>
 
+    </div>
+
     <p class="visually-hidden" id="anuncio" aria-live="polite"></p>
   </main>
+
+  <dialog class="dialogo dialogo--ancho" id="plantillas" aria-labelledby="plantillas-titulo">
+    <h2 id="plantillas-titulo">Plantillas de carpetas</h2>
+    <div class="editor">
+      <div class="editor__lista">
+        <label for="plantilla-elegida">Plantilla</label>
+        <select id="plantilla-elegida" size="8"></select>
+        <p class="nota" id="plantilla-tipo"></p>
+      </div>
+      <form class="formulario editor__campos" id="form-plantilla" novalidate>
+        <div class="campo">
+          <label for="pl-nombre">Nombre</label>
+          <input type="text" id="pl-nombre" autocomplete="off">
+          <p class="campo__error" id="pl-nombre-error" hidden></p>
+        </div>
+        <p class="nota" id="pl-ayuda">Escribe la carpeta de cada tipo de archivo. Puedes usar
+          {dia} (fecha de rodaje), {camara} y {tarjeta}.</p>
+        <div class="campo"><label for="pl-video">Vídeo</label><input type="text" id="pl-video" data-clase="video" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="campo"><label for="pl-audio">Sonido</label><input type="text" id="pl-audio" data-clase="audio" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="campo"><label for="pl-foto">Fotos</label><input type="text" id="pl-foto" data-clase="foto" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="campo"><label for="pl-documento">Documentos</label><input type="text" id="pl-documento" data-clase="documento" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="campo"><label for="pl-revisar">Para revisar</label><input type="text" id="pl-revisar" data-clase="revisar" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="marcadores" role="group" aria-label="Insertar en el campo de carpeta">
+          <button type="button" class="boton boton--texto" data-marcador="{dia}">Insertar {dia}</button>
+          <button type="button" class="boton boton--texto" data-marcador="{camara}">Insertar {camara}</button>
+          <button type="button" class="boton boton--texto" data-marcador="{tarjeta}">Insertar {tarjeta}</button>
+        </div>
+        <div class="campo">
+          <label for="pl-carpetas">Carpetas que se crean siempre (una por línea)</label>
+          <textarea id="pl-carpetas" rows="3" spellcheck="false"></textarea>
+          <p class="campo__error" id="pl-carpetas-error" hidden></p>
+        </div>
+        <pre class="arbol" id="pl-vista" aria-label="Ejemplo de cómo quedan las carpetas"></pre>
+        <p class="campo__error" id="pl-errores" role="alert" hidden></p>
+      </form>
+    </div>
+    <div class="dialogo__pie">
+      <button type="button" class="boton boton--texto" id="pl-borrar">Borrar</button>
+      <button type="button" class="boton boton--secundario" id="pl-duplicar">Duplicar</button>
+      <button type="button" class="boton boton--primario" id="pl-guardar">Guardar</button>
+      <button type="button" class="boton boton--secundario" id="pl-cerrar">Cerrar</button>
+    </div>
+  </dialog>
 
   <dialog class="dialogo" id="acerca" aria-labelledby="acerca-titulo">
     <h2 id="acerca-titulo">Acerca de</h2>
