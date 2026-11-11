@@ -20,6 +20,7 @@ def ejecutar(ctx, entorno, ajustes: dict):
         return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None,
                                                 "aviso": "No hay vídeos en el proyecto: no he creado el XML."})
     ctx.comprobar_cancelado()
+    ctx.progreso(0, 1, "Escribiendo el XML…")
     entorno.avance(0, 1)
     stringouts = tuple(s for s in STRINGOUTS if ajustes.get(s, True))
     xml, fcpxml, cuantos = xml_de_fichas(entorno.fichas, entorno.nombre, destino, entorno.carpetas,

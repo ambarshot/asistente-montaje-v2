@@ -166,7 +166,7 @@ def _quien(codificador: str | None) -> str:
 
 
 def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: dict,
-                                 incidencias: list[str]) -> Path:
+                                 incidencias: list[str], fallidos: list[dict] = ()) -> Path:
     """Incidencias arriba; después, qué ha hecho cada paso y con qué, y cómo seguir en Premiere."""
     proyecto = Path(proyecto)
     con = bd.abrir_bd(proyecto)
@@ -177,8 +177,16 @@ def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: 
     partes = ["<h1>Informe de preparación</h1>",
               f"<p class=\"dato\">{escape(nombre)} · {datetime.now():%Y-%m-%d %H:%M} · "
               f"Vídeo hecho con {escape(codificador.get('texto', ''))}</p>"]
-    if incidencias:
-        partes.append("<h2>Cosas a revisar</h2>" + _lista(incidencias))
+    if fallidos:
+        partes.append(f"<h2 class=\"mal\">⚠ {_plural(len(fallidos), 'clip con error', 'clips con error')}</h2>"
+                      + _tabla(["Clip", "Paso", "Qué ha pasado", "Qué hacer"],
+                               [[f["archivo"] or "(todo el paso)", f["paso"], f["motivo"], f["consejo"]]
+                                for f in fallidos]))
+    ya = [f"«{f['archivo']}»:" for f in fallidos if f["archivo"]]
+    revisar = [t for t in incidencias if not any(t.startswith(p) for p in ya)
+               and not any(t.startswith(f"«{f['paso']}» ha fallado") for f in fallidos)]
+    if revisar:
+        partes.append("<h2>Cosas a revisar</h2>" + _lista(revisar))
     partes.append("<p class=\"ok\"><strong>El material original no se ha modificado</strong>: "
                   "los convertidos y los proxies son archivos nuevos.</p>")
 

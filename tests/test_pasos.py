@@ -67,6 +67,9 @@ def test_paso_que_revienta_no_para_los_demas(tmp_path, monkeypatch):
     resultados = ejecutar_pasos(ctx, _entorno(tmp_path), {"a": {"activo": True}, "b": {"activo": True}})
     assert resultados["b"].hechos == 1
     assert resultados["a"].errores and "A" in ctx.incidencias[0]
+    fallido = resultados["a"].datos["fallidos"][0]
+    assert fallido["archivo"] is None and fallido["paso"] == "A" and "roto" in fallido["motivo"]
+    assert "Empezar" in fallido["consejo"]
     assert {p["id"]: p["estado"] for p in ctx.estados[-1]} == {"a": "error", "b": "hecho"}
 
 

@@ -52,6 +52,10 @@
     ocultarAviso();
     history.replaceState(null, "", vista === "suelta" ? "#suelta" : location.pathname);
     if (vista === "proyecto") cargarVistaProyecto();
+    if (vista === "preparar" && window.preparar) {
+      const tipo = estado.tipos.find((x) => estado.proyecto && x.id === estado.proyecto.tipo);
+      window.preparar.entrar(estado.proyecto && { ...estado.proyecto, tipoNombre: tipo ? tipo.nombre : "" });
+    }
     if (enfocar) {
       const h1 = document.querySelector(`[data-vista="${vista}"] h1`);
       if (h1) h1.focus();
@@ -568,7 +572,10 @@
     const vista = vistaActual();
     if (vista === "suelta") { window.asistente.recibirCarpeta(lista[0], lista.length - 1); return; }
     if (vista === "importar") {
-      if (estado.trabajo) { anunciar("Espera a que termine el trabajo en marcha o cancélalo."); return; }
+      if (estado.trabajo || (window.preparar && window.preparar.ocupado())) {
+        anunciar("Espera a que termine el trabajo en marcha o cancélalo.");
+        return;
+      }
       anadirOrigenes(lista);
       return;
     }
@@ -578,7 +585,10 @@
   // ---------- Enlaces ----------
   for (const boton of document.querySelectorAll("[data-ir]")) {
     boton.addEventListener("click", () => {
-      if (estado.trabajo) { anunciar("Espera a que termine el trabajo en marcha o cancélalo."); return; }
+      if (estado.trabajo || (window.preparar && window.preparar.ocupado())) {
+        anunciar("Espera a que termine el trabajo en marcha o cancélalo.");
+        return;
+      }
       ver(boton.dataset.ir);
     });
   }

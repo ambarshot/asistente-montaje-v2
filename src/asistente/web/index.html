@@ -199,18 +199,23 @@
           <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
         </div>
       </div>
-      <p class="entrada" id="preparar-datos">Evento, 48 clips de vídeo y 6 de sonido, en D:\Bodas\Boda Ana y Luis</p>
+      <p class="entrada" id="preparar-datos"></p>
 
       <section class="resultado" id="preparado" aria-labelledby="preparado-titulo" hidden>
         <h2 id="preparado-titulo" tabindex="-1">Preparación terminada</h2>
-        <p id="preparado-resumen"></p>
-        <div class="fallidos" id="preparado-incidencias" hidden>
-          <h3 class="fallidos__titulo">Cosas a revisar</h3>
-          <ul class="aviso__lista" id="preparado-incidencias-lista"></ul>
+        <div class="fallidos" id="preparado-fallidos" hidden>
+          <h3 class="fallidos__titulo" id="preparado-fallidos-titulo"></h3>
+          <ul class="fallidos__lista" id="preparado-fallidos-lista"></ul>
         </div>
+        <p id="preparado-resumen"></p>
         <div class="acciones">
           <button type="button" class="boton boton--primario" id="ver-informe-preparar">Ver informe</button>
           <button type="button" class="boton boton--secundario" id="abrir-xml-preparar">Abrir carpeta del XML</button>
+          <button type="button" class="boton boton--texto" id="otra-vez-preparar">Preparar otra vez</button>
+        </div>
+        <div class="incidencias" id="preparado-incidencias" hidden>
+          <h3>Cosas a revisar</h3>
+          <ul id="preparado-incidencias-lista"></ul>
         </div>
         <p class="nota">Si ya has empezado a montar con el XML «rápido para empezar», no importes el «preparado»: el informe explica cómo cambiar a los convertidos sin duplicar clips.</p>
       </section>
@@ -218,51 +223,8 @@
       <section class="bloque bloque--pasos" aria-labelledby="pasos-titulo">
         <h2 id="pasos-titulo">Pasos</h2>
         <ol class="pasos" id="pasos">
-          <li class="paso" data-paso="cfr" data-estado="listo">
-            <div class="paso__fila">
-              <button type="button" class="interruptor" role="switch" aria-checked="true" aria-labelledby="paso-cfr-nombre" aria-describedby="paso-cfr-desc"><span class="interruptor__bola"></span></button>
-              <div class="paso__textos">
-                <h3 class="paso__nombre" id="paso-cfr-nombre">Convertir a fps fijos</h3>
-                <p class="paso__desc" id="paso-cfr-desc">Los clips de móvil con velocidad variable pasan a fps fijos para que el sonido no se desfase.</p>
-              </div>
-              <p class="paso__estado" id="paso-cfr-estado">Encendido</p>
-            </div>
-            <div class="paso__marcha" hidden>
-              <progress class="medidor" aria-labelledby="paso-cfr-nombre" aria-describedby="paso-cfr-avance"></progress>
-              <p class="paso__avance" id="paso-cfr-avance"></p>
-            </div>
-          </li>
-          <li class="paso" data-paso="proxies" data-estado="listo">
-            <div class="paso__fila">
-              <button type="button" class="interruptor" role="switch" aria-checked="true" aria-labelledby="paso-proxies-nombre" aria-describedby="paso-proxies-desc"><span class="interruptor__bola"></span></button>
-              <div class="paso__textos">
-                <h3 class="paso__nombre" id="paso-proxies-nombre">Proxies</h3>
-                <p class="paso__desc" id="paso-proxies-desc">Copias ligeras para montar con fluidez; en Premiere se usan con «Adjuntar proxies».</p>
-                <label class="opcion opcion--paso"><input type="checkbox" id="solo-pesados" checked> Solo clips pesados (más de 1920×1080, HEVC o 10 bits)</label>
-              </div>
-              <p class="paso__estado" id="paso-proxies-estado">Encendido</p>
-            </div>
-            <div class="paso__marcha" hidden>
-              <progress class="medidor" aria-labelledby="paso-proxies-nombre" aria-describedby="paso-proxies-avance"></progress>
-              <p class="paso__avance" id="paso-proxies-avance"></p>
-            </div>
-          </li>
-          <li class="paso" data-paso="xml" data-estado="listo">
-            <div class="paso__fila">
-              <button type="button" class="interruptor" role="switch" aria-checked="true" aria-labelledby="paso-xml-nombre" aria-describedby="paso-xml-desc"><span class="interruptor__bola"></span></button>
-              <div class="paso__textos">
-                <h3 class="paso__nombre" id="paso-xml-nombre">Crear XML</h3>
-                <p class="paso__desc" id="paso-xml-desc">XML para Premiere, DaVinci y Final Cut con los clips preparados y los stringouts.</p>
-              </div>
-              <p class="paso__estado" id="paso-xml-estado">Encendido</p>
-            </div>
-            <div class="paso__marcha" hidden>
-              <progress class="medidor" aria-labelledby="paso-xml-nombre" aria-describedby="paso-xml-avance"></progress>
-              <p class="paso__avance" id="paso-xml-avance"></p>
-            </div>
-          </li>
         </ol>
-        <p class="nota paso-previo" id="preparar-grafica">El vídeo se hará con la gráfica NVIDIA (NVENC). Si falla con algún clip, se repite con el procesador.</p>
+        <p class="nota paso-previo" id="preparar-grafica">Comprobando la gráfica…</p>
         <div class="acciones" id="preparar-acciones">
           <button type="button" class="boton boton--primario" id="empezar-preparar">Empezar</button>
           <button type="button" class="boton boton--secundario" id="cancelar-preparar" hidden>Cancelar</button>
@@ -417,5 +379,6 @@
 
   <script src="/web/app.js"></script>
   <script src="/web/proyecto.js"></script>
+  <script src="/web/preparar.js"></script>
 </body>
 </html>

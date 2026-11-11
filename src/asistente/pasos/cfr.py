@@ -131,7 +131,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
         ctx.comprobar_cancelado()
         entorno.avance(numero - 1, total)
         nombre = ficha.ruta.name
-        ctx.progreso(numero - 1, total, f"Convirtiendo a fps fijos {numero} de {total} · {nombre}")
+        ctx.progreso(numero - 1, total, f"Clip {numero} de {total}: {nombre}")
         fps = fps_destino(por_camara[ficha.camara])
         receta = {"fps": _texto_fps(fps), "version": VERSION}
         hecho = ya_hecho(entorno.con, entorno.proyecto, ficha.ruta, "cfr", receta)
@@ -196,6 +196,10 @@ def _fallo(ctx, entorno, resultado, ficha, receta, destino, mensaje, detalle) ->
     texto = f"«{ficha.ruta.name}»: no he podido convertirlo a fps fijos ({mensaje}). Se usa el original."
     ctx.incidencia(texto)
     resultado.errores.append(texto)
+    resultado.datos.setdefault("fallidos", []).append({
+        "archivo": ficha.ruta.name, "paso": "Convertir a fps fijos", "motivo": mensaje,
+        "consejo": "El XML usa el original (puede desfasarse el sonido). Comprueba si el clip se reproduce bien; "
+                   "si no, cópialo otra vez de la tarjeta y pulsa Empezar: lo ya hecho no se repite."})
     apuntar(entorno.con, entorno.proyecto, ficha.ruta, "cfr", receta, destino or ficha.ruta, None, "error",
             detalle or mensaje)
 

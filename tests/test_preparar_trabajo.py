@@ -116,3 +116,17 @@ def test_dos_a_la_vez_rechaza(tmp_path, moviles_vfr, monkeypatch):
 def test_codificador_previsto(disponibles, texto, monkeypatch):
     monkeypatch.delenv("ASISTENTE_SIN_GPU")
     assert texto in codificador_previsto(disponibles)["texto"]
+
+
+def test_errores_con_consejo_arriba(tmp_path, moviles_vfr, monkeypatch):
+    from asistente.pasos import ResultadoPaso
+    proyecto = _proyecto(tmp_path, moviles_vfr)
+    fallido = {"archivo": "ROTO.MOV", "paso": "Proxies", "motivo": "no se puede leer", "consejo": "Cópialo otra vez."}
+    monkeypatch.setattr(modulo, "ejecutar_pasos", lambda ctx, entorno, pasos: {
+        "cfr": ResultadoPaso(hechos=1), "proxies": ResultadoPaso(errores=["x"], datos={"fallidos": [fallido]})})
+    r = preparar(Ctx(), proyecto, TODO)
+    assert r["fallidos"] == [fallido]
+    r = preparar(Ctx(), proyecto, TODO)
+    informe = Path(r["informe_html"]).read_text(encoding="utf-8")
+    assert informe.index("1 clip con error") < informe.index("Convertir a fps fijos")
+    assert "Cópialo otra vez." in informe

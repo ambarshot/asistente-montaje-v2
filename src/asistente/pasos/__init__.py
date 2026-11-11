@@ -69,7 +69,10 @@ def ejecutar_pasos(ctx, entorno: Entorno, pasos: dict[str, dict]) -> dict[str, R
             registro.exception("Fallo en el paso %s", paso.id)
             texto = f"«{paso.nombre}» ha fallado y no se ha terminado ({error}). Los demás pasos siguen."
             ctx.incidencia(texto)
-            resultados[paso.id] = ResultadoPaso(errores=[texto])
+            resultados[paso.id] = ResultadoPaso(errores=[texto], datos={"fallidos": [{
+                "archivo": None, "paso": paso.nombre, "motivo": str(error),
+                "consejo": "Vuelve a pulsar Empezar: lo ya hecho no se repite. Si se repite el fallo, "
+                           "guarda el informe y pásaselo a quien te dio la app."}]})
             fila["estado"] = "error"
             publicar()
             continue

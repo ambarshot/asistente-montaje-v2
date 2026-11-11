@@ -216,3 +216,5 @@ def test_clip_danado_incidencia_y_sigue(tmp_path, muestras):
     ctx = Ctx()
     r = PASO_PROXIES.ejecutar(ctx, entorno, TODOS)
     assert r.hechos == 1 and len(r.errores) == 1 and "ROTO.MP4" in ctx.incidencias[0]
+    fallido = r.datos["fallidos"][0]
+    assert fallido["archivo"] == "ROTO.MP4" and fallido["paso"] == "Proxies" and "sin proxy" in fallido["consejo"]

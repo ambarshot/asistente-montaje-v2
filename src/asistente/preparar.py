@@ -87,11 +87,16 @@ def _preparar(ctx, proyecto: Path, pedidos: dict) -> dict:
                           carpetas=carpetas, nombre=bd.leer_dato(con, "nombre") or proyecto.name,
                           bins_vacios=tuple(plantilla_del_proyecto(con).bins_fijos()), disponibles=disponibles)
         resultados = ejecutar_pasos(ctx, entorno, ajustes)
-        informe = escribir_informe_preparacion(proyecto, resultados, codificador, ctx.incidencias)
+        informe = escribir_informe_preparacion(proyecto, resultados, codificador, ctx.incidencias,
+                                               _fallidos(resultados))
     finally:
         con.close()
     xml = resultados.get("xml")
     return {"pasos": {id_: {"hechos": r.hechos, "saltados": r.saltados, "errores": list(r.errores)}
                       for id_, r in resultados.items()},
             "xml": xml.datos.get("xml") if xml else None, "fcpxml": xml.datos.get("fcpxml") if xml else None,
-            "informe_html": str(informe), "codificador": codificador}
+            "informe_html": str(informe), "codificador": codificador, "fallidos": _fallidos(resultados)}
+
+
+def _fallidos(resultados: dict) -> list[dict]:
+    return [f for r in resultados.values() for f in r.datos.get("fallidos", [])]

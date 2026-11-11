@@ -108,7 +108,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
         ctx.comprobar_cancelado()
         entorno.avance(numero - 1, total)
         nombre = ficha.ruta.name
-        ctx.progreso(numero - 1, total, f"Proxies {numero} de {total} · {nombre}")
+        ctx.progreso(numero - 1, total, f"Clip {numero} de {total}: {nombre}")
         if ya_hecho(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta):
             resultado.saltados += 1
             continue
@@ -160,6 +160,10 @@ def _fallo(ctx, entorno, resultado, ficha, receta, mensaje, detalle) -> None:
     texto = f"«{ficha.ruta.name}»: no he podido hacer su proxy ({mensaje})."
     ctx.incidencia(texto)
     resultado.errores.append(texto)
+    resultado.datos.setdefault("fallidos", []).append({
+        "archivo": ficha.ruta.name, "paso": "Proxies", "motivo": mensaje,
+        "consejo": "Ese clip se monta sin proxy: funciona igual, solo va más lento. Si no se reproduce bien, "
+                   "cópialo otra vez de la tarjeta y pulsa Empezar."})
     apuntar(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta, ficha.ruta, None, "error", detalle or mensaje)
 
 

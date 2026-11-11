@@ -146,6 +146,9 @@ def test_clip_danado_incidencia_y_sigue(tmp_path, moviles_vfr):
     assert r.hechos == 1 and len(r.errores) == 1 and "ROTO.MOV" in r.errores[0]
     assert any("ROTO.MOV" in i for i in ctx.incidencias)
     assert not _convertido(entorno, "ROTO.MOV").exists()
+    fallido = r.datos["fallidos"][0]
+    assert fallido["archivo"] == "ROTO.MOV" and fallido["paso"] == "Convertir a fps fijos"
+    assert fallido["motivo"] and "original" in fallido["consejo"]
     assert not list(entorno.proyecto.rglob("*.parte"))
 
 
