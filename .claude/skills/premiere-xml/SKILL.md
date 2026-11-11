@@ -173,11 +173,16 @@ con `scripts\xml_bins_de_prueba.py`:
   (uuid distinto) para que Premiere no las junte.
 - **Premiere junta las secuencias vacías que se llaman igual** (probado 2026-11-11 con 9 bins
   vacíos: solo quedó EFECTOS, el primero). Por eso cada relleno se llama
-  **«(vacío) <bin>, puedes borrarla»** (si el bin se repite, «GUION 2»). Pendiente de confirmar.
+  **«(vacío) <bin>, puedes borrarla»** (si el bin se repite, «GUION 2»). **Confirmado** con
+  `scripts\xml_vacios_de_prueba.py`: salen los 9 bins vacíos de la plantilla Ficción.
 - Una secuencia vacía sale con duración 00:00:00:00 y fin de medio **23:00:00:01** aunque el
-  XML diga `<duration>1</duration>` (probado 2026-11-11): Premiere calcula la duración con lo
-  que hay dentro. Se está probando meter 1 fotograma de generador FCP7 («Slug» o «Color»)
-  con `scripts\xml_vacios_de_prueba.py`.
+  XML diga `<duration>1</duration>`: Premiere calcula la duración con lo que hay dentro.
+- Probado meter 1 fotograma de generador FCP7 (`<generatoritem>` con effectid `slug` o
+  `Color`): la secuencia sí dura 00:00:00:01 (fin 00:00:00:00), **pero Premiere crea en el
+  bin elementos sueltos «Slug» / «Color» de 12:00:00:00** y saca el aviso «Compruebe el
+  informe de resultados de conversión de FCP» con un elemento «Resultados de la conversión».
+- **Decisión de el autor (2026-11-11): secuencia de relleno VACÍA.** El 23:00:00:01 es solo
+  cosmético; no queremos «Slug»/«Color» repartidos por el proyecto. No meter generadores.
 
 ### DaVinci Resolve — sin probar
 Ni el XML FCP7 ni el FCPXML. Dudas: ¿trae las dos secuencias?, ¿los eventos del
