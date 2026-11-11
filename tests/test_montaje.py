@@ -146,9 +146,9 @@ def test_bins_segun_las_carpetas_del_proyecto():
     assert brutos.hijos[0].hijos[0].hijos[0].ficha is sony
     assert nombres_bin(sonido) == ["DIRECTO", "MUSICA"]
     relleno = sonido.hijos[1].hijos  # Premiere borra los bins vacíos: llevan una secuencia mínima
-    assert [s.nombre for s in relleno] == ["(vacío, puedes borrarla)"]
+    assert [s.nombre for s in relleno] == ["(vacío) MUSICA, puedes borrarla"]
     assert (relleno[0].fps, relleno[0].ancho, relleno[0].alto) == (Fraction(25), 3840, 2160)
-    assert [s.nombre for s in fotos.hijos] == ["(vacío, puedes borrarla)"]
+    assert [s.nombre for s in fotos.hijos] == ["(vacío) 03_FOTOS, puedes borrarla"]
     assert relleno[0].id != fotos.hijos[0].id
     assert brutos.hijos[0].hijos[0].hijos == [p.secuencias[0].items[0].clip]  # los bins con clips no
     assert sonido.hijos[0].hijos[0].hijos[0].hijos[0].ficha is zoom
@@ -157,3 +157,21 @@ def test_bins_segun_las_carpetas_del_proyecto():
 def test_secuencias_van_a_su_bin():
     p = construir_proyecto([ficha("C0001.MP4", "2026-11-10 10:00")], "Corto")
     assert p.bin_secuencias == "Secuencias"
+
+
+def test_secuencias_de_relleno_con_nombre_unico():
+    """Premiere 27.0 junta las secuencias vacías que se llaman igual y borra los demás bins (2026-11-11)."""
+    sony = ficha("C0001.MP4", "2026-11-10 10:00")
+    vacios = [("05_DOCUMENTOS", "GUION"), ("06_PROYECTOS", "GUION"), ("03_FOTOS",), ("07_EXPORTS",)]
+    p = construir_proyecto([sony], "Corto", carpetas={sony.ruta: ("01_BRUTOS",)}, bins_vacios=vacios)
+
+    def rellenos(bins):
+        for b in bins:
+            for h in b.hijos:
+                if isinstance(h, Bin):
+                    yield from rellenos([h])
+                elif not isinstance(h, Clip):
+                    yield h.nombre
+    nombres = list(rellenos(p.bins))
+    assert len(nombres) == 4 and len(set(nombres)) == 4
+    assert "(vacío) GUION, puedes borrarla" in nombres and "(vacío) GUION 2, puedes borrarla" in nombres

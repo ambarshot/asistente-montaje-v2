@@ -138,21 +138,26 @@ def _bins_por_carpetas(clips: list[Clip], carpetas: dict, vacios) -> list[Bin]:
     return raiz.hijos
 
 
-NOMBRE_RELLENO = "(vacío, puedes borrarla)"
+def nombre_relleno(nombre_bin: str) -> str:
+    return f"(vacío) {nombre_bin}, puedes borrarla"
 
 
 def _rellenar_vacios(bins: list[Bin], formato: Formato) -> None:
     """Premiere 27.0 borra los bins vacíos de un XML (probado 2026-11-11), pero conserva un bin con una
-    secuencia dentro: cada bin vacío lleva una secuencia mínima que el montador puede borrar."""
+    secuencia dentro: cada bin vacío lleva una secuencia mínima que el montador puede borrar. Cada una
+    con nombre único: Premiere junta las que se llaman igual y los demás bins se quedan vacíos."""
     numero = 0
+    usados: dict[str, int] = {}
 
     def recorrer(lista):
         nonlocal numero
         for b in lista:
             if not b.hijos:
                 numero += 1
-                b.hijos.append(Secuencia(f"relleno-{numero}", NOMBRE_RELLENO, formato.fps, formato.ancho,
-                                         formato.alto))
+                usados[b.nombre.lower()] = usados.get(b.nombre.lower(), 0) + 1
+                repetido = usados[b.nombre.lower()]
+                nombre = nombre_relleno(b.nombre if repetido == 1 else f"{b.nombre} {repetido}")
+                b.hijos.append(Secuencia(f"relleno-{numero}", nombre, formato.fps, formato.ancho, formato.alto))
             recorrer([h for h in b.hijos if isinstance(h, Bin)])
 
     recorrer(bins)

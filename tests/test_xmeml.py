@@ -226,7 +226,7 @@ def test_secuencias_dentro_del_bin_secuencias_al_final():
     assert hijos.findall("bin")[-1].find("children/sequence/name").text == "Todo el material"
     musica = hijos.findall("bin")[1].find("children/bin")
     assert musica.findtext("name") == "MUSICA"
-    assert [s.findtext("name") for s in musica.find("children")] == ["(vacío, puedes borrarla)"]
+    assert [s.findtext("name") for s in musica.find("children")] == ["(vacío) MUSICA, puedes borrarla"]
     assert Bin  # noqa
 
 
