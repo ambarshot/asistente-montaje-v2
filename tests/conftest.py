@@ -56,3 +56,68 @@ def muestras(tmp_path_factory):
         (raiz / tarjeta).mkdir()
         shutil.copy2(raiz / "h25.mp4", raiz / tarjeta / "C0001.MP4")
     return raiz
+
+
+_SONY_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<NonRealTimeMeta xmlns="urn:schemas-professionalDisc:nonRealTimeMeta:ver.2.20" lastUpdate="2026-11-10T10:00:00+01:00">
+<TargetMaterial umidRef="060A2B340101010501010D4313000000"/>
+<Duration value="50"/>
+<LtcChangeTable tcFps="25" halfStep="false">
+<LtcChange frameCount="0" value="{tc}" status="increment"/>
+<LtcChange frameCount="49" value="{tc}" status="end"/>
+</LtcChangeTable>
+<CreationDate value="{fecha}"/>
+<VideoFormat><VideoFrame videoCodec="AVC_3840_2160_HP@L51" captureFps="25p" formatFps="25p"/></VideoFormat>
+<Device manufacturer="Sony" modelName="ILME-FX3" serialNo="{serie}"/>
+</NonRealTimeMeta>
+"""
+
+
+def _clip(ffmpeg, destino, fps=25, fecha="2026-11-10T10:00:00", tono=440, extra=()):
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    _ffmpeg(ffmpeg, "-f", "lavfi", "-i", f"testsrc=size=160x90:rate={fps}:duration=2",
+            "-f", "lavfi", "-i", f"sine=frequency={tono}:duration=2:sample_rate=48000", *_X264,
+            "-metadata", f"creation_time={fecha}", *extra, str(destino))
+
+
+@pytest.fixture(scope="session")
+def rodaje(tmp_path_factory):
+    """Un rodaje «muy desordenado» de pocos KB: dos tarjetas Sony (una anidada) con el mismo
+    C0001.MP4 y series distintas, dos móviles iguales, grabadora BWF, un mp4 solo sonido,
+    un repetido, documentos, basura, un roto y un archivo sin extensión."""
+    ffmpeg = buscar_herramienta("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("No hay ffmpeg para generar muestras")
+    raiz = tmp_path_factory.mktemp("rodaje") / "Corto desordenado ñ"
+    tarjeta_a = raiz / "Tarjeta A" / "PRIVATE" / "M4ROOT"
+    _clip(ffmpeg, tarjeta_a / "CLIP" / "C0001.MP4", fecha="2026-11-10T10:00:00Z", tono=300)
+    (tarjeta_a / "CLIP" / "C0001M01.XML").write_text(
+        _SONY_XML.format(tc="00364203", fecha="2026-11-10T11:00:00+01:00", serie="1111111"), encoding="utf-8")
+    (tarjeta_a / "MEDIAPRO.XML").write_text("<MediaProfile/>", encoding="utf-8")
+    (tarjeta_a / "STATUS.BIN").write_bytes(b"\1\2\3")
+    (tarjeta_a / "THMBNL").mkdir()
+    (tarjeta_a / "THMBNL" / "C0001T01.JPG").write_bytes(b"\xff\xd8\xff")
+    tarjeta_b = raiz / "Copias" / "varias" / "Tarjeta B" / "PRIVATE" / "M4ROOT"
+    _clip(ffmpeg, tarjeta_b / "CLIP" / "C0001.MP4", fecha="2026-11-11T10:00:00Z", tono=500)
+    (tarjeta_b / "CLIP" / "C0001M01.XML").write_text(
+        _SONY_XML.format(tc="00000010", fecha="2026-11-11T11:00:00+01:00", serie="2222222"), encoding="utf-8")
+    movil = ("-metadata", "com.apple.quicktime.make=Apple", "-metadata", "com.apple.quicktime.model=iPhone 15",
+             "-movflags", "use_metadata_tags")
+    _clip(ffmpeg, raiz / "Móvil Ana" / "IMG_0001.MOV", fps=30, fecha="2026-11-10T12:00:00Z", tono=600, extra=movil)
+    (raiz / "Móvil Ana" / "IMG_0001.AAE").write_text("<plist/>", encoding="utf-8")
+    _clip(ffmpeg, raiz / "Móvil Juan" / "IMG_0001.MOV", fps=30, fecha="2026-11-10T12:30:00Z", tono=700, extra=movil)
+    (raiz / "Repetido").mkdir()
+    shutil.copy2(raiz / "Móvil Ana" / "IMG_0001.MOV", raiz / "Repetido" / "copia del móvil.MOV")
+    (raiz / "Sonido").mkdir()
+    _ffmpeg(ffmpeg, "-f", "lavfi", "-i", "sine=duration=2:sample_rate=48000", "-c:a", "pcm_s24le",
+            "-write_bext", "1", "-metadata", "encoded_by=ZOOM F6",
+            "-metadata", "coding_history=A=PCM,F=48000,W=24,M=mono,T=ZOOM F6;",
+            "-metadata", "creation_time=2026-11-10T10:00:00", str(raiz / "Sonido" / "ZOOM0001.WAV"))
+    _ffmpeg(ffmpeg, "-f", "lavfi", "-i", "sine=duration=2:sample_rate=48000", "-c:a", "aac",
+            "-metadata", "creation_time=2026-11-10T10:00:00Z", str(raiz / "Sonido" / "solo sonido.mp4"))
+    (raiz / "parte de script.xlsx").write_bytes(b"PK\3\4 hoja falsa")
+    (raiz / "Thumbs.db").write_bytes(b"x")
+    (raiz / "Móvil Ana" / "._IMG_0001.MOV").write_bytes(b"x")
+    (raiz / "notas").write_text("apuntes", encoding="utf-8")
+    (raiz / "roto.mp4").write_bytes(b"\0" * 5000)
+    return raiz

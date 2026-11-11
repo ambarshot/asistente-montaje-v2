@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from asistente.fichas import FichaNoValida, ficha_desde_ffprobe
+from asistente.fichas import FichaNoValida, ficha_a_dict, ficha_de_dict, ficha_desde_ffprobe
 from asistente.rutas import buscar_herramienta
 from asistente.sonda import sondear
 
@@ -172,3 +172,30 @@ def test_timelapse_15fps_constante():
     f = ficha_desde_ffprobe(datos(video(r_frame_rate="15/1", avg_frame_rate="15/1", nb_frames="150")),
                             Path("D:/a/b.mov"), MTIME)
     assert f.fps == Fraction(15) and f.vfr is False
+
+
+@pytest.mark.parametrize("tags, esperado", [
+    ({"encoded_by": "ZOOM F6", "coding_history": "A=PCM,T=Otro;"}, "ZOOM F6"),
+    ({"originator": "TASCAM DR-40X"}, "TASCAM DR-40X"),
+    ({"coding_history": "A=PCM,F=48000,W=24,M=mono,T=Sound Devices MixPre-6;\r\n"}, "Sound Devices MixPre-6"),
+    ({"encoder": "Lavf63.1.102"}, "Grabadora"),
+])
+def test_camara_bwf(tags, esperado):
+    f = ficha_desde_ffprobe(datos(audio(canales=1, codec="pcm_s24le"), formato_tags=tags, formato="wav"),
+                            Path("D:/Rodaje/Grabadora/ZOOM0001.WAV"), MTIME)
+    assert f.tipo == "audio" and f.camara == esperado
+
+
+def test_bwf_no_afecta_al_video():
+    f = ficha_desde_ffprobe(datos(video(), audio(), formato_tags={"encoded_by": "Lavf"}),
+                            Path("D:/Rodaje/FX3/C0001.MP4"), MTIME)
+    assert f.camara == "FX3"
+
+
+def test_ficha_dict_ida_y_vuelta():
+    f = ficha_desde_ffprobe(datos(video(r_frame_rate="30000/1001", avg_frame_rate="30000/1001", nb_frames="300",
+                                        tags={"timecode": "00:59:59;00"}), audio()),
+                            Path("D:/Año 2º/ñ & <b>/C0001.MP4"), MTIME)
+    d = ficha_a_dict(f)
+    import json
+    assert ficha_de_dict(json.loads(json.dumps(d))) == f

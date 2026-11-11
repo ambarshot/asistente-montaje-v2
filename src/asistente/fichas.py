@@ -155,6 +155,33 @@ def _camara(tags: dict, ruta: Path) -> str:
     return "Sin cámara"
 
 
+def _camara_bwf(tags: dict) -> str | None:
+    """Grabadoras (Zoom, Tascam, Sound Devices): el equipo va en los datos BWF del WAV."""
+    for clave in ("encoded_by", "originator"):
+        texto = (tags.get(clave) or "").strip()
+        if texto and not texto.startswith("Lavf"):
+            return texto
+    encontrado = re.search(r"T=([^;,\r\n]+)", tags.get("coding_history") or "")
+    return encontrado.group(1).strip() if encontrado else None
+
+
+def ficha_a_dict(f: Ficha) -> dict:
+    """Para guardar la ficha en la base de datos del proyecto (JSON)."""
+    return {"ruta": str(f.ruta), "tipo": f.tipo, "fps": str(f.fps) if f.fps is not None else None,
+            "fotogramas": f.fotogramas, "duracion": str(f.duracion), "ancho": f.ancho, "alto": f.alto,
+            "rotacion": f.rotacion, "tc_inicio": f.tc_inicio, "canales_audio": f.canales_audio,
+            "frecuencia_audio": f.frecuencia_audio, "fecha": f.fecha.isoformat(), "camara": f.camara,
+            "vfr": f.vfr}
+
+
+def ficha_de_dict(d: dict) -> Ficha:
+    return Ficha(ruta=Path(d["ruta"]), tipo=d["tipo"], fps=Fraction(d["fps"]) if d["fps"] else None,
+                 fotogramas=d["fotogramas"], duracion=Fraction(d["duracion"]), ancho=d["ancho"],
+                 alto=d["alto"], rotacion=d["rotacion"], tc_inicio=d["tc_inicio"],
+                 canales_audio=d["canales_audio"], frecuencia_audio=d["frecuencia_audio"],
+                 fecha=datetime.fromisoformat(d["fecha"]), camara=d["camara"], vfr=d["vfr"])
+
+
 def ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha:
     streams = datos.get("streams") or []
     formato = datos.get("format") or {}
@@ -177,7 +204,7 @@ def ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha:
 
     if not videos:
         return Ficha(ruta, "audio", None, 0, duracion, 0, 0, 0, None,
-                     canales, frecuencia, fecha, camara, False)
+                     canales, frecuencia, fecha, _camara_bwf(tags) or camara, False)
 
     v = videos[0]
     rotacion = _rotacion(v)
