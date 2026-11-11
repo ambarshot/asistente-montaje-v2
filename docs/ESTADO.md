@@ -1,6 +1,39 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-11 (Fase 3 CERRADA: probada por el autor con su corto)_
+_Última actualización: 2026-11-11 (Fase 4 TERMINADA: falta que el autor la pruebe en Premiere)_
+
+## Fase 4 — Preparar: qué hay (instalador 0.4.0)
+- **XML con stringouts:** además de «Todo el material», una secuencia por día y otra por
+  cámara, en «Secuencias › Por día» y «Secuencias › Por cámara». Bins vacíos con su
+  secuencia «(vacío) …, puedes borrarla» (sin «Slug» ni «Color»).
+- **Pantalla Preparar** (después de Importar, botón «Siguiente: Preparar»): cada paso con
+  su interruptor, ya puesto según el tipo de trabajo (proxies apagados en entrevista); lo
+  elegido se recuerda en el proyecto. Dice qué gráfica usará. Progreso por paso con
+  «Clip 4 de 20: … Quedan unos 6 min», Cancelar o Esc. Al acabar: errores arriba con su
+  consejo (como en Importar), cosas a revisar, Ver informe, Abrir carpeta del XML.
+- **Convertir a fps fijos:** solo clips de fps variable (móviles). Va a
+  `Convertidos\<carpeta del clip>\<mismo nombre>`, mismas pistas de audio copiadas tal cual
+  (también la espacial del iPhone), 10 bits conservados, vertical de pie. Se comprueba
+  con ffprobe (fps, duración, pistas) antes de darlo por bueno.
+- **Proxies:** lado largo 1280 con la misma forma exacta, mismos fps, fotogramas, timecode
+  y pistas (sin la espacial), H.264 + PCM, en `Proxies\…`. Por defecto solo clips pesados
+  (más de 1920×1080, HEVC o 10 bits).
+- **XML «preparado»:** solo si hay convertidos (si no, el «rápido» ya vale).
+- **Gráfica o procesador:** se prueba una vez y se recuerda (NVENC → Quick Sync → AMF →
+  CPU). Si la gráfica falla con un clip, se repite con el procesador y el informe lo dice.
+- **Lo ya hecho no se repite** (tabla `derivados`), también tras cancelar, cerrar o un
+  disco lleno («No queda espacio en …»: para sin dejar archivos a medias).
+- **Informe de preparación** en `Informes\`: errores, qué hizo cada paso y con qué, cómo
+  adjuntar proxies y cómo pasar del XML rápido a los convertidos sin duplicar clips.
+- Proyecto de prueba para Premiere: `scripts\proyecto_preparar_de_prueba.py` → crea
+  `C:\prueba\Preparar` (un 4K y un vertical de móvil con fps variable, ya preparados).
+
+## Pendiente de probar (Fase 4)
+1. «Adjuntar proxies» en Premiere 27.0 con el proyecto de prueba (4K y vertical).
+2. Vertical: Desconectar → Vincular material del original tumbado al convertido de pie, y
+   el XML «preparado» en un proyecto nuevo (¿se ve de pie?).
+3. Instalador 0.4.0 en un PC sin NVIDIA (debe decir «el procesador» y funcionar igual).
+4. Material real de iPhone (fps variable) por Importar → Preparar.
 
 ## Fase 3 — Importar de verdad: qué hay
 - **Pantalla Proyecto:** crear (nombre, dónde, tipo de trabajo, plantilla de carpetas) o
@@ -192,11 +225,12 @@ Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en edito
 ## Problemas abiertos
 - **GPL completa antes de repartir:** guardar el código fuente de x264/x265 y demás
   bibliotecas de ffmpeg junto al instalador (decisión de el autor, ver arriba).
-- XML: vídeo vertical de móvil tumbado en Premiere (fallo conocido); Premiere 26.x y
+- XML: vídeo vertical de móvil tumbado en Premiere (fallo conocido; para móviles con fps
+  variable, en teoría resuelto por el convertido de Preparar, sin confirmar); Premiere 26.x y
   DaVinci sin probar (arriba).
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).
 
 ## Siguiente paso concreto
-1. Cuando pueda: confirmar en Premiere que «(vacío, puedes borrarla)» ya no acaba en
-   23:00:00:01 y, si hay vídeo vertical de móvil, sacar `referencia-vertical-premiere.xml`.
-2. **Fase 4 — Preparar** según `docs/PLAN.md` (incluye los stringouts por día y por cámara).
+1. el autor prueba la Fase 4 (lista «Pendiente de probar (Fase 4)», arriba) y se apunta el
+   resultado aquí y en la skill `premiere-xml`.
+2. **Fase 5 — sincronizar el sonido** (audio de la grabadora bajo su cámara) según `docs/PLAN.md`.

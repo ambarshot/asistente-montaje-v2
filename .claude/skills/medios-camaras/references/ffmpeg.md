@@ -6,9 +6,15 @@ Progreso desde `out_time_us`. stderr en otro hilo. `CREATE_NO_WINDOW`, `stdin=DE
 Construye los argumentos en una función pura (`argumentos(...) -> list[str]`) y
 testéala sin ejecutar ffmpeg.
 
-## Detección de capacidades
-- NVENC: probar de verdad una vez y cachear:
-  `ffmpeg -f lavfi -i color=black:s=256x256:d=0.1 -c:v h264_nvenc -f null -`
+## Detección de capacidades (v2: `codificadores.py`)
+- La v2 usa **ffmpeg GPL** (programa aparte, nunca enlazado): `libx264` y `libx265` están.
+- Cada codificador (NVENC, Quick Sync, AMF y CPU; 8 y 10 bits) se prueba de verdad una vez
+  (0,1 s de negro) y se guarda en `codificadores.json` con la huella del ffmpeg; se repite
+  si cambia ffmpeg o pasan 30 días. `ASISTENTE_SIN_GPU=1` fuerza la CPU (tests).
+- Orden: gráfica (NVENC → QSV → AMF) y **siempre la CPU al final**. Si la gráfica falla con
+  un clip, ese clip se repite con el siguiente y el informe lo dice.
+- CPU: `libx264` para CFR de 8 bits y proxies (libx265 por CPU es demasiado lento);
+  `libx265` solo para CFR de 10 bits.
 - Decodificadores de audio disponibles: `ffmpeg -decoders`.
 
 ## Proxies (para "Adjuntar proxies" de Premiere)
@@ -16,9 +22,11 @@ Deben coincidir con el original en nombre, número de fotogramas, timecode y can
 por pista.
 - Flags: `-noautorotate -fps_mode passthrough -timecode <tc> -map_metadata -1 -f mov`.
 - Vídeo: ProRes Proxy `-c:v prores_ks -profile:v 0 -vendor apl0 -pix_fmt yuv422p10le`,
-  o `h264_nvenc -preset p4 -rc vbr -cq 28`. La v1 usaba `libx264 -crf 26` por CPU,
-  pero **no está en ffmpeg LGPL**: orden de respaldo en la skill
-  `empaquetado-windows` (QSV → AMF → ProRes Proxy).
+  o `h264_nvenc -preset p4 -rc vbr -cq 28`. Por CPU (v2): `libx264 -preset fast -crf 26`.
+- v2: lado largo 1280 con la **misma relación de aspecto exacta** y lados pares
+  (4096×2160 → 1024×540), `setsar=1`; timecode leído del propio archivo; vertical: se
+  conserva la marca de giro (`-noautorotate`). Si el clip se convirtió a fps fijos, el
+  proxy se hace **del convertido** (hay que vincular el convertido antes de adjuntarlo).
 - Audio: `pcm_s16le`. Si una pista no se puede leer → `anullsrc` con los mismos canales.
 - Fijar color con `setparams=color_primaries=…:color_trc=…:colorspace=…` (algunos
   códecs lo pierden).
@@ -28,13 +36,11 @@ por pista.
 - `-fps_mode cfr -r <fps de la mayoría de clips de esa cámara>` (29,97 → `30000/1001`).
 - GPU: `hevc_nvenc -preset p6 -tune hq -rc vbr -cq 16 -b:v 0 -maxrate 400M -bufsize 800M`.
   10 bits (`-profile:v main10 -pix_fmt p010le`) solo si el original es HDR o ya era
-  10 bits. La v1 usaba `libx265 -crf 16` por CPU, pero **no está en ffmpeg LGPL**:
-  respaldo `hevc_qsv` → `hevc_amf` → ProRes 422 HQ (ver `empaquetado-windows`).
-- Siempre `-tag:v hvc1 -c:a copy -movflags +write_colr`.
-- ProRes 422 ocupa ~25× el original frente a 1,7–2,6× con HEVC: solo como último
-  respaldo, avisando antes del espacio.
-- Muestras de test: generar con codificadores que estén en LGPL
-  (`mpeg4`, `prores_ks`) o marcar `skipif` si falta `libx264` en el ffmpeg de pruebas.
+  10 bits. Por CPU (v2): `libx264 -crf 16` (8 bits) o `libx265 -crf 16` (10 bits).
+- Siempre `-tag:v hvc1 -c:a copy -movflags +write_colr+use_metadata_tags`, `-map 0:a?`
+  (todas las pistas, también la `apac` del iPhone copiada tal cual) y `-timecode`.
+- Al recodificar, ffmpeg gira la imagen: el convertido de un vertical sale de pie
+  (1080×1920, sin marca de giro). Comprobado con `psnr` contra la imagen de pie.
 - Verificar después: duración (±1,5 fotogramas), desfase de audio, HDR y 10 bits
   conservados.
 

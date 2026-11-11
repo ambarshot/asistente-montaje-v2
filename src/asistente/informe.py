@@ -232,6 +232,10 @@ def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: 
                       + f"<li>Carpeta: {escape(str(proyecto / 'Proxies'))}</li></ul>"
                       "<h3>Cómo usarlos en Premiere (Adjuntar proxies)</h3><ol>"
                       + "".join(f"<li>{escape(p)}</li>" for p in _COMO_PROXIES) + "</ol>")
+        if cfr and cfr.sustituciones:
+            partes.append("<p>Los proxies de los clips convertidos (la tabla de «Convertir a fps fijos») se han hecho "
+                          "del convertido. Si montas con el XML «rápido», vincula esos clips al convertido antes de "
+                          "adjuntar sus proxies; si no, Premiere los rechazará.</p>")
 
     xml = resultados.get("xml")
     if xml:

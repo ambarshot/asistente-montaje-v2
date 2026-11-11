@@ -184,6 +184,26 @@ con `scripts\xml_bins_de_prueba.py`:
 - **Decisión de el autor (2026-11-11): secuencia de relleno VACÍA.** El 23:00:00:01 es solo
   cosmético; no queremos «Slug»/«Color» repartidos por el proyecto. No meter generadores.
 
+### Stringouts por día y por cámara y sub-bins (Fase 4)
+- Además de «Todo el material», `construir_proyecto(..., stringouts=STRINGOUTS)` crea una
+  secuencia por día y otra por cámara (clips seguidos, en orden de rodaje, sin hueco), en
+  sub-bins **«Secuencias › Por día»** y **«Secuencias › Por cámara»** (`Secuencia.carpeta`).
+  Cada stringout es opcional (ajustes `dia` / `camara` del paso «Crear XML»).
+- Los XML de diagnóstico ya probados se generan con `stringouts=()` para no cambiarlos.
+- el autor los probó en Premiere 27.0 durante la Fase 4 (tarea 2) con
+  `scripts\xml_stringouts_de_prueba.py`.
+
+### XML «rápido» y XML «preparado» (Fase 4)
+- Importar escribe `<Proyecto> — rápido para empezar — Premiere y DaVinci.xml`; Preparar
+  escribe `<Proyecto> — preparado — …` con los clips convertidos a fps fijos (`Convertidos\`,
+  misma carpeta y nombre que el original), **solo si hay algún convertido**.
+- Importar los dos en el mismo proyecto de Premiere **duplica los clips**. Para pasar de uno
+  a otro sin duplicar: clips afectados → Desconectar → Vincular material → `Convertidos`.
+- El convertido de un vertical de móvil sale **de pie** (1080×1920, sin marca de giro) y el
+  XML preparado lo declara así: en teoría evita el fallo del vertical tumbado. **Pendiente
+  de confirmar en Premiere** (y que «Vincular material» acepte el cambio de tamaño).
+  Proyecto de prueba: `scripts\proyecto_preparar_de_prueba.py` (4K + vertical VFR).
+
 ### DaVinci Resolve — sin probar
 Ni el XML FCP7 ni el FCPXML. Dudas: ¿trae las dos secuencias?, ¿los eventos del
 FCPXML salen como bins?, marcadores de secuencia (en FCPXML van en el clip).

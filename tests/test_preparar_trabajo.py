@@ -50,6 +50,7 @@ def test_preparar_completo_con_rodaje(tmp_path, moviles_vfr):
     assert rutas and all("Convertidos" in p.parts for p in rutas if p.suffix.upper() == ".MOV")
     informe = Path(r["informe_html"]).read_text(encoding="utf-8")
     assert "Adjuntar proxies" in informe and "Vincular material" in informe and "IMG_0001.MOV" in informe
+    assert "antes de adjuntar sus proxies" in informe
     assert r["codificador"]["texto"]
     assert [p["estado"] for p in ctx.detalles["pasos"]] == ["hecho", "hecho", "hecho"]
 
