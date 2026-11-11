@@ -9,7 +9,7 @@ import secrets
 import socket
 
 import uvicorn
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -18,10 +18,14 @@ from pydantic import BaseModel
 from asistente import __version__, acerca
 from asistente.carpetas import CarpetaNoValida, validar_carpeta
 from asistente.crear_xml import crear_xml
+from asistente import plantillas, proyecto as proyectos
+from asistente.importar import importar
+from asistente.plan_importacion import analizar
+from pathlib import Path
 from asistente.inventario import revisar_carpeta
 from asistente.rutas import ruta_recurso
 from asistente.salida import carpeta_xml
-from asistente.trabajos import GestorTrabajos
+from asistente.trabajos import ErrorParaUsuario, GestorTrabajos
 
 
 
@@ -44,6 +48,26 @@ class PeticionCarpeta(BaseModel):
 class PeticionTrabajo(BaseModel):
     tipo: str
     ruta: str = ""
+    origenes: list[str] = []
+    modo: str = "copiar"
+    copia: str = ""
+    importacion: int = 0
+    crear_xml: bool = True
+
+
+class PeticionProyecto(BaseModel):
+    padre: str = ""
+    nombre: str = ""
+    tipo: str = ""
+    plantilla: str = ""
+
+
+class PeticionAbrir(BaseModel):
+    que: str = ""
+
+
+def _plantilla_a_dict(p) -> dict:
+    return {**p.a_dict(), "de_serie": p.de_serie}
 
 
 def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
@@ -57,6 +81,22 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def exigir_clave(x_clave: str | None = Header(default=None)):
         if not x_clave or not secrets.compare_digest(x_clave, clave):
             raise HTTPException(status_code=403, detail="Clave de sesión incorrecta")
+
+    app.state.proyecto = None  # el proyecto abierto lo guarda el servidor, nunca lo dicta la página
+
+    def proyecto_abierto() -> Path:
+        if app.state.proyecto is None:
+            raise ErrorParaUsuario("Primero crea o abre un proyecto.")
+        return app.state.proyecto
+
+    @app.exception_handler(ErrorParaUsuario)
+    async def error_para_usuario(_: Request, error: ErrorParaUsuario):
+        return JSONResponse(status_code=422, content={"mensaje": error.mensaje, "detalle": error.detalle})
+
+    @app.exception_handler(plantillas.PlantillaNoValida)
+    async def plantilla_no_valida(_: Request, error: plantillas.PlantillaNoValida):
+        return JSONResponse(status_code=422, content={"mensaje": "La plantilla tiene errores.",
+                                                      "errores": error.errores, "detalle": ""})
 
     @app.exception_handler(CarpetaNoValida)
     async def carpeta_no_valida(_: Request, error: CarpetaNoValida):
@@ -81,11 +121,81 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
 
     @app.post("/api/trabajos", dependencies=[Depends(exigir_clave)])
     def lanzar(peticion: PeticionTrabajo):
+        if peticion.tipo == "analizar":
+            proyecto = proyecto_abierto()
+            if not peticion.origenes:
+                raise ErrorParaUsuario("Añade al menos una tarjeta o carpeta.")
+            origenes = [validar_carpeta(o) for o in peticion.origenes]
+            copia = validar_carpeta(peticion.copia) if peticion.copia.strip() else None
+            return {"id": gestor.lanzar("analizar", analizar, proyecto, origenes, peticion.modo, copia)}
+        if peticion.tipo == "importar":
+            return {"id": gestor.lanzar("importar", importar, proyecto_abierto(), peticion.importacion,
+                                        peticion.crear_xml)}
         funcion = TRABAJOS.get(peticion.tipo)
         if funcion is None:
             raise CarpetaNoValida("Ese trabajo no existe.", f"Tipo: {peticion.tipo}")
         ruta = validar_carpeta(peticion.ruta)
         return {"id": gestor.lanzar(peticion.tipo, funcion, ruta)}
+
+    @app.get("/api/proyectos/recientes", dependencies=[Depends(exigir_clave)])
+    def recientes():
+        return proyectos.recientes()
+
+    @app.post("/api/proyectos", dependencies=[Depends(exigir_clave)])
+    def crear(peticion: PeticionProyecto = PeticionProyecto()):
+        padre = validar_carpeta(peticion.padre)
+        plantilla = plantillas.cargar_plantillas().get(peticion.plantilla)
+        if plantilla is None:
+            raise ErrorParaUsuario("Elige una plantilla de carpetas de la lista.", peticion.plantilla)
+        if not peticion.nombre.strip():
+            raise ErrorParaUsuario("Escribe un nombre para el proyecto.")
+        ruta = proyectos.crear_proyecto(padre, peticion.nombre, peticion.tipo, plantilla)
+        return abrir(PeticionCarpeta(ruta=str(ruta)))
+
+    @app.post("/api/proyectos/abrir", dependencies=[Depends(exigir_clave)])
+    def abrir(peticion: PeticionCarpeta = PeticionCarpeta()):
+        ruta = validar_carpeta(peticion.ruta)
+        datos = proyectos.abrir_proyecto(ruta)
+        app.state.proyecto = ruta
+        proyectos.anotar_reciente(ruta)
+        return datos
+
+    @app.get("/api/plantillas", dependencies=[Depends(exigir_clave)])
+    def lista_plantillas():
+        todas = plantillas.cargar_plantillas()
+        orden = sorted(todas.values(), key=lambda p: (p.id != plantillas.PLANTILLA_POR_DEFECTO,
+                                                      not p.de_serie, p.nombre.lower()))
+        return [_plantilla_a_dict(p) for p in orden]
+
+    @app.post("/api/plantillas", dependencies=[Depends(exigir_clave)])
+    def guardar_plantilla(datos: dict = Body(default={})):
+        return _plantilla_a_dict(plantillas.guardar_plantilla(datos))
+
+    @app.delete("/api/plantillas/{id_}", dependencies=[Depends(exigir_clave)])
+    def borrar_plantilla(id_: str):
+        plantillas.borrar_plantilla(id_)
+        return {"ok": True}
+
+    @app.post("/api/abrir", dependencies=[Depends(exigir_clave)])
+    def abrir_carpeta(peticion: PeticionAbrir = PeticionAbrir()):
+        # Solo rutas que conoce el servidor (el proyecto abierto); la página no puede pedir otras.
+        if peticion.que not in ("proyecto", "xml", "informe"):
+            raise ErrorParaUsuario("No sé qué abrir.", peticion.que)
+        if app.state.proyecto is None:
+            return JSONResponse(status_code=409, content={"mensaje": "No hay ningún proyecto abierto.", "detalle": ""})
+        proyecto = app.state.proyecto
+        if peticion.que == "proyecto":
+            destino = proyecto
+        elif peticion.que == "xml":
+            destino = carpeta_xml(proyecto)
+        else:
+            informes = sorted((proyecto / "Informes").glob("*.html"), key=lambda r: r.stat().st_mtime)
+            if not informes:
+                return JSONResponse(status_code=404, content={"mensaje": "Todavía no hay ningún informe.",
+                                                              "detalle": ""})
+            destino = informes[-1]
+        abrir_en_explorador(destino)
+        return {"ok": True}
 
     @app.post("/api/abrir-salida", dependencies=[Depends(exigir_clave)])
     def abrir_salida():

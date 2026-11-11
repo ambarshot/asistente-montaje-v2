@@ -6,6 +6,7 @@ Fase 1: cada trabajo corre en un hilo y se cancela de forma cooperativa.
 
 import logging
 import threading
+import time
 import traceback
 import uuid
 
@@ -53,6 +54,7 @@ class GestorTrabajos:
         self._lock = threading.Lock()
         self._trabajos: dict[str, dict] = {}
         self._contextos: dict[str, Contexto] = {}
+        self._hilos: dict[str, threading.Thread] = {}
 
     def lanzar(self, tipo: str, funcion, *args) -> str:
         id_ = uuid.uuid4().hex[:12]
@@ -67,6 +69,8 @@ class GestorTrabajos:
         hilo = threading.Thread(
             target=self._ejecutar, args=(id_, ctx, funcion, args), daemon=True, name=f"trabajo-{tipo}"
         )
+        with self._lock:
+            self._hilos[id_] = hilo
         hilo.start()
         return id_
 
@@ -85,6 +89,19 @@ class GestorTrabajos:
             ctx._cancelar.set()
             return True
 
+    def cancelar_todos(self, espera: float = 5) -> bool:
+        """Al cerrar la app: cancela lo que esté en marcha y espera a que limpie (sus «.parte»).
+
+        Devuelve True si todo ha terminado dentro del tiempo de espera."""
+        with self._lock:
+            hilos = [h for h in self._hilos.values() if h.is_alive()]
+            for ctx in self._contextos.values():
+                ctx._cancelar.set()
+        fin = time.monotonic() + espera
+        for hilo in hilos:
+            hilo.join(max(0, fin - time.monotonic()))
+        return not any(h.is_alive() for h in hilos)
+
     # --- interno ---
     def _actualizar(self, id_: str, **campos) -> None:
         with self._lock:
@@ -98,6 +115,7 @@ class GestorTrabajos:
             for id_ in acabados[: max(0, len(acabados) - self._guardar)]:
                 del self._trabajos[id_]
                 self._contextos.pop(id_, None)
+                self._hilos.pop(id_, None)
 
     def _anadir_incidencia(self, id_: str, texto: str) -> None:
         with self._lock:

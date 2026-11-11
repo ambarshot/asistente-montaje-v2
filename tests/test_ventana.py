@@ -16,19 +16,24 @@ class VentanaFalsa:
         self.js.append(codigo)
 
 
-def test_soltar_varias_carpetas_lo_dice():
+def test_soltar_varias_carpetas_las_pasa_todas():
     v = VentanaFalsa()
-    evento = {"dataTransfer": {"files": [
-        {"pywebviewFullPath": "D:\Tarjeta A"}, {"pywebviewFullPath": "D:\Tarjeta B"},
-        {"pywebviewFullPath": "D:\Tarjeta C"}]}}
-    ventana._al_soltar(v, evento)
-    assert v.js == [f"window.asistente.recibirCarpeta({json.dumps('D:\Tarjeta A')}, 2)"]
+    rutas = ["D:\Tarjeta A", "D:\Tarjeta B", "E:\Móvil Ana"]
+    ventana._al_soltar(v, {"dataTransfer": {"files": [{"pywebviewFullPath": r} for r in rutas]}})
+    assert v.js == [f"window.asistente.recibirCarpetas({json.dumps(rutas)})"]
 
 
 def test_soltar_una_carpeta():
     v = VentanaFalsa()
     ventana._al_soltar(v, {"dataTransfer": {"files": [{"pywebviewFullPath": "D:\Año"}]}})
-    assert v.js == [f"window.asistente.recibirCarpeta({json.dumps('D:\Año')}, 0)"]
+    assert v.js == [f"window.asistente.recibirCarpetas({json.dumps(['D:\Año'])})"]
+
+
+def test_al_cerrar_cancela_y_espera(monkeypatch):
+    llamadas = []
+    gestor = type("G", (), {"cancelar_todos": lambda s, espera: llamadas.append(espera) or True})()
+    ventana._al_cerrar(gestor)
+    assert llamadas == [5]
 
 
 def test_servidor_que_no_arranca_avisa_y_no_abre_ventana(monkeypatch):

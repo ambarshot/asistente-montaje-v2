@@ -155,3 +155,94 @@ def test_abrir_salida_sin_xml_todavia(cliente, monkeypatch):
     r = cliente.post("/api/abrir-salida", json={})
     assert r.status_code == 404
     assert r.json()["mensaje"] == "Todavía no hay ningún XML guardado."
+
+
+# --- Fase 3: proyectos, plantillas e importación ---
+from pathlib import Path  # noqa: E402
+
+from asistente import servidor as modulo_servidor  # noqa: E402
+
+
+def test_sin_clave_403_rutas_nuevas(cliente):
+    for metodo, ruta in [("get", "/api/proyectos/recientes"), ("post", "/api/proyectos"),
+                         ("post", "/api/proyectos/abrir"), ("get", "/api/plantillas"),
+                         ("post", "/api/plantillas"), ("delete", "/api/plantillas/x"), ("post", "/api/abrir")]:
+        assert getattr(cliente, metodo)(ruta, headers={"X-Clave": "otra"}).status_code == 403, ruta
+
+
+def test_crear_y_abrir_proyecto(cliente, tmp_path):
+    r = cliente.post("/api/proyectos", json={"padre": str(tmp_path), "nombre": "Mi corto",
+                                             "tipo": "cortometraje", "plantilla": "ficcion"})
+    assert r.status_code == 200, r.text
+    datos = r.json()
+    assert datos["nombre"] == "Mi corto" and datos["plantilla"] == "Ficción (corto / largo)"
+    assert (tmp_path / "Mi corto" / "01_BRUTOS").is_dir()
+    assert cliente.get("/api/proyectos/recientes").json()[0]["nombre"] == "Mi corto"
+    r = cliente.post("/api/proyectos/abrir", json={"ruta": str(tmp_path / "Mi corto")})
+    assert r.status_code == 200 and r.json()["tipo"] == "cortometraje"
+    r = cliente.post("/api/proyectos/abrir", json={"ruta": str(tmp_path)})
+    assert r.status_code == 422 and "no es un proyecto" in r.json()["mensaje"]
+
+
+def test_crear_proyecto_errores(cliente, tmp_path):
+    r = cliente.post("/api/proyectos", json={"padre": str(tmp_path / "no existe"), "nombre": "P",
+                                             "tipo": "reel", "plantilla": "dia_camara"})
+    assert r.status_code == 422
+    r = cliente.post("/api/proyectos", json={"padre": str(tmp_path), "nombre": "P", "tipo": "reel",
+                                             "plantilla": "no-existe"})
+    assert r.status_code == 422 and "plantilla" in r.json()["mensaje"]
+
+
+def test_plantillas_api(cliente):
+    lista = cliente.get("/api/plantillas").json()
+    assert {p["id"] for p in lista} >= {"dia_camara", "ficcion"} and lista[0]["id"] == "dia_camara"
+    assert all("de_serie" in p and "destinos" in p for p in lista)
+    r = cliente.post("/api/plantillas", json={"nombre": "", "destinos": {"video": "/x"}})
+    assert r.status_code == 422 and len(r.json()["errores"]) >= 2
+    r = cliente.post("/api/plantillas", json={"nombre": "Mía", "destinos": {"video": "BRUTOS/{camara}"}})
+    assert r.status_code == 200
+    id_ = r.json()["id"]
+    assert cliente.delete(f"/api/plantillas/{id_}").status_code == 200
+    assert cliente.delete("/api/plantillas/dia_camara").status_code == 422
+
+
+def test_analizar_e_importar_de_principio_a_fin(cliente, rodaje, tmp_path):
+    cliente.post("/api/proyectos", json={"padre": str(tmp_path), "nombre": "Corto", "tipo": "cortometraje",
+                                         "plantilla": "dia_camara"})
+    r = cliente.post("/api/trabajos", json={"tipo": "analizar", "origenes": [str(rodaje / "Tarjeta A")],
+                                            "modo": "copiar"})
+    assert r.status_code == 200, r.text
+    analisis = esperar_fin(cliente, r.json()["id"])
+    assert analisis["estado"] == "terminado", analisis
+    plan = analisis["resultado"]
+    assert plan["videos"] == 1 and plan["espacio"][0]["suficiente"]
+    r = cliente.post("/api/trabajos", json={"tipo": "importar", "importacion": plan["importacion"]})
+    fin = esperar_fin(cliente, r.json()["id"])
+    assert fin["estado"] == "terminado", fin
+    assert Path(fin["resultado"]["xml"]).parent == tmp_path / "Corto" / "XML"
+
+
+def test_analizar_sin_proyecto_abierto(cliente, rodaje):
+    r = cliente.post("/api/trabajos", json={"tipo": "analizar", "origenes": [str(rodaje)], "modo": "copiar"})
+    assert r.status_code == 422 and "proyecto" in r.json()["mensaje"]
+
+
+def test_analizar_origen_que_no_existe(cliente, tmp_path):
+    cliente.post("/api/proyectos", json={"padre": str(tmp_path), "nombre": "P", "tipo": "reel",
+                                         "plantilla": "dia_camara"})
+    r = cliente.post("/api/trabajos", json={"tipo": "analizar", "origenes": [str(tmp_path / "nada")]})
+    assert r.status_code == 422
+
+
+def test_abrir_no_acepta_rutas_de_la_pagina(cliente, tmp_path, monkeypatch):
+    abiertas = []
+    monkeypatch.setattr(modulo_servidor, "abrir_en_explorador", abiertas.append)
+    assert cliente.post("/api/abrir", json={"que": "proyecto"}).status_code == 409  # sin proyecto
+    cliente.post("/api/proyectos", json={"padre": str(tmp_path), "nombre": "P", "tipo": "reel",
+                                         "plantilla": "dia_camara"})
+    r = cliente.post("/api/abrir", json={"que": "proyecto", "ruta": "C:/Windows"})
+    assert r.status_code == 200 and abiertas == [tmp_path / "P"]
+    assert cliente.post("/api/abrir", json={"que": "C:/Windows"}).status_code == 422
+    assert cliente.post("/api/abrir", json={"que": "informe"}).status_code == 404  # aún no hay informes
+    cliente.post("/api/abrir", json={"que": "xml"})
+    assert abiertas[-1] == tmp_path / "P" / "XML"

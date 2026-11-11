@@ -105,3 +105,28 @@ def test_error_para_el_usuario_conserva_su_mensaje():
     assert info["estado"] == "error"
     assert info["error"] == {"mensaje": "No he encontrado vídeos en esta carpeta.", "detalle": "0 vídeos"}
     assert info["texto"] == "No he encontrado vídeos en esta carpeta."
+
+
+def test_cancelar_todos_espera_a_que_acaben():
+    import threading
+    from asistente.trabajos import GestorTrabajos
+    gestor, limpiado = GestorTrabajos(), threading.Event()
+
+    def largo(ctx):
+        try:
+            while True:
+                ctx.comprobar_cancelado()
+                time.sleep(0.01)
+        finally:
+            time.sleep(0.1)  # p. ej. borrando sus .parte
+            limpiado.set()
+
+    id_ = gestor.lanzar("largo", largo)
+    time.sleep(0.05)
+    assert gestor.cancelar_todos(espera=5) is True
+    assert limpiado.is_set() and gestor.obtener(id_)["estado"] == "cancelado"
+
+
+def test_cancelar_todos_sin_trabajos():
+    from asistente.trabajos import GestorTrabajos
+    assert GestorTrabajos().cancelar_todos(espera=1) is True

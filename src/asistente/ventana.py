@@ -39,10 +39,16 @@ def _al_soltar(ventana, evento) -> None:
     rutas = [a.get("pywebviewFullPath") for a in archivos if a.get("pywebviewFullPath")]
     registro.info("Soltados %d elementos, %d con ruta", len(archivos), len(rutas))
     if rutas:
-        # El segundo dato es cuántas se han quedado fuera, para decírselo al usuario.
-        ventana.evaluate_js(f"window.asistente.recibirCarpeta({json.dumps(rutas[0])}, {len(rutas) - 1})")
+        ventana.evaluate_js(f"window.asistente.recibirCarpetas({json.dumps(rutas)})")
     else:
         ventana.evaluate_js("window.asistente.soltadoSinRuta()")
+
+
+def _al_cerrar(gestor) -> None:
+    """Cerrar con una copia en marcha: se cancela y se espera a que borre sus «.parte».
+    La importación queda «cancelada» y se puede continuar al volver a abrir el proyecto."""
+    if not gestor.cancelar_todos(espera=5):
+        registro.warning("Algún trabajo no ha terminado de limpiar al cerrar")
 
 
 def _preparar_soltar(ventana) -> None:
@@ -78,7 +84,8 @@ def main() -> None:
 
     clave = secrets.token_urlsafe(32)
     puerto = puerto_libre()
-    servidor = uvicorn.Server(config_servidor(crear_app(clave, GestorTrabajos()), puerto))
+    gestor = GestorTrabajos()
+    servidor = uvicorn.Server(config_servidor(crear_app(clave, gestor), puerto))
     hilo = threading.Thread(target=servidor.run, daemon=True, name="servidor")
     hilo.start()
     if not esperar_servidor(servidor, hilo):
@@ -98,6 +105,7 @@ def main() -> None:
     )
     api._ventana = ventana
     ventana.events.loaded += lambda: _preparar_soltar(ventana)
+    ventana.events.closing += lambda: _al_cerrar(gestor)
     try:
         webview.start(gui="edgechromium", private_mode=True,
                       storage_path=str(carpeta_datos() / "webview"))
