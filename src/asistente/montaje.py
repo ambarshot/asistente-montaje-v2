@@ -45,6 +45,14 @@ class Item:
     marcadores: list[Marcador] = field(default_factory=list)
 
 
+@dataclass
+class Pista:
+    """Una pista de la secuencia: sus clips de vídeo (con su audio debajo) o de solo audio."""
+    nombre: str
+    items: list[Item] = field(default_factory=list)
+    audio_activo: bool = True   # False: el audio está en la secuencia pero no suena
+
+
 @dataclass(frozen=True)
 class Formato:
     ancho: int
@@ -62,10 +70,28 @@ class Secuencia:
     items: list[Item] = field(default_factory=list)   # vídeo, con su audio enlazado si lo tiene
     marcadores: list[Marcador] = field(default_factory=list)
     carpeta: tuple[str, ...] = ()   # sub-bin dentro del bin de secuencias
+    pistas: list[Pista] = field(default_factory=list)   # varias pistas (Fase 5); vacío = solo `items`
+
+    def todas_las_pistas(self) -> list[Pista]:
+        if self.pistas:
+            return self.pistas
+        return [Pista("", self.items)] if self.items else []
 
     @property
     def duracion(self) -> int:
-        return max((i.inicio + i.salida - i.entrada for i in self.items), default=0)
+        return max((i.inicio + i.salida - i.entrada for p in self.todas_las_pistas() for i in p.items),
+                   default=0)
+
+
+def canales_de(ficha: Ficha) -> list[tuple[int, int, str]]:
+    """Las pistas de la secuencia que ocupa el audio de un clip: (pista del archivo, canal, tipo).
+    Una pista mono → 1; estéreo → la pareja; de más de 2 canales → un mono por canal."""
+    pistas = ficha.pistas_audio or ((ficha.canales_audio,) if ficha.canales_audio else ())
+    canales = []
+    for numero, cuantos in enumerate(pistas, start=1):
+        tipo = "stereo" if cuantos == 2 else "mono"
+        canales += [(numero, canal, tipo) for canal in range(1, cuantos + 1)]
+    return canales
 
 
 @dataclass
