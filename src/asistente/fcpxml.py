@@ -77,7 +77,8 @@ class _Escritor:
             atributos["hasVideo"] = "0"
         atributos.update(start=_t(inicio), duration=_t(duracion))
         if f.canales_audio:
-            atributos.update(hasAudio="1", audioSources="1", audioChannels=str(f.canales_audio),
+            atributos.update(hasAudio="1", audioSources=str(len(f.pistas_audio) or 1),
+                             audioChannels=str(sum(f.pistas_audio) or f.canales_audio),
                              audioRate=str(f.frecuencia_audio or 48000))
         else:
             atributos["hasAudio"] = "0"
@@ -118,14 +119,43 @@ class _Escritor:
             duration=_t(s.duracion * paso), tcStart="0s", tcFormat="DF" if es_drop(s.fps) else "NDF",
             audioLayout="stereo", audioRate="48k")
         spine = ET.SubElement(secuencia, "spine")
-        for item in s.items:
+
+        def colocar(padre, item, **extra):
             f = item.clip.ficha
             ref = self._asset(item.clip)
             inicio_origen = self.inicio_asset[f.ruta] + item.entrada * paso
-            e = ET.SubElement(spine, "asset-clip", ref=ref, name=item.clip.nombre,
-                              offset=_t(item.inicio * paso), start=_t(inicio_origen),
-                              duration=_t((item.salida - item.entrada) * paso),
-                              tcFormat="DF" if _drop_del_clip(f) else "NDF")
+            return ET.SubElement(padre, "asset-clip", ref=ref, name=item.clip.nombre, **extra,
+                                 offset=_t(item.inicio * paso), start=_t(inicio_origen),
+                                 duration=_t((item.salida - item.entrada) * paso),
+                                 tcFormat="DF" if _drop_del_clip(f) else "NDF")
+
+        if s.pistas:
+            # Varias pistas: un hueco que dura toda la secuencia y cada clip conectado a él en su «lane»
+            # (vídeo hacia arriba; lo de solo audio, hacia abajo). Los marcadores de secuencia, en el hueco.
+            hueco = ET.SubElement(spine, "gap", name="Pistas", offset="0s", start="0s",
+                                  duration=_t(max(s.duracion, 1) * paso))
+            arriba = abajo = 0
+            for pista in s.pistas:
+                if any(i.clip.ficha.tipo == "video" for i in pista.items):
+                    arriba += 1
+                    lane = arriba
+                else:
+                    abajo -= 1
+                    lane = abajo
+                for item in pista.items:
+                    e = colocar(hueco, item, lane=str(lane))
+                    for m in item.marcadores:
+                        largo = (m.salida - m.entrada) if m.salida > m.entrada else 1
+                        self._marcador(e, self.inicio_asset[item.clip.ficha.ruta] + (item.entrada + m.entrada) * paso,
+                                       largo * paso, m)
+            for m in s.marcadores:
+                largo = (m.salida - m.entrada) if m.salida > m.entrada else 1
+                self._marcador(hueco, m.entrada * paso, largo * paso, m)
+            return
+
+        for item in s.items:
+            f = item.clip.ficha
+            e = colocar(spine, item)
             marcas = [(item.entrada + m.entrada, m) for m in item.marcadores]
             fin = item.inicio + item.salida - item.entrada
             # FCPXML no tiene marcadores de secuencia: van en el clip que hay en ese instante.

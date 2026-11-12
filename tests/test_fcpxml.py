@@ -104,3 +104,43 @@ def test_fcpxml_varias_secuencias():
     nombres = [p.get("name") for p in evento.findall("project")]
     assert nombres == ["Todo el material", "Día 1 — 10 nov 2026", "Día 2 — 11 nov 2026",
                        "Apple iPhone 16", "Sony ILME-FX3"]
+
+
+# --- Varias pistas (Fase 5): las pistas extra van como clips conectados con «lane» ---
+
+def _multipista():
+    from asistente.montaje import Item, Pista
+    from test_xmeml_multipista import clip, proyecto
+    a, b = clip("A001.MP4"), clip("B001.MP4", pistas=(4,), camara="Cámara B")
+    zoom = clip("ZOOM0001.WAV", tipo="audio", fotogramas=900, camara="ZOOM F3")
+    p = proyecto(Pista("Cámara A", [Item(a, 0, 0, 250)]), Pista("Cámara B", [Item(b, 30, 10, 210)]),
+                 Pista("Grabadora", [Item(zoom, 0, 0, 900)]))
+    p.secuencias[0].marcadores.append(Marcador("Beat", entrada=500))
+    return ET.fromstring(escribir_fcpxml(p))
+
+
+def test_fcpxml_lanes():
+    raiz = _multipista()
+    spine = raiz.find(".//sequence/spine")
+    assert [e.tag for e in spine] == ["gap"]
+    hueco = spine[0]
+    assert segundos(hueco.get("duration")) == 36 and hueco.get("offset") == "0s"
+    clips = {c.get("name"): c for c in hueco.findall("asset-clip")}
+    assert {n: c.get("lane") for n, c in clips.items()} == {"A001.MP4": "1", "B001.MP4": "2", "ZOOM0001.WAV": "-1"}
+    de_b = clips["B001.MP4"]
+    assert segundos(de_b.get("offset")) == Fraction(30, 25)
+    assert segundos(de_b.get("start")) == Fraction(10, 25)
+    assert segundos(de_b.get("duration")) == 8
+
+
+def test_fcpxml_marcadores_de_secuencia_en_el_hueco():
+    hueco = _multipista().find(".//sequence/spine/gap")
+    marcas = hueco.findall("marker")
+    assert [(m.get("value"), segundos(m.get("start"))) for m in marcas] == [("Beat", 20)]
+    assert [e.tag for e in hueco][-1] == "marker"   # los marcadores, después de los clips
+
+
+def test_fcpxml_asset_con_todos_sus_canales():
+    raiz = _multipista()
+    asset = next(a for a in raiz.iter("asset") if a.get("name") == "B001.MP4")
+    assert asset.get("audioChannels") == "4"

@@ -12,7 +12,7 @@ from fractions import Fraction
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-from asistente.montaje import Bin, Clip, Item, Marcador, Proyecto, Secuencia
+from asistente.montaje import Bin, Clip, Item, Marcador, Pista, Proyecto, Secuencia, canales_de
 from asistente.tiempo import (base_y_ntsc, fotogramas_a_tc, fotogramas_completos, segundos_a_fotogramas,
                               tc_a_fotogramas, tc_es_drop)
 
@@ -78,19 +78,43 @@ def _cerrar_pista(pista, canal_salida: int | None = None):
         _sub(pista, "outputchannelindex", canal_salida)
 
 
-def _pistas_audio(padre) -> list:
-    """Una pista estéreo, escrita como Premiere: dos pistas, una por canal."""
-    return [_sub(padre, "track", premiereTrackType="Stereo", currentExplodedTrackIndex=str(n),
-                 totalExplodedTrackCount="2") for n in (0, 1)]
+ESTEREO = ("stereo", "stereo")
 
 
-def _canales_de(clip: Clip) -> int:
-    """Pistas de audio que ocupa el clip: 0 (mudo), 1 (mono) o 2 (estéreo; lo demás se trata así)."""
-    return min(clip.ficha.canales_audio, 2)
+def _pistas_audio(padre, tipos=ESTEREO) -> list[tuple]:
+    """Las pistas de audio, escritas como Premiere: una pareja estéreo son dos pistas (una por canal)
+    y cada canal suelto es una pista mono. Devuelve (pista, canal de salida) de cada una."""
+    pistas, n = [], 0
+    while n < len(tipos):
+        if tuple(tipos[n:n + 2]) == ESTEREO:
+            pistas += [(_sub(padre, "track", premiereTrackType="Stereo", currentExplodedTrackIndex=str(k),
+                             totalExplodedTrackCount="2"), k + 1) for k in (0, 1)]
+            n += 2
+        else:
+            pistas.append((_sub(padre, "track", premiereTrackType="Mono", currentExplodedTrackIndex="0",
+                                totalExplodedTrackCount="1"), n % 2 + 1))
+            n += 1
+    return pistas
 
 
-def _tipo_canal(clip: Clip) -> str:
-    return "mono" if _canales_de(clip) == 1 else "stereo"
+def _tipos_de(ficha) -> list[str]:
+    """Tipo de cada pista de la secuencia que ocupa el audio del clip (ver `montaje.canales_de`)."""
+    return [tipo for _, _, tipo in canales_de(ficha)]
+
+
+def _es_sencillo(ficha) -> bool:
+    """Una sola pista de audio mono o estéreo (o ninguna): la forma de siempre, ya probada en Premiere."""
+    return len(canales_de(ficha)) <= 2 and len(ficha.pistas_audio) <= 1
+
+
+def _tipos_de_pista(pista: Pista, minimo: bool) -> list[str]:
+    """Pistas de audio que necesita una pista del modelo. `minimo`: la pareja estéreo aunque no haya audio."""
+    por_item = [_tipos_de(i.clip.ficha) for i in pista.items]
+    cuantas = max((len(tipos) for tipos in por_item), default=0)
+    if cuantas <= 2 and all(_es_sencillo(i.clip.ficha) for i in pista.items):
+        return list(ESTEREO) if cuantas or minimo else []
+    return ["stereo" if all(tipos[k] == "stereo" for tipos in por_item if len(tipos) > k) else "mono"
+            for k in range(cuantas)]
 
 
 def _pista_origen(item, indice: int):
@@ -157,12 +181,28 @@ class _Escritor:
             _sub(sc, "anamorphic", "FALSE")
             _sub(sc, "pixelaspectratio", "square")
             _sub(sc, "fielddominance", "none")
-        if f.canales_audio:
+        def bloque_audio(canales: int, canal_origen: int | None = None):
             audio = _sub(media, "audio")
             sc = _sub(audio, "samplecharacteristics")
             _sub(sc, "depth", 16)
             _sub(sc, "samplerate", f.frecuencia_audio or 48000)
-            _sub(audio, "channelcount", f.canales_audio)
+            _sub(audio, "channelcount", canales)
+            if canal_origen is not None:
+                _sub(_sub(audio, "audiochannel"), "sourcechannel", canal_origen)
+
+        if _es_sencillo(f):
+            if f.canales_audio:
+                bloque_audio(f.canales_audio)
+        else:   # varias pistas o más de 2 canales: la pareja estéreo junta y cada canal suelto por separado
+            canal = 0
+            for cuantos in f.pistas_audio or (f.canales_audio,):
+                if cuantos == 2:
+                    bloque_audio(2)
+                    canal += 2
+                else:
+                    for _ in range(cuantos):
+                        canal += 1
+                        bloque_audio(1, canal)
 
     # --- bins y clips ---
     def _bin(self, padre, b: Bin):
@@ -210,12 +250,19 @@ class _Escritor:
             pista = _sub(_sub(media, "video"), "track")
             interno(pista, "v")
             _cerrar_pista(pista)
-        if f.canales_audio:
+        tipos = _tipos_de(f)
+        if tipos:
             audio = _sub(media, "audio")
-            for indice, pista in enumerate(_pistas_audio(audio), start=1):
-                if indice <= _canales_de(clip):
-                    _pista_origen(interno(pista, f"a{indice}", premiereChannelType=_tipo_canal(clip)), indice)
-                _cerrar_pista(pista, indice)
+            if _es_sencillo(f):
+                tipo = "mono" if len(tipos) == 1 else "stereo"
+                for indice, (pista, salida) in enumerate(_pistas_audio(audio), start=1):
+                    if indice <= len(tipos):
+                        _pista_origen(interno(pista, f"a{indice}", premiereChannelType=tipo), indice)
+                    _cerrar_pista(pista, salida)
+            else:
+                for indice, ((pista, salida), tipo) in enumerate(zip(_pistas_audio(audio, tipos), tipos), start=1):
+                    _pista_origen(interno(pista, f"a{indice}", premiereChannelType=tipo), indice)
+                    _cerrar_pista(pista, salida)
         for m in clip.marcadores:
             _marcador(e, m)
 
@@ -223,7 +270,8 @@ class _Escritor:
     def _uuid(self, s: Secuencia) -> str:
         """Estable: la misma secuencia con los mismos clips da siempre el mismo uuid."""
         huella = "|".join([self.p.nombre, s.id, s.nombre, str(s.fps), f"{s.ancho}x{s.alto}",
-                           *(f"{i.clip.ficha.ruta}:{i.inicio}:{i.entrada}:{i.salida}" for i in s.items)])
+                           *(f"{i.clip.ficha.ruta}:{i.inicio}:{i.entrada}:{i.salida}"
+                             for p in s.todas_las_pistas() for i in p.items)])
         return str(uuid.uuid5(_ESPACIO_UUID, huella))
 
     def _formato(self, padre, s: Secuencia):
@@ -235,13 +283,13 @@ class _Escritor:
         _sub(sc, "pixelaspectratio", "square")
         _sub(sc, "fielddominance", "none")
 
-    def _clipitem(self, pista, s: Secuencia, item: Item, id_: str, **atributos):
+    def _clipitem(self, pista, s: Secuencia, item: Item, id_: str, activo: bool = True, **atributos):
         clip = item.clip
         f = clip.ficha
         e = _sub(pista, "clipitem", id=id_, **atributos)
         _sub(e, "masterclipid", self._id_maestro(clip))
         _sub(e, "name", clip.nombre)
-        _sub(e, "enabled", "TRUE")
+        _sub(e, "enabled", "TRUE" if activo else "FALSE")
         _sub(e, "duration", f.fotogramas if f.fps == s.fps else fotogramas_completos(f.duracion, s.fps))
         _rate(e, s.fps)
         _sub(e, "start", item.inicio)
@@ -264,7 +312,12 @@ class _Escritor:
         media = _sub(e, "media")
         video = _sub(media, "video")
         self._formato(video, s)
-        pista_v = _sub(video, "track")
+        # Sin `pistas` (secuencias de las Fases 2–4): una pista de vídeo y su pareja estéreo, haya o no clips.
+        pistas = s.todas_las_pistas() or [Pista("")]
+        con_video = [any(i.clip.ficha.tipo == "video" for i in p.items) for p in pistas]
+        if not any(con_video):
+            con_video[0] = True
+        pistas_v = [_sub(video, "track") if tiene else None for tiene in con_video]
         audio = _sub(media, "audio")
         _sub(audio, "numOutputChannels", 2)
         sc = _sub(_sub(audio, "format"), "samplecharacteristics")
@@ -277,35 +330,54 @@ class _Escritor:
             _sub(grupo, "numchannels", 1)
             _sub(grupo, "downmix", 0)
             _sub(_sub(grupo, "channel"), "index", canal)
-        pistas_a = _pistas_audio(audio)
-        cuenta_audio = [0, 0]
+        tipos_a = [_tipos_de_pista(p, minimo=not s.pistas) for p in pistas]
+        if not any(tipos_a):
+            tipos_a[0] = list(ESTEREO)
+        pistas_a = [_pistas_audio(audio, tipos) for tipos in tipos_a]
+        numero_v = {n: sum(1 for t in con_video[:n + 1] if t) for n, tiene in enumerate(con_video) if tiene}
+        primera_a = [sum(len(x) for x in pistas_a[:n]) for n in range(len(pistas))]
+        cuenta: dict[tuple, int] = {}
 
-        for posicion, item in enumerate(s.items, start=1):
-            self.contador_items += 1
-            miembros = [(self._clipitem(pista_v, s, item, f"clipitem-{self.contador_items}"),
-                         "video", 1, posicion)]
-            for m in item.marcadores:
-                _marcador(miembros[0][0], m)
-            for canal in range(_canales_de(item.clip)):
-                self.contador_items += 1
-                cuenta_audio[canal] += 1
-                a = self._clipitem(pistas_a[canal], s, item, f"clipitem-{self.contador_items}",
-                                   premiereChannelType=_tipo_canal(item.clip))
-                _pista_origen(a, canal + 1)
-                miembros.append((a, "audio", canal + 1, cuenta_audio[canal]))
-            if len(miembros) > 1:
-                for destino, *_ in miembros:
-                    for elemento, tipo, pista, indice in miembros:
-                        enlace = _sub(destino, "link")
-                        _sub(enlace, "linkclipref", elemento.get("id"))
-                        _sub(enlace, "mediatype", tipo)
-                        _sub(enlace, "trackindex", pista)
-                        _sub(enlace, "clipindex", indice)
-                        if tipo == "audio":
-                            _sub(enlace, "groupindex", 1)
-        _cerrar_pista(pista_v)
-        for canal, pista in enumerate(pistas_a, start=1):
-            _cerrar_pista(pista, canal)
+        def siguiente(tipo: str, numero: int) -> int:
+            cuenta[tipo, numero] = cuenta.get((tipo, numero), 0) + 1
+            return cuenta[tipo, numero]
+
+        for n, pista in enumerate(pistas):
+            for item in pista.items:
+                miembros = []
+                if item.clip.ficha.tipo == "video":
+                    self.contador_items += 1
+                    miembros.append((self._clipitem(pistas_v[n], s, item, f"clipitem-{self.contador_items}"),
+                                     "video", numero_v[n], siguiente("video", numero_v[n])))
+                tipos = _tipos_de(item.clip.ficha)
+                if len(tipos) == 2 and tipos_a[n] == list(ESTEREO):
+                    tipos = list(ESTEREO)   # p. ej. dos pistas mono del archivo sobre una pareja estéreo
+                for canal, tipo in enumerate(tipos):
+                    self.contador_items += 1
+                    numero = primera_a[n] + canal + 1
+                    a = self._clipitem(pistas_a[n][canal][0], s, item, f"clipitem-{self.contador_items}",
+                                       activo=pista.audio_activo, premiereChannelType=tipo)
+                    _pista_origen(a, canal + 1)
+                    miembros.append((a, "audio", numero, siguiente("audio", numero)))
+                if miembros:
+                    for m in item.marcadores:
+                        _marcador(miembros[0][0], m)
+                if len(miembros) > 1:
+                    for destino, *_ in miembros:
+                        for elemento, tipo, numero, indice in miembros:
+                            enlace = _sub(destino, "link")
+                            _sub(enlace, "linkclipref", elemento.get("id"))
+                            _sub(enlace, "mediatype", tipo)
+                            _sub(enlace, "trackindex", numero)
+                            _sub(enlace, "clipindex", indice)
+                            if tipo == "audio":
+                                _sub(enlace, "groupindex", 1)
+        for pista_v in pistas_v:
+            if pista_v is not None:
+                _cerrar_pista(pista_v)
+        for grupo in pistas_a:
+            for pista, salida in grupo:
+                _cerrar_pista(pista, salida)
         _timecode(e, s.fps, None)
         for m in s.marcadores:
             _marcador(e, m)
