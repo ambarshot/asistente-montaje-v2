@@ -174,7 +174,8 @@ def test_usa_el_convertido_si_existe(tmp_path, muestras):
     entorno.carpetas[convertido] = CARPETA
     PASO_PROXIES.ejecutar(Ctx(), entorno, TODOS)
     fila = entorno.con.execute("SELECT origen, salida FROM derivados WHERE paso = 'proxy'").fetchone()
-    assert tuple(fila) == (str(convertido), "Proxies/01_BRUTOS/2026-11-10/Sony ILME-FX3/h25.mov")
+    assert tuple(fila) == ("Convertidos/01_BRUTOS/2026-11-10/Sony ILME-FX3/h25.mp4",
+                           "Proxies/01_BRUTOS/2026-11-10/Sony ILME-FX3/h25.mov")
 
 
 def test_segunda_vez_lo_salta(tmp_path, muestras):
@@ -218,3 +219,35 @@ def test_clip_danado_incidencia_y_sigue(tmp_path, muestras):
     assert r.hechos == 1 and len(r.errores) == 1 and "ROTO.MP4" in ctx.incidencias[0]
     fallido = r.datos["fallidos"][0]
     assert fallido["archivo"] == "ROTO.MP4" and fallido["paso"] == "Proxies" and "sin proxy" in fallido["consejo"]
+
+
+def test_mismo_nombre_en_el_bin_no_se_pisan(tmp_path, muestras):
+    """«X.MP4» y «X.MOV» (o dos C0001 de tarjetas usadas donde están) en el mismo bin."""
+    entorno = _entorno(tmp_path, muestras, ["h25.mp4"])
+    otro = entorno.proyecto.joinpath(*CARPETA, "h25.mov")
+    shutil.copy2(muestras / "n2997.mov", otro)
+    entorno.fichas.append(ficha_desde_ffprobe(sondear(otro, entorno.ffprobe), otro, otro.stat().st_mtime))
+    entorno.carpetas[otro] = CARPETA
+    ctx = Ctx()
+    r = PASO_PROXIES.ejecutar(ctx, entorno, TODOS)
+    assert (r.hechos, r.errores) == (2, [])
+    hechos = sorted(p.name for p in entorno.proyecto.joinpath("Proxies", *CARPETA).iterdir())
+    assert hechos == ["h25 (2).mov", "h25.mov"]
+    assert any("h25 (2).mov" in i and "a mano" in i for i in ctx.incidencias)
+    r = PASO_PROXIES.ejecutar(Ctx(), entorno, TODOS)
+    assert (r.hechos, r.saltados) == (0, 2)
+
+
+def test_error_del_sistema_en_un_clip_sigue(tmp_path, muestras, monkeypatch):
+    entorno = _entorno(tmp_path, muestras, ["h25.mp4", "n2997.mov"])
+    real = proxies.argumentos_proxy
+
+    def raro(ficha, datos, salida, codificador):
+        if ficha.ruta.name == "h25.mp4":
+            raise TypeError("unsupported operand type(s) for *: 'NoneType' and 'int'")
+        return real(ficha, datos, salida, codificador)
+
+    monkeypatch.setattr(proxies, "argumentos_proxy", raro)
+    r = PASO_PROXIES.ejecutar(Ctx(), entorno, TODOS)
+    assert r.hechos == 1 and len(r.errores) == 1 and "h25.mp4" in r.errores[0]
+    assert not list(entorno.proyecto.rglob("*.parte"))

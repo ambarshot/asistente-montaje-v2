@@ -158,8 +158,19 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def recientes():
         return proyectos.recientes()
 
+    def sin_trabajo_del_proyecto():
+        # Cambiar de proyecto a mitad de una copia o una preparación dejaría el trabajo con el viejo
+        # y «Ver informe» / «Abrir XML» abrirían las carpetas del nuevo.
+        if gestor.hay_en_marcha("importar", "preparar"):
+            return JSONResponse(status_code=409, content={
+                "mensaje": "Hay una copia o una preparación en marcha. Espera a que termine o cancélala "
+                           "antes de cambiar de proyecto.", "detalle": ""})
+        return None
+
     @app.post("/api/proyectos", dependencies=[Depends(exigir_clave)])
     def crear(peticion: PeticionProyecto = PeticionProyecto()):
+        if (ocupado := sin_trabajo_del_proyecto()) is not None:
+            return ocupado
         padre = validar_carpeta(peticion.padre)
         plantilla = plantillas.cargar_plantillas().get(peticion.plantilla)
         if plantilla is None:
@@ -171,6 +182,8 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
 
     @app.post("/api/proyectos/abrir", dependencies=[Depends(exigir_clave)])
     def abrir(peticion: PeticionCarpeta = PeticionCarpeta()):
+        if (ocupado := sin_trabajo_del_proyecto()) is not None:
+            return ocupado
         ruta = validar_carpeta(peticion.ruta)
         datos = proyectos.abrir_proyecto(ruta)
         app.state.proyecto = ruta

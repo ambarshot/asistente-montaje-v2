@@ -132,3 +132,16 @@ def test_errores_con_consejo_arriba(tmp_path, moviles_vfr, monkeypatch):
     informe = Path(r["informe_html"]).read_text(encoding="utf-8")
     assert informe.index("1 clip con error") < informe.index("Convertir a fps fijos")
     assert "Cópialo otra vez." in informe
+
+
+def test_proyecto_movido_no_repite(tmp_path, moviles_vfr):
+    """Un SSD externo que hoy es E: y mañana F:, o la carpeta movida: lo hecho sigue valiendo."""
+    proyecto = _proyecto(tmp_path, moviles_vfr)
+    preparar(Ctx(), proyecto, TODO)
+    movido = tmp_path / "otro disco" / "Corto"
+    movido.parent.mkdir()
+    proyecto.rename(movido)
+    r = preparar(Ctx(), movido, TODO)
+    assert r["pasos"]["cfr"] == {"hechos": 0, "saltados": 2, "errores": []}
+    assert r["pasos"]["proxies"]["saltados"] == 2
+    assert not [p for p in movido.rglob("*(2)*") if p.suffix.lower() in (".mov", ".mp4")]

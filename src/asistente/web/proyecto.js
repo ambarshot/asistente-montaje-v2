@@ -571,12 +571,14 @@
     if (!lista.length) { window.asistente.soltadoSinRuta(); return; }
     const vista = vistaActual();
     if (vista === "suelta") { window.asistente.recibirCarpeta(lista[0], lista.length - 1); return; }
-    if (vista === "importar") {
-      if (estado.trabajo || (window.preparar && window.preparar.ocupado())) {
-        anunciar("Espera a que termine el trabajo en marcha o cancélalo.");
-        return;
-      }
-      anadirOrigenes(lista);
+    // Con una copia o una preparación en marcha no se cambia de proyecto ni se añade nada.
+    if (estado.trabajo || (window.preparar && window.preparar.ocupado())) {
+      anunciar("Espera a que termine el trabajo en marcha o cancélalo.");
+      return;
+    }
+    if (vista === "importar") { anadirOrigenes(lista); return; }
+    if (vista === "preparar") {
+      anunciar("Para añadir material, pulsa «Importar más material».");
       return;
     }
     abrirProyecto(lista[0]);  // en la vista Proyecto, soltar una carpeta de proyecto la abre

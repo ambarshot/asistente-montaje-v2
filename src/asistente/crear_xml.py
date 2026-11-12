@@ -34,8 +34,10 @@ def _aviso_de_otros(otros: list) -> str:
 
 
 def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | None = None,
-                  bins_vacios=(), stringouts=STRINGOUTS, etiqueta: str | None = None) -> tuple[Path, Path, int]:
-    """Escribe el XML FCP7 y el FCPXML en `destino` (nunca sobrescribe: añade « (2)»).
+                  bins_vacios=(), stringouts=STRINGOUTS, etiqueta: str | None = None,
+                  sobrescribir: bool = False) -> tuple[Path, Path, int]:
+    """Escribe el XML FCP7 y el FCPXML en `destino` (no sobrescribe: añade « (2)»; con `sobrescribir`,
+    reescribe el suyo, p. ej. el «preparado», para que no se acumulen copias que duplicarían clips).
     Con `carpetas` (ruta → partes), los bins siguen las carpetas del proyecto. `etiqueta` va en el
     nombre del archivo («rápido para empezar», «preparado»). Devuelve también cuántos stringouts hay."""
     proyecto = construir_proyecto(fichas, nombre, carpetas=carpetas, bins_vacios=bins_vacios,
@@ -44,9 +46,12 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)
     base = f"{nombre} — {etiqueta}" if etiqueta else nombre
-    ruta_xml = ruta_libre(destino, f"{base} — Premiere y DaVinci.xml")
+    def ruta(nombre_archivo):
+        return destino / nombre_archivo if sobrescribir else ruta_libre(destino, nombre_archivo)
+
+    ruta_xml = ruta(f"{base} — Premiere y DaVinci.xml")
     guardar_seguro(ruta_xml, xml)
-    ruta_fcpxml = ruta_libre(destino, f"{base} — Final Cut y DaVinci.fcpxml")
+    ruta_fcpxml = ruta(f"{base} — Final Cut y DaVinci.fcpxml")
     guardar_seguro(ruta_fcpxml, fcpxml)
     return ruta_xml, ruta_fcpxml, sum(1 for s in proyecto.secuencias if s.carpeta)
 

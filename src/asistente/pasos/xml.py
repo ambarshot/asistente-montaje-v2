@@ -24,7 +24,8 @@ def ejecutar(ctx, entorno, ajustes: dict):
     entorno.avance(0, 1)
     stringouts = tuple(s for s in STRINGOUTS if ajustes.get(s, True))
     xml, fcpxml, cuantos = xml_de_fichas(entorno.fichas, entorno.nombre, destino, entorno.carpetas,
-                                         entorno.bins_vacios, stringouts=stringouts, etiqueta=ETIQUETA_PREPARADO)
+                                         entorno.bins_vacios, stringouts=stringouts, etiqueta=ETIQUETA_PREPARADO,
+                                         sobrescribir=True)
     entorno.avance(1, 1)
     return ResultadoPaso(hechos=1, datos={"xml": str(xml), "fcpxml": str(fcpxml), "stringouts": cuantos})
 

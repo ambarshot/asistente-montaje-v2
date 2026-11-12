@@ -12,7 +12,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from asistente.codificadores import args_video, orden
-from asistente.derivados import apuntar, limpiar_partes, ya_hecho
+from asistente.derivados import apuntar, fila_de, limpiar_partes, ya_hecho
 from asistente.pasos.base import Paso, ResultadoPaso
 from asistente.procesos import FfmpegFallido, ejecutar_ffmpeg
 from asistente.salida import ruta_libre
@@ -106,11 +106,18 @@ def _destino(entorno, ficha) -> Path:
     """Misma carpeta y nombre que en el proyecto. Si ya hay un archivo que no es nuestro, no se pisa."""
     destino = entorno.proyecto.joinpath(CARPETA, *entorno.carpetas.get(ficha.ruta, ()), ficha.ruta.name)
     if destino.exists():
-        fila = entorno.con.execute("SELECT salida FROM derivados WHERE origen = ? AND paso = 'cfr'",
-                                   (str(ficha.ruta),)).fetchone()
+        fila = fila_de(entorno.con, entorno.proyecto, ficha.ruta, "cfr")
         if fila is None or entorno.proyecto / fila["salida"] != destino:
             return ruta_libre(destino.parent, destino.name)
     return destino
+
+
+def motivo_sistema(error: Exception) -> str:
+    if isinstance(error, PermissionError):
+        return "el archivo está abierto en otro programa o no hay permiso para escribirlo"
+    if isinstance(error, OSError):
+        return f"Windows no ha podido leer o escribir el archivo: {error.strerror or error}"
+    return f"datos inesperados del archivo ({error})"
 
 
 def sin_espacio(detalle: str) -> bool:
@@ -128,66 +135,74 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     pendientes = [f for f in videos if f.vfr]
     total = len(pendientes)
     for numero, ficha in enumerate(pendientes, start=1):
-        ctx.comprobar_cancelado()
-        entorno.avance(numero - 1, total)
-        nombre = ficha.ruta.name
-        ctx.progreso(numero - 1, total, f"Clip {numero} de {total}: {nombre}")
-        fps = fps_destino(por_camara[ficha.camara])
-        receta = {"fps": _texto_fps(fps), "version": VERSION}
-        hecho = ya_hecho(entorno.con, entorno.proyecto, ficha.ruta, "cfr", receta)
-        if hecho:
-            try:
-                resultado.sustituciones[ficha.ruta] = _ficha_convertida(ficha, hecho, fps,
-                                                                        sondear(hecho, entorno.ffprobe))
-                resultado.saltados += 1
-                if ficha.rotacion:
-                    resultado.datos.setdefault("girados", []).append(nombre)
-                continue
-            except SondaFallida:
-                pass   # el convertido no se puede leer: se rehace
+        parte = receta = destino = None
         try:
-            original = sondear(ficha.ruta, entorno.ffprobe)
-        except SondaFallida as error:
-            _fallo(ctx, entorno, resultado, ficha, receta, None, error.mensaje, error.detalle)
-            continue
-        diez = _diez_bits(original)
-        destino = _destino(entorno, ficha)
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        parte = destino.with_name(destino.name + ".parte")
-        fallos = []
-        for codificador in orden(entorno.disponibles, "hevc", diez):
+            ctx.comprobar_cancelado()
+            entorno.avance(numero - 1, total)
+            nombre = ficha.ruta.name
+            ctx.progreso(numero - 1, total, f"Clip {numero} de {total}: {nombre}")
+            fps = fps_destino(por_camara[ficha.camara])
+            receta = {"fps": _texto_fps(fps), "version": VERSION}
+            hecho = ya_hecho(entorno.con, entorno.proyecto, ficha.ruta, "cfr", receta)
+            if hecho:
+                try:
+                    resultado.sustituciones[ficha.ruta] = _ficha_convertida(ficha, hecho, fps,
+                                                                            sondear(hecho, entorno.ffprobe))
+                    resultado.saltados += 1
+                    if ficha.rotacion:
+                        resultado.datos.setdefault("girados", []).append(nombre)
+                    continue
+                except SondaFallida:
+                    pass   # el convertido no se puede leer: se rehace
             try:
-                ejecutar_ffmpeg(ctx, [str(entorno.ffmpeg), *argumentos_cfr(ficha, parte, codificador, fps, diez)],
-                                float(ficha.duracion))
-                convertido = sondear(parte, entorno.ffprobe)
-                problema = _verificar(original, convertido, fps, diez)
-                if problema:
-                    raise FfmpegFallido("El convertido no ha salido igual que el original.", problema)
-            except Cancelado:
-                borrar(parte)
-                raise
-            except (FfmpegFallido, SondaFallida) as error:
-                borrar(parte)
-                if sin_espacio(error.detalle):
-                    raise ErrorParaUsuario(f"No queda espacio en {destino.anchor or destino.parent}. Libera espacio "
-                                           "y pulsa Empezar otra vez: lo ya hecho no se repite.", error.detalle)
-                fallos.append((codificador, error))
+                original = sondear(ficha.ruta, entorno.ffprobe)
+            except SondaFallida as error:
+                _fallo(ctx, entorno, resultado, ficha, receta, None, error.mensaje, error.detalle)
                 continue
-            os.replace(parte, destino)
-            apuntar(entorno.con, entorno.proyecto, ficha.ruta, "cfr", receta, destino, codificador, "hecho")
-            if fallos:
-                con_que = "el procesador" if codificador.startswith("lib") else codificador
-                ctx.incidencia(f"«{nombre}»: la gráfica ({fallos[0][0]}) falló con este clip; "
-                               f"lo he convertido con {con_que}.")
-            resultado.sustituciones[ficha.ruta] = _ficha_convertida(ficha, destino, fps, convertido)
-            resultado.hechos += 1
-            break
-        else:
-            ultimo = fallos[-1][1]
-            _fallo(ctx, entorno, resultado, ficha, receta, destino, ultimo.mensaje, ultimo.detalle)
-            continue
-        if ficha.rotacion:
-            resultado.datos.setdefault("girados", []).append(nombre)
+            diez = _diez_bits(original)
+            destino = _destino(entorno, ficha)
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            parte = destino.with_name(destino.name + ".parte")
+            fallos = []
+            for codificador in orden(entorno.disponibles, "hevc", diez):
+                try:
+                    ejecutar_ffmpeg(ctx, [str(entorno.ffmpeg), *argumentos_cfr(ficha, parte, codificador, fps, diez)],
+                                    float(ficha.duracion))
+                    convertido = sondear(parte, entorno.ffprobe)
+                    problema = _verificar(original, convertido, fps, diez)
+                    if problema:
+                        raise FfmpegFallido("El convertido no ha salido igual que el original.", problema)
+                except Cancelado:
+                    borrar(parte)
+                    raise
+                except (FfmpegFallido, SondaFallida) as error:
+                    borrar(parte)
+                    if sin_espacio(error.detalle):
+                        raise ErrorParaUsuario(f"No queda espacio en {destino.anchor or destino.parent}. Libera espacio "
+                                               "y pulsa Empezar otra vez: lo ya hecho no se repite.", error.detalle)
+                    fallos.append((codificador, error))
+                    continue
+                os.replace(parte, destino)
+                apuntar(entorno.con, entorno.proyecto, ficha.ruta, "cfr", receta, destino, codificador, "hecho")
+                if fallos:
+                    con_que = "el procesador" if codificador.startswith("lib") else codificador
+                    ctx.incidencia(f"«{nombre}»: la gráfica ({fallos[0][0]}) falló con este clip; "
+                                   f"lo he convertido con {con_que}.")
+                resultado.sustituciones[ficha.ruta] = _ficha_convertida(ficha, destino, fps, convertido)
+                resultado.hechos += 1
+                break
+            else:
+                ultimo = fallos[-1][1]
+                _fallo(ctx, entorno, resultado, ficha, receta, destino, ultimo.mensaje, ultimo.detalle)
+                continue
+            if ficha.rotacion:
+                resultado.datos.setdefault("girados", []).append(nombre)
+        except (Cancelado, ErrorParaUsuario):
+            raise
+        except Exception as error:   # un clip raro (permisos, ruta larga, datos raros) nunca para el paso
+            if parte is not None:
+                borrar(parte)
+            _fallo(ctx, entorno, resultado, ficha, receta, destino, motivo_sistema(error), repr(error))
     entorno.avance(total, total)
     return resultado
 

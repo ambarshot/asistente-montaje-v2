@@ -124,3 +124,13 @@ def test_paso_xml_sin_cambios_no_escribe_otro(tmp_path, monkeypatch):
     assert r["xml"].saltados == 1 and r["xml"].datos["xml"] is None
     assert "rápido" in r["xml"].datos["aviso"]
     assert len(list((tmp_path / "XML").iterdir())) == 1
+
+
+def test_paso_xml_dos_veces_un_solo_preparado(tmp_path, monkeypatch):
+    """Volver a preparar (p. ej. solo para proxies) no deja «preparado (2)», «(3)»…: importar dos duplica clips."""
+    monkeypatch.setattr(motor, "PASOS", [_paso("cfr", _convertir), PASO_XML])
+    for _ in range(2):
+        resultados = ejecutar_pasos(Ctx(), _entorno(tmp_path), {"cfr": {"activo": True}, "xml": {"activo": True}})
+    carpeta = Path(resultados["xml"].datos["xml"]).parent
+    assert sorted(p.name for p in carpeta.iterdir() if "preparado" in p.name) == [
+        "Boda — preparado — Final Cut y DaVinci.fcpxml", "Boda — preparado — Premiere y DaVinci.xml"]

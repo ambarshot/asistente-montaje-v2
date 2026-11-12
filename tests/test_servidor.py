@@ -316,6 +316,13 @@ def test_api_preparar(cliente, tmp_path, monkeypatch):
     assert segundo.status_code == 409 and "en marcha" in segundo.json()["mensaje"]
     importar = cliente.post("/api/trabajos", json={"tipo": "importar", "importacion": 1})
     assert importar.status_code == 409
+    otro = tmp_path / "otro"
+    otro.mkdir()
+    cambiar = cliente.post("/api/proyectos/abrir", json={"ruta": str(tmp_path / "P")})
+    assert cambiar.status_code == 409 and "en marcha" in cambiar.json()["mensaje"]   # no se cambia de proyecto
+    nuevo = cliente.post("/api/proyectos", json={"padre": str(otro), "nombre": "Q", "tipo": "reel",
+                                                 "plantilla": "dia_camara"})
+    assert nuevo.status_code == 409
     soltar.set()
     fin = esperar_fin(cliente, primero.json()["id"])
     assert fin["estado"] == "terminado" and fin["tipo"] == "preparar"

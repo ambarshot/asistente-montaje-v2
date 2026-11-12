@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-11 (Fase 4 TERMINADA: falta que el autor la pruebe en Premiere)_
+_Última actualización: 2026-11-12 (Fase 4 CERRADA: probada por el autor en Premiere 27.0)_
 
 ## Fase 4 — Preparar: qué hay (instalador 0.4.0)
 - **XML con stringouts:** además de «Todo el material», una secuencia por día y otra por
@@ -28,12 +28,37 @@ _Última actualización: 2026-11-11 (Fase 4 TERMINADA: falta que el autor la pru
 - Proyecto de prueba para Premiere: `scripts\proyecto_preparar_de_prueba.py` → crea
   `C:\prueba\Preparar` (un 4K y un vertical de móvil con fps variable, ya preparados).
 
+## Probado por el autor (Fase 4, Premiere 27.0, 2026-11-12) — todo bien
+- **XML rápido:** proxy del 4K aceptado; con «Alternar proxies» se ve bien y el timecode sigue
+  en 10:00:00:00. Vertical de móvil: Desconectar → Vincular material al convertido sin
+  avisos, se ve de pie; su proxy aceptado (después de vincular).
+- **XML preparado** en un proyecto nuevo: el vertical de pie; los dos proxies aceptados.
+- **Trampa de Premiere:** con «Volver a vincular otros automáticamente», si un clip de la
+  selección no tiene su proxy en la misma carpeta, Premiere lo busca por todo el disco y
+  tarda muchísimo. El informe ya dice el orden: primero los clips normales; los convertidos,
+  después de vincularlos y solo esos.
+
+## Revisión independiente de la Fase 4 (subagente, 2026-11-12)
+Sin fallos críticos. Arreglados, cada uno con su test:
+1. Lo ya hecho se apuntaba con la ruta completa: si el disco cambiaba de letra o se movía el
+   proyecto, se repetía todo y salían «(2)». Ahora va relativo al proyecto.
+2. Dos clips con el mismo nombre en el mismo bin se pisaban el proxy. Ahora el segundo es
+   «X (2).mov» y el informe dice que se adjunta a mano.
+3. Un error del sistema en un clip (archivo abierto en Premiere, ruta larga, datos raros)
+   paraba el paso entero. Ahora se anota ese clip y se sigue.
+4. Soltar una carpeta durante una preparación cambiaba de proyecto. Ahora no deja (pantalla y
+   servidor).
+5. Cada pasada con convertidos dejaba otro «preparado (2)», «(3)»… Ahora se reescribe el mismo.
+**Detalles menores aplazados:** reducción de clips de medidas raras (p. ej. 1920×1081), si
+`taskkill` tarda más de 10 s, `-y` si un «.parte» no se pudo borrar, barra quieta en un clip
+muy largo por CPU, convertido sin apuntar si se cierra justo al terminar, informe cuando se
+cancela, vídeos sin fps sin aviso, reintentar cada vez los clips que fallan, Empezar activo
+mientras cargan los pasos, comprobación de 409 no atómica, primera detección de la gráfica
+no cancelable.
+
 ## Pendiente de probar (Fase 4)
-1. «Adjuntar proxies» en Premiere 27.0 con el proyecto de prueba (4K y vertical).
-2. Vertical: Desconectar → Vincular material del original tumbado al convertido de pie, y
-   el XML «preparado» en un proyecto nuevo (¿se ve de pie?).
-3. Instalador 0.4.0 en un PC sin NVIDIA (debe decir «el procesador» y funcionar igual).
-4. Material real de iPhone (fps variable) por Importar → Preparar.
+1. Instalador 0.4.0 en un PC sin NVIDIA (debe decir «el procesador» y funcionar igual).
+2. Material real de iPhone (fps variable) por Importar → Preparar.
 
 ## Fase 3 — Importar de verdad: qué hay
 - **Pantalla Proyecto:** crear (nombre, dónde, tipo de trabajo, plantilla de carpetas) o
@@ -141,10 +166,10 @@ ve tumbado. Decisión de el autor: se deja así y se gira a mano. La app avisa e
 revisar" de cada clip con giro. **Falta** una referencia exportada por Premiere con el
 vídeo importado directo (la que se intentó salió del clip importado por XML y no vale).
 Se revisará con material real de móvil. Detalle en la skill `premiere-xml`.
-**Fase 4 (clips de móvil con fps variable):** el convertido de Preparar ya sale de pie, sin
-marca de giro, y el XML «preparado» lo apunta así: en teoría el fallo queda resuelto para
-esos clips. **Pendiente de confirmar en Premiere**, junto con «Vincular material» del original
-tumbado al convertido de pie (el informe de Preparar avisa de esos clips).
+**RESUELTO para los clips de móvil convertidos (Fase 4, probado por el autor 2026-11-12):** el
+convertido de Preparar sale de pie y Premiere lo ve de pie, tanto con el XML «preparado» como
+con Desconectar → Vincular material desde el XML rápido. Sigue abierto solo para verticales
+con fps fijos de origen (no se convierten).
 
 ## Pendiente de probar
 1. **Premiere 26.x** (PC del instituto o de un compañero): importar, cada uno en un
@@ -225,12 +250,10 @@ Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en edito
 ## Problemas abiertos
 - **GPL completa antes de repartir:** guardar el código fuente de x264/x265 y demás
   bibliotecas de ffmpeg junto al instalador (decisión de el autor, ver arriba).
-- XML: vídeo vertical de móvil tumbado en Premiere (fallo conocido; para móviles con fps
-  variable, en teoría resuelto por el convertido de Preparar, sin confirmar); Premiere 26.x y
-  DaVinci sin probar (arriba).
+- XML: vídeo vertical tumbado en Premiere solo para verticales con fps fijos (los de móvil
+  con fps variable quedan resueltos por Preparar); Premiere 26.x y DaVinci sin probar (arriba).
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).
 
 ## Siguiente paso concreto
-1. el autor prueba la Fase 4 (lista «Pendiente de probar (Fase 4)», arriba) y se apunta el
-   resultado aquí y en la skill `premiere-xml`.
+1. Cuando pueda: instalador 0.4.0 en un PC sin NVIDIA y material real de iPhone (arriba).
 2. **Fase 5 — sincronizar el sonido** (audio de la grabadora bajo su cámara) según `docs/PLAN.md`.

@@ -29,8 +29,22 @@ def _mtime_ns(ruta: Path) -> int | None:
         return None
 
 
+def clave(origen: Path, proyecto: Path) -> str:
+    """Cómo se apunta el clip de origen: relativo al proyecto si está dentro (así vale aunque el disco
+    cambie de letra o se mueva la carpeta); la ruta completa si se usa donde está."""
+    return _relativa(origen, Path(proyecto))
+
+
+def fila_de(con, proyecto: Path, origen: Path, paso: str):
+    fila = con.execute("SELECT * FROM derivados WHERE origen = ? AND paso = ?",
+                       (clave(origen, proyecto), paso)).fetchone()
+    if fila is None:   # apuntado por la 0.4.0, con la ruta completa
+        fila = con.execute("SELECT * FROM derivados WHERE origen = ? AND paso = ?", (str(origen), paso)).fetchone()
+    return fila
+
+
 def ya_hecho(con, proyecto: Path, origen: Path, paso: str, ajustes: dict) -> Path | None:
-    fila = con.execute("SELECT * FROM derivados WHERE origen = ? AND paso = ?", (str(origen), paso)).fetchone()
+    fila = fila_de(con, proyecto, origen, paso)
     if fila is None or fila["estado"] != "hecho" or fila["ajustes"] != _huella(ajustes):
         return None
     if fila["mtime_ns"] != _mtime_ns(origen):
@@ -51,9 +65,10 @@ def apuntar(con, proyecto: Path, origen: Path, paso: str, ajustes: dict, salida:
     except OSError:
         tamano = None
     with con:
+        con.execute("DELETE FROM derivados WHERE origen = ? AND paso = ?", (str(origen), paso))
         con.execute("INSERT OR REPLACE INTO derivados(origen, paso, ajustes, salida, tamano, mtime_ns, codificador, "
                     "estado, incidencia) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (str(origen), paso, _huella(ajustes), _relativa(salida, Path(proyecto)), tamano,
+                    (clave(origen, proyecto), paso, _huella(ajustes), _relativa(salida, Path(proyecto)), tamano,
                      _mtime_ns(origen), codificador, estado, incidencia))
 
 

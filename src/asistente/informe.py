@@ -8,6 +8,7 @@ from html import escape
 from pathlib import Path
 
 from asistente import bd
+from asistente.derivados import clave
 from asistente.proyecto import plantilla_del_proyecto
 from asistente.rutas import ruta_recurso
 from asistente.salida import guardar_seguro, ruta_libre
@@ -199,7 +200,7 @@ def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: 
                       f"<li class=\"{'mal' if cfr.errores else 'ok'}\">{len(cfr.errores)} con errores.</li></ul>")
         if cfr.sustituciones:
             filas = [[o.name, str(n.ruta.relative_to(proyecto)) if n.ruta.is_relative_to(proyecto) else str(n.ruta),
-                      _quien(hechos.get(str(o), {}).get("codificador"))]
+                      _quien(hechos.get(clave(o, proyecto), hechos.get(str(o), {})).get("codificador"))]
                      for o, n in cfr.sustituciones.items()]
             partes.append(_tabla(["Clip", "Convertido", "Hecho con"], filas))
             partes.append(

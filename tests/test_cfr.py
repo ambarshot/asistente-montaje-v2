@@ -183,3 +183,21 @@ def test_vertical_sale_derecho(tmp_path, moviles_vfr, muestras):
     assert not any("rotation" in d for d in video.get("side_data_list", []))
     assert r.sustituciones[vertical].rotacion == 0
     assert r.datos["girados"] == ["VERTICAL.MOV"]   # el informe avisa al vincularlos en Premiere
+
+
+def test_error_del_sistema_en_un_clip_sigue(tmp_path, moviles_vfr, monkeypatch):
+    """Premiere tiene abierto el destino (PermissionError al renombrar): ese clip se anota y el resto sigue."""
+    import os
+    entorno = _entorno(tmp_path, moviles_vfr, nombres=("IMG_0001.MOV", "IMG_0002.MOV"))
+    real = os.replace
+
+    def bloqueado(origen, destino):
+        if str(destino).endswith("IMG_0001.MOV"):
+            raise PermissionError(13, "El proceso no tiene acceso al archivo", str(destino))
+        return real(origen, destino)
+
+    monkeypatch.setattr(cfr.os, "replace", bloqueado)
+    ctx = Ctx()
+    r = PASO_CFR.ejecutar(ctx, entorno, {"activo": True})
+    assert r.hechos == 1 and len(r.errores) == 1 and "IMG_0001.MOV" in r.errores[0]
+    assert not list(entorno.proyecto.rglob("*.parte"))

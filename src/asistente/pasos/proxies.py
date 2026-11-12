@@ -10,9 +10,10 @@ from fractions import Fraction
 from pathlib import Path
 
 from asistente.codificadores import args_video, orden
-from asistente.derivados import apuntar, limpiar_partes, ya_hecho
+from asistente.derivados import apuntar, fila_de, limpiar_partes, ya_hecho
+from asistente.salida import ruta_libre
 from asistente.pasos.base import Paso, ResultadoPaso
-from asistente.pasos.cfr import borrar, sin_espacio
+from asistente.pasos.cfr import borrar, motivo_sistema, sin_espacio
 from asistente.procesos import FfmpegFallido, ejecutar_ffmpeg
 from asistente.sonda import SondaFallida, sondear
 from asistente.trabajos import Cancelado, ErrorParaUsuario
@@ -98,6 +99,17 @@ def _verificar(original: dict, proxy: dict) -> str | None:
     return None
 
 
+def _destino(entorno, ficha) -> Path:
+    """`Proxies\<bin>\<nombre>.mov`. Si ya hay un archivo de otro clip (mismo nombre en el bin), no se pisa."""
+    destino = entorno.proyecto.joinpath(CARPETA, *entorno.carpetas.get(ficha.ruta, ()), ficha.ruta.stem + ".mov")
+    fila = fila_de(entorno.con, entorno.proyecto, ficha.ruta, "proxy")
+    if fila is not None and fila["estado"] == "hecho" and entorno.proyecto / fila["salida"] != destino:
+        return entorno.proyecto / fila["salida"]       # el suyo, de la vez anterior (p. ej. «X (2).mov»)
+    if destino.exists() and (fila is None or entorno.proyecto / fila["salida"] != destino):
+        return ruta_libre(destino.parent, destino.name)
+    return destino
+
+
 def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     resultado = ResultadoPaso()
     limpiar_partes(entorno.proyecto / CARPETA)
@@ -105,52 +117,62 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     videos = [f for f in entorno.fichas if f.tipo == "video" and f.fps]
     total = len(videos)
     for numero, ficha in enumerate(videos, start=1):
-        ctx.comprobar_cancelado()
-        entorno.avance(numero - 1, total)
-        nombre = ficha.ruta.name
-        ctx.progreso(numero - 1, total, f"Clip {numero} de {total}: {nombre}")
-        if ya_hecho(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta):
-            resultado.saltados += 1
-            continue
+        parte = destino = None
         try:
-            original = sondear(ficha.ruta, entorno.ffprobe)
-        except SondaFallida as error:
-            _fallo(ctx, entorno, resultado, ficha, receta, error.mensaje, error.detalle)
-            continue
-        if ajustes.get("solo_pesados", True) and not es_pesado(original):
-            continue
-        destino = entorno.proyecto.joinpath(CARPETA, *entorno.carpetas.get(ficha.ruta, ()),
-                                            Path(nombre).stem + ".mov")
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        parte = destino.with_name(destino.name + ".parte")
-        fallos = []
-        for codificador in orden(entorno.disponibles, "h264", False):
-            try:
-                ejecutar_ffmpeg(ctx, [str(entorno.ffmpeg), *argumentos_proxy(ficha, original, parte, codificador)],
-                                float(ficha.duracion))
-                problema = _verificar(original, sondear(parte, entorno.ffprobe))
-                if problema:
-                    raise FfmpegFallido("El proxy no coincide con el original.", problema)
-            except Cancelado:
-                borrar(parte)
-                raise
-            except (FfmpegFallido, SondaFallida) as error:
-                borrar(parte)
-                if sin_espacio(error.detalle):
-                    raise ErrorParaUsuario(f"No queda espacio en {destino.anchor or destino.parent}. Libera espacio "
-                                           "y pulsa Empezar otra vez: lo ya hecho no se repite.", error.detalle)
-                fallos.append((codificador, error))
+            ctx.comprobar_cancelado()
+            entorno.avance(numero - 1, total)
+            nombre = ficha.ruta.name
+            ctx.progreso(numero - 1, total, f"Clip {numero} de {total}: {nombre}")
+            if ya_hecho(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta):
+                resultado.saltados += 1
                 continue
-            os.replace(parte, destino)
-            apuntar(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta, destino, codificador, "hecho")
-            if fallos:
-                con_que = "el procesador" if codificador.startswith("lib") else codificador
-                ctx.incidencia(f"«{nombre}»: la gráfica ({fallos[0][0]}) falló con este clip; "
-                               f"he hecho el proxy con {con_que}.")
-            resultado.hechos += 1
-            break
-        else:
-            _fallo(ctx, entorno, resultado, ficha, receta, fallos[-1][1].mensaje, fallos[-1][1].detalle)
+            try:
+                original = sondear(ficha.ruta, entorno.ffprobe)
+            except SondaFallida as error:
+                _fallo(ctx, entorno, resultado, ficha, receta, error.mensaje, error.detalle)
+                continue
+            if ajustes.get("solo_pesados", True) and not es_pesado(original):
+                continue
+            destino = _destino(entorno, ficha)
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            parte = destino.with_name(destino.name + ".parte")
+            fallos = []
+            for codificador in orden(entorno.disponibles, "h264", False):
+                try:
+                    ejecutar_ffmpeg(ctx, [str(entorno.ffmpeg), *argumentos_proxy(ficha, original, parte, codificador)],
+                                    float(ficha.duracion))
+                    problema = _verificar(original, sondear(parte, entorno.ffprobe))
+                    if problema:
+                        raise FfmpegFallido("El proxy no coincide con el original.", problema)
+                except Cancelado:
+                    borrar(parte)
+                    raise
+                except (FfmpegFallido, SondaFallida) as error:
+                    borrar(parte)
+                    if sin_espacio(error.detalle):
+                        raise ErrorParaUsuario(f"No queda espacio en {destino.anchor or destino.parent}. Libera espacio "
+                                               "y pulsa Empezar otra vez: lo ya hecho no se repite.", error.detalle)
+                    fallos.append((codificador, error))
+                    continue
+                os.replace(parte, destino)
+                apuntar(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta, destino, codificador, "hecho")
+                if destino.stem != Path(nombre).stem:
+                    ctx.incidencia(f"«{nombre}»: su proxy se llama «{destino.name}» porque otro clip del mismo bin se "
+                                   "llama igual; en Premiere adjúntalo a mano.")
+                if fallos:
+                    con_que = "el procesador" if codificador.startswith("lib") else codificador
+                    ctx.incidencia(f"«{nombre}»: la gráfica ({fallos[0][0]}) falló con este clip; "
+                                   f"he hecho el proxy con {con_que}.")
+                resultado.hechos += 1
+                break
+            else:
+                _fallo(ctx, entorno, resultado, ficha, receta, fallos[-1][1].mensaje, fallos[-1][1].detalle)
+        except (Cancelado, ErrorParaUsuario):
+            raise
+        except Exception as error:   # un clip raro (permisos, ruta larga, datos raros) nunca para el paso
+            if parte is not None:
+                borrar(parte)
+            _fallo(ctx, entorno, resultado, ficha, receta, motivo_sistema(error), repr(error))
     entorno.avance(total, total)
     resultado.datos["carpeta"] = str(entorno.proyecto / CARPETA)
     return resultado

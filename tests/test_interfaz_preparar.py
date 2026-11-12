@@ -103,6 +103,9 @@ def test_esc_cancela(pagina, url, proyecto, monkeypatch):  # noqa: F811
     expect(pagina.locator("#paso-cfr-avance")).to_contain_text("Clip ", timeout=LARGO)
     expect(pagina.locator("#paso-cfr-estado")).to_have_text("En marcha")
     expect(pagina.get_by_role("button", name="Cambiar de proyecto")).to_be_disabled()
+    pagina.evaluate("r => window.asistente.recibirCarpetas(r)", [str(proyecto.parent)])   # soltar una carpeta
+    expect(pagina.locator("#anuncio")).to_contain_text("Espera a que termine")
+    expect(pagina.get_by_role("heading", level=1)).to_have_text("Preparar «El último tren»")
     pagina.keyboard.press("Escape")
     empezar = pagina.get_by_role("button", name="Empezar")
     expect(empezar).to_be_focused(timeout=LARGO)
