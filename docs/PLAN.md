@@ -1341,3 +1341,360 @@ acceso desde el proyecto abierto. Solo tokens de Hallmark.
   proxies, y el instalador en un PC sin NVIDIA.
 - [ ] `docs/ESTADO.md` → comprobar que no se sube ninguna clave ni vídeo → commit → push
   → «Fase terminada: puedes hacer /clear».
+
+---
+
+# Fase 5 — Sonido y ritmo: plan detallado
+
+> **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea,
+> casillas `- [ ]`. Escrito el 2026-11-12; **visto bueno de el autor el mismo día**, con dos
+> cambios ya incluidos: en videoclip una pista por toma (compactar es opcional) y los clips
+> dudosos van a «Sin sincronizar» con su mejor candidato en el informe.
+
+**Objetivo:** Preparar tiene dos pasos nuevos. **Sincronizar por sonido** compara el sonido
+de cada clip con la canción (videoclip) o con la grabadora y las otras cámaras (evento,
+entrevista, corto) y deja en el XML una secuencia con todo alineado: «Videoclip» (la canción
+abajo y cada toma en su pista) o «Multicámara» / «Sincronizado» (una pista por cámara y el
+audio de la grabadora debajo). **Beats de la canción** pone marcadores a ritmo. Lo que no
+encaja con seguridad no se coloca y se avisa. De paso, los clips con más de 2 canales (Sony
+de 4 canales, grabadoras) entran en las secuencias con **todos** sus canales.
+
+**Arquitectura:** ffmpeg saca de cada clip un sonido mono pequeño (8 kHz) a un temporal del
+proyecto; con numpy se calcula una «huella» (energía en 8 bandas, 100 valores por segundo) y
+se comparan huellas por correlación: primero en grueso (10 ms), luego en fino sobre el sonido
+(menos de 1 ms) al principio y al final del tramo común, que además mide la deriva de
+relojes. Un módulo puro decide quién se compara con quién y forma **grupos** (clips que
+suenan a lo mismo). Otro módulo puro convierte grupos en secuencias de varias pistas del
+modelo neutro; los escritores solo traducen. Los resultados se guardan en la base de datos:
+repetir Preparar (p. ej. para ajustar los beats) tarda segundos.
+
+**Tecnología:** lo de las Fases 1–4 + **numpy** (única dependencia nueva; la Fase 6 también
+la necesita). Sin librosa, scipy ni similares.
+
+## Restricciones globales
+- Las de las Fases 1–4 siguen valiendo. ffmpeg solo **lee** el material; sus temporales van
+  a `_asistente\tmp\` (`.parte`, se borran al acabar, al cancelar y al arrancar).
+- **Nunca colocar mal en silencio:** ante la duda, el clip queda fuera de la secuencia y sale
+  en «Cosas a revisar» y en el informe con el motivo. Mejor 3 sin colocar que 1 mal colocado.
+- Memoria acotada: una grabación de 2 horas no debe pasar de ~500 MB ni colgar la app; todo
+  cancelable entre clips y dentro de un clip largo.
+- Se analiza el sonido que ve el editor: la primera pista que no sea `apac`, todos sus
+  canales mezclados a mono.
+- Tiempos del XML en fotogramas enteros de la secuencia: el error de colocación máximo es
+  medio fotograma (el informe lo dice; es el límite del formato, no de la medida).
+- Tests sin material real: sonido sintético con semilla fija (numpy) y ffmpeg.
+
+## Decisiones (confirmadas por el autor)
+1. **Qué modo se usa:** si el proyecto tiene **canción** elegida → modo canción (cada vídeo
+   contra la canción). Si no → modo directo (grabadora y cámaras entre sí). En videoclip la
+   app propone la canción sola (el audio que haya en la carpeta de música de la plantilla; si
+   no, el único audio suelto largo) y en Preparar se puede cambiar o **«Añadir canción…»**
+   (se copia verificada a la carpeta de música del proyecto; el original no se toca).
+2. **Secuencia «Videoclip — <canción>»** (bin «Secuencias»): canción en A1–A2 desde
+   00:00:00:00; cada toma colocada donde suena, **una pista de vídeo por toma** (así las
+   tomas de la canción entera se pueden montar en multicámara), ordenadas por cámara y orden
+   de rodaje. Ajuste **«Compactar pistas»** (apagado de serie): las tomas que no se pisan
+   comparten pista, para cuando hay muchas tomas cortas. El audio de cámara de cada toma va debajo, **desactivado**
+   (está, pero no suena: solo suena la canción). Una toma que empieza antes que la canción se
+   recorta por delante.
+3. **Secuencia «Multicámara»** (2 o más cámaras que coinciden) o **«Sincronizado»** (una
+   cámara + grabadora): **una pista de vídeo por cámara** (V1 = la cámara con más material),
+   audio de cada cámara en sus pistas y la **grabadora en las de abajo**. Si hay grabadora,
+   suena ella y el audio de las cámaras va desactivado; si no hay, suena el de V1. Cada
+   **grupo** (un momento del rodaje: p. ej. cada batalla) va seguido del anterior con 2 s de
+   hueco y un marcador de secuencia «Grupo 3 — 21:40». Es una secuencia normal apilada: tú la
+   conviertes en multicámara en Premiere (el informe recuerda los pasos).
+4. **Seguro / dudoso:** un encaje es «seguro» si el pico de la correlación destaca claramente
+   (valores iniciales: más de 8 veces el ruido de fondo y 1,3 veces el segundo mejor encaje,
+   con 3 s o más de sonido común). Si hay dos encajes parecidos (estribillo repetido, base de
+   rap en bucle) se mira la hora de grabación para desempatar; si aun así no está claro →
+   «dudoso», no se coloca. Los umbrales se ajustan con tu material real (Tarea 12).
+   **Los que quedan fuera** (dudosos y sin encaje, no los mudos) van a **«Secuencias › Sin
+   sincronizar»**: una secuencia con esos clips seguidos, para tenerlos juntos (un clip no
+   puede estar en dos bins sin duplicarse en Premiere, así que siguen también en su bin de
+   siempre; comprobarlo en la parada de la Tarea 3). El informe dice de cada uno **dónde cree
+   la app que iría**: el mejor candidato, con el timecode de la secuencia, contra qué clip y
+   lo seguro que está («poco seguro: 55 %»; «hay otro sitio casi igual de probable en
+   00:02:31:10»), para colocarlo a mano.
+5. **Deriva de relojes:** se mide (segundos por hora). No se corrige (habría que estirar el
+   audio); si en un clip pasa de 1 fotograma, aviso: «La grabadora se va 2 fotogramas en
+   48 min: corta el audio por la mitad y recoloca».
+6. **Beats:** marcadores de secuencia en «Videoclip» **y** marcadores en el clip de la canción
+   (así los ves en cualquier secuencia donde la pongas). Verde = beat, azul = primer tiempo
+   de cada compás de 4. Ajustes en Preparar: «Cada beat / cada 2 / solo compases», «Mitad /
+   Doble» del tempo, «Desplazar» (± milisegundos) y «El compás empieza en el beat 1–4».
+   Cambias un ajuste, pulsas Empezar y el XML se rehace en segundos. Encendido de serie en
+   videoclip y reel (si hay canción).
+7. **Audio de más de 2 canales:** cada pista de audio del archivo entra entera: mono → 1
+   pista de la secuencia; estéreo → 2 (como ahora); 4 canales (Sony, grabadora «poly») → 4
+   pistas mono. Vale para **todas** las secuencias (también «Todo el material» y stringouts).
+   La forma exacta del XML se copia de **un XML exportado por Premiere** con un clip real de
+   4 canales (pedido a el autor); el iPhone sigue como está (solo la estéreo).
+8. **FCPXML:** las mismas secuencias, con las pistas como «lanes». Sigue sin probar en
+   DaVinci/Final Cut (como el resto del FCPXML).
+9. **XML «preparado»:** ahora se escribe también cuando hay secuencias sincronizadas o beats
+   (antes solo si había convertidos). Mismo aviso de no importar el rápido y el preparado en
+   el mismo proyecto de Premiere.
+
+**Fuera de esta fase:** corregir la deriva, tomas grabadas con el playback a otra velocidad
+(se detectan como «no encaja» y se avisa), crear por XML la secuencia multicámara de Premiere
+ya convertida, y elegir a mano el desfase de un clip dudoso desde la app.
+
+## Estructura de archivos
+```
+src/asistente/fichas.py          (cambia) Ficha.pistas_audio: canales de cada pista visible
+src/asistente/montaje.py         (cambia) Pista; Secuencia.pistas; canales por clip
+src/asistente/xmeml.py           (cambia) varias pistas de vídeo y audio, más de 2 canales, clip desactivado
+src/asistente/fcpxml.py          (cambia) lanes, marcadores de beat
+src/asistente/sonido.py          sacar mono con ffmpeg (temporal) y calcular la huella
+src/asistente/sincronia.py       encajar dos huellas, afinar, deriva, seguro/dudoso (numpy puro)
+src/asistente/plan_sincronia.py  quién contra quién, grupos y colocaciones (puro)
+src/asistente/ritmo.py           BPM y beats (numpy puro) y ajustes manuales
+src/asistente/sincronizado.py    grupos/colocaciones/beats → Secuencia de varias pistas (puro)
+src/asistente/cancion.py         proponer, elegir y añadir la canción del proyecto
+src/asistente/pasos/sincronizar.py  paso «Sincronizar por sonido»
+src/asistente/pasos/beats.py     paso «Beats de la canción»
+src/asistente/pasos/xml.py       (cambia) mete las secuencias y marcadores; cuándo se escribe
+src/asistente/perfiles.py        (cambia) pasos nuevos por tipo
+src/asistente/bd.py              (cambia) VERSION_ESQUEMA = 3
+src/asistente/informe.py         (cambia) apartado «Sincronía y beats»
+src/asistente/servidor.py, ventana.py, web/*   (cambian) canción y ajustes de los pasos nuevos
+scripts/xml_multipista_de_prueba.py   XML para probar en Premiere a mitad de fase
+scripts/probar_sincronia.py      mide una carpeta real y compara con una sincronía hecha a mano
+tests/sonidos.py                 sonido sintético con semilla (voces, golpes, canción con BPM)
+tests/test_{pistas_audio,multipista,sonido,sincronia,plan_sincronia,ritmo,sincronizado,cancion,paso_sincronizar,paso_beats}.py
+```
+
+## Esquema nuevo (`VERSION_ESQUEMA = 3`; un proyecto anterior se actualiza al abrirlo)
+- `sincronia(clip TEXT, referencia TEXT, desfase REAL /*s: inicio del clip respecto al inicio
+  de la referencia*/, confianza REAL, deriva REAL /*s por hora*/, estado TEXT
+  /*'seguro'|'dudoso'|'sin_encaje'|'sin_sonido'*/, huella TEXT /*tamaño+mtime de los dos*/,
+  version INT, PRIMARY KEY(clip, referencia))` — rutas relativas al proyecto, como `derivados`.
+- `ritmo(cancion TEXT PRIMARY KEY, bpm REAL, beats TEXT /*JSON, segundos*/, confianza REAL,
+  huella TEXT, version INT)`.
+- `datos`: clave `cancion` (ruta relativa). Fichas guardadas sin `pistas_audio` → se leen
+  como `(canales_audio,)`.
+
+## Review Focus (cada uno con su test en la tarea indicada)
+1. Música repetitiva (estribillo, base en bucle): dos encajes casi iguales → «dudoso» y fuera
+   de la secuencia, salvo que la hora de grabación desempate con claridad (T5, T6).
+2. Clip mudo, con el audio a cero, sin pista de audio o de menos de 3 s → «sin sonido para
+   comparar», incidencia y se sigue (T4, T9).
+3. Grabación de 2 horas contra 60 clips cortos → memoria acotada, progreso y cancelar
+   responden en menos de 2 s (T4, T9).
+4. Solape parcial: el clip empieza antes que la referencia o acaba después → colocado en su
+   sitio, recortado sin tiempos negativos ni huecos falsos (T5, T8).
+5. Relojes que derivan (grabadora a 48 000,5 Hz reales) → desfase del inicio correcto y aviso
+   con la deriva medida (T5).
+6. Toma con el playback a otra velocidad, o clip de otro momento que no coincide con nada →
+   «sin encaje», nunca un encaje falso (T5).
+
+---
+
+### Tarea 1: Pistas de audio reales en la ficha
+**Archivos:** `fichas.py`, `tests/test_pistas_audio.py`, `tests/datos/*.json`.
+**Produce:** `Ficha.pistas_audio: tuple[int, ...] = ()` (canales de cada pista de audio en el
+orden del archivo, sin `apac`); `canales_audio` sigue siendo la primera (compatibilidad);
+ida y vuelta a JSON; ficha antigua sin el campo → `(canales_audio,)` o `()`.
+- [ ] Tests con JSON a mano: `test_sony_una_pista_de_4_canales` → `(4,)`,
+  `test_mxf_cuatro_pistas_mono` → `(1, 1, 1, 1)`, `test_iphone_sin_apac` → `(2,)`,
+  `test_wav_poly_6_canales` → `(6,)`, `test_mudo` → `()`, `test_ficha_antigua_se_lee`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 2: Modelo de varias pistas
+**Archivos:** `montaje.py`, `tests/test_multipista.py`.
+**Produce:** `@dataclass Pista(nombre: str, items: list[Item], audio_activo: bool = True)`;
+`Secuencia.pistas: list[Pista] = []` (vacío = una sola pista con `items`, como hasta ahora);
+`Secuencia.todas_las_pistas() -> list[Pista]`; `Secuencia.duracion` cuenta todas;
+`canales_de(ficha) -> list[tuple[int, int, str]]`
+(`(pista_del_archivo, canal, "mono"|"stereo")`: 1 canal → mono; 2 → pareja estéreo; más de
+2 → un mono por canal). Una pista puede llevar clips de solo audio (grabadora, canción).
+- [ ] Tests: `test_secuencia_antigua_es_una_pista`, `test_duracion_con_varias_pistas`,
+  `test_canales_de_tabla` (`()`, `(1,)`, `(2,)`, `(4,)`, `(1,1,1,1)`, `(2,4)`),
+  `test_ids_deterministas_con_pistas`. Los tests de las Fases 2–4 siguen en verde.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 3: Escritores multipista y multicanal — **parada: el autor prueba en Premiere**
+**Archivos:** `xmeml.py`, `fcpxml.py`, `scripts/xml_multipista_de_prueba.py`,
+`tests/test_xmeml.py`, `tests/test_fcpxml.py`, skill `premiere-xml`.
+**Antes de escribir:** leer el XML de referencia exportado por Premiere (decisión 7) y copiar
+su forma para un `<file>` de 4 canales y sus `clipitem`. Si aún no lo hay, hipótesis de
+partida: `<audio>` con `<channelcount>4`, cuatro `clipitem` mono con
+`<sourcetrack><trackindex>1…4`, enlazados entre sí y con el vídeo.
+**Produce:** en xmeml, una `<track>` de vídeo por `Pista` con vídeo; bloque de pistas de
+audio por `Pista` (tantas como el clip con más canales de esa pista); audio de una pista con
+`audio_activo=False` → sus `clipitem` de audio con `<enabled>FALSE</enabled>`; los `<link>`
+con el `trackindex` real. En FCPXML: pista 1 en el `spine`, las demás como clips conectados
+con `lane` (vídeo positivo, audio negativo).
+- [ ] Tests: `test_dos_pistas_de_video_y_sus_audios`, `test_clip_de_4_canales_cuatro_pistas`,
+  `test_clip_solo_audio_en_pista_de_audio`, `test_audio_desactivado`,
+  `test_links_apuntan_a_su_pista`, `test_clip_definido_una_vez_en_varias_pistas`,
+  `test_fcpxml_lanes`, `test_referencia_fase_4_no_cambia` (snapshot de siempre, intacto).
+- [ ] Script → `C:\prueba\Multipista\` con muestras generadas: 2 cámaras apiladas con desfase
+  conocido (un pitido cada 5 s para verlo a ojo), una «grabadora» WAV de 4 canales debajo, un
+  clip de vídeo con 4 canales, audio de cámara desactivado y 200 marcadores de beat.
+- [ ] **Parada:** el autor lo importa y comprueba (pasos numerados): pistas, que los pitidos
+  coinciden, los 4 canales, qué suena y qué no, marcadores verdes/azules, y que al anidarla
+  Premiere deja activar Multicámara. Lo que falle se corrige aquí. Apuntar en la skill. Commit.
+
+### Tarea 4: Sonido — sacar mono y huella
+**Archivos:** `pyproject.toml` (numpy), `sonido.py`, `tests/sonidos.py`, `tests/test_sonido.py`.
+**Produce:** `HZ = 8000`, `HZ_HUELLA = 100`; `SinSonido(Exception)`;
+`sacar_mono(ctx, ffmpeg: Path, ficha: Ficha, tmp: Path) -> np.ndarray` (float32; por
+`procesos.ejecutar_ffmpeg` a un `.parte` crudo que se borra siempre; lanza `SinSonido` si no
+hay pista, dura menos de 3 s o es silencio); `huella(muestras: np.ndarray) -> np.ndarray`
+(forma `[n, 8]`, float32: energía logarítmica por banda, derivada y normalizada, calculada
+por trozos). En `tests/sonidos.py`: `escena(semilla, segundos) -> np.ndarray`,
+`como_camara(sonido, desfase_s, ruido, ganancia, hz_real=48000.0)`, `cancion(bpm, segundos,
+con_estribillo=False)`, `guardar_wav(ruta, sonido, canales=1)`, `guardar_clip(ffmpeg, ruta,
+sonido, fps=25)`.
+- [ ] Tests: `test_mono_de_un_clip_estereo`, `test_mono_de_4_canales`,
+  `test_sin_pista_o_silencio_es_sin_sonido`, `test_cancelar_no_deja_temporal`,
+  `test_huella_forma_y_determinista`, `test_huella_de_2_horas_no_pasa_de_500_mb` (sonido
+  generado por trozos, `tracemalloc`).
+- [ ] Rojo → verde. Commit.
+
+### Tarea 5: Encajar dos sonidos
+**Archivos:** `sincronia.py`, `tests/test_sincronia.py`.
+**Produce:** `@dataclass(frozen=True) Encaje(desfase: float, confianza: float, solape: float,
+deriva: float | None, estado: str, alternativa: float | None = None)` (`alternativa` = desfase
+del segundo mejor encaje cuando es casi igual de probable; un dudoso conserva su `desfase`
+como mejor candidato); `encajar(ref: np.ndarray, clip: np.ndarray,
+esperado: float | None = None) -> Encaje` (huellas; correlación por FFT sumando bandas,
+normalizada por el solape; `esperado` = desfase según los relojes, solo para desempatar);
+`afinar(ref: np.ndarray, clip: np.ndarray, e: Encaje) -> Encaje` (sonido a 8 kHz, ventanas de
+20 s al principio y al final del solape, ±50 ms; rellena `deriva`); constantes
+`SOLAPE_MINIMO = 3.0`, `PICO_MINIMO = 8.0`, `VENTAJA_MINIMA = 1.3`.
+- [ ] Tests (sonido sintético): `test_desfase_conocido` (tabla: 0, 1,234, 37,5, −4,2 s →
+  error menor de 2 ms), `test_con_ruido_y_otra_ganancia`,
+  `test_solape_parcial_por_delante_y_por_detras`, `test_clip_de_otro_momento_sin_encaje`,
+  `test_estribillo_repetido_es_dudoso`, `test_la_hora_desempata_el_estribillo`,
+  `test_deriva_medida` (48 000,5 Hz → deriva dentro del 10 %),
+  `test_velocidad_distinta_sin_encaje`, `test_menos_de_3_s_comunes_sin_encaje`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 6: Quién contra quién y grupos
+**Archivos:** `plan_sincronia.py`, `tests/test_plan_sincronia.py`.
+**Produce:** `@dataclass Colocacion(ficha: Ficha, grupo: int, inicio: float, encaje: Encaje |
+None)`; `@dataclass Fuera(ficha: Ficha, motivo: str, candidato: Colocacion | None,
+referencia: Ficha | None)` (el mejor candidato aunque no sea seguro); `@dataclass
+Resultado(modo: str, colocadas: list[Colocacion], fuera: list[Fuera], grupos: int)`; `sincronizar_fichas(fichas: list[Ficha], cancion:
+Path | None, comparar: Callable[[Ficha, Ficha, float | None], Encaje], avisar=None) ->
+Resultado`. Modo canción: cada vídeo contra la canción (grupo único, `inicio` relativo a la
+canción). Modo directo: referencias = audios sueltos; si no hay, los clips de la cámara con
+más duración; el resto contra las referencias empezando por las de hora más cercana y parando
+en el primer «seguro»; segunda vuelta de los no colocados contra clips ya colocados de otras
+cámaras; grupos = clips unidos por encajes; `inicio` relativo al primer clip del grupo.
+`hay_algo_que_sincronizar(fichas, cancion) -> bool` (una sola cámara sin audio suelto ni
+canción → no).
+- [ ] Tests con `comparar` falso (tabla de desfases): `test_modo_cancion`,
+  `test_grabadora_con_dos_camaras_un_grupo`, `test_dos_camaras_sin_grabadora`,
+  `test_dos_batallas_dos_grupos`, `test_segunda_vuelta_coloca_por_otra_camara`,
+  `test_dudoso_queda_fuera_con_motivo_y_candidato`, `test_clips_de_la_misma_camara_no_se_comparan`,
+  `test_nada_que_sincronizar`, `test_grabadora_en_archivos_por_pista_mismo_sitio`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 7: Beats
+**Archivos:** `ritmo.py`, `tests/test_ritmo.py`.
+**Produce:** `@dataclass(frozen=True) Ritmo(bpm: float, beats: tuple[float, ...], confianza:
+float)`; `detectar(muestras: np.ndarray, hz: int) -> Ritmo` (fuerza de ataques por flujo
+espectral → tempo por autocorrelación con preferencia por 70–180 BPM → beats por
+programación dinámica); `ajustar(r: Ritmo, tempo: str = "normal" /*'mitad'|'doble'*/,
+desplazar_ms: int = 0, cada: int = 1 /*1|2|4*/, primer_tiempo: int = 1) -> list[tuple[float,
+bool]]` (segundo, ¿primer tiempo del compás?); `marcadores(beats, fps) -> list[Marcador]`
+(verde «Beat», azul «Compás 12»; sin dos en el mismo fotograma).
+- [ ] Tests: `test_bpm_de_cancion_sintetica` (tabla 90, 120, 128, 174 → ±1 BPM, admitiendo
+  mitad/doble solo en 174), `test_beats_caen_en_los_golpes` (±30 ms), `test_mitad_y_doble`,
+  `test_desplazar`, `test_cada_compas`, `test_silencio_o_sin_ritmo_confianza_baja`,
+  `test_marcadores_en_fotogramas_distintos`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 8: De colocaciones a secuencias
+**Archivos:** `sincronizado.py`, `tests/test_sincronizado.py`.
+**Produce:** `secuencias_sincronizadas(clips: dict[Path, Clip], r: Resultado, formato:
+Formato | None, beats: list[Marcador] = (), compactar: bool = False) -> list[Secuencia]`
+según las decisiones 2, 3 y 4 (ids `secuencia-videoclip`, `secuencia-multicamara`,
+`secuencia-sincronizado`, `secuencia-sin-sincronizar` con `carpeta == ("Sin sincronizar",)`);
+`tc_del_candidato(f: Fuera, secuencia: Secuencia, r: Resultado) -> str | None` (timecode de la
+secuencia donde iría, para el informe);
+`HUECO_ENTRE_GRUPOS = 2` s; redondeo de cada inicio al fotograma más cercano.
+- [ ] Tests: `test_videoclip_cancion_abajo_y_tomas_en_su_sitio`,
+  `test_una_pista_por_toma_de_serie`, `test_compactar_junta_las_que_no_se_pisan`,
+  `test_los_de_fuera_van_a_sin_sincronizar` (y los mudos no), `test_tc_del_candidato`,
+  `test_toma_que_empieza_antes_se_recorta`, `test_audio_de_camara_desactivado_con_cancion`,
+  `test_multicamara_una_pista_por_camara`, `test_grabadora_abajo_y_suena_ella`,
+  `test_sin_grabadora_suena_v1`, `test_grupos_seguidos_con_marcador`,
+  `test_una_camara_con_grabadora_se_llama_sincronizado`, `test_fps_mezclados_sin_solapes`,
+  `test_los_de_fuera_no_entran`, `test_beats_como_marcadores_de_secuencia`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 9: Pasos, canción, base de datos y XML
+**Archivos:** `bd.py`, `cancion.py`, `pasos/sincronizar.py`, `pasos/beats.py`,
+`pasos/__init__.py`, `pasos/base.py`, `pasos/xml.py`, `crear_xml.py`, `perfiles.py`,
+`preparar.py`, `informe.py`, tests correspondientes.
+**Produce:** esquema v3; `cancion.proponer(fichas, carpetas, tipo) -> Path | None`,
+`cancion.elegida(con, proyecto, fichas, carpetas, tipo) -> Path | None`,
+`cancion.elegir(con, proyecto, ruta | None)`, `cancion.anadir(ctx, con, proyecto, origen:
+Path) -> Path` (copia verificada de `copia.py`); `Entorno.resultado_sincronia: Resultado |
+None`, `Entorno.ritmo: Ritmo | None`, `Entorno.tipo`; `PASOS = [cfr, proxies, sincronizar,
+beats, xml]`; el paso `sincronizar` (huellas en memoria durante el paso, encajes guardados en
+`sincronia` y reutilizados si no cambió ningún archivo; progreso «Escuchando 12 de 40» y
+«Comparando…»); el paso `beats` (si no hay canción se salta con aviso); el paso `xml` añade
+las secuencias y los marcadores del clip de la canción y se escribe si hay convertidos,
+secuencias sincronizadas **o** beats; `xml_de_fichas(..., sincronia=None, beats=None)`.
+Perfiles: `sincronizar` encendido en todos, con `{"compactar": false}`; `beats` encendido en videoclip y reel, con
+`{"cada": 1, "tempo": "normal", "desplazar_ms": 0, "primer_tiempo": 1}`.
+Informe: apartado «Sincronía y beats» (colocados con su confianza; de cada clip de fuera, el
+motivo y dónde iría: timecode, contra qué clip y lo seguro que está; deriva, BPM, y los pasos para convertir en multicámara en Premiere).
+- [ ] Tests: `test_migracion_v2_a_v3`, `test_propone_la_cancion_de_la_carpeta_de_musica`,
+  `test_anadir_cancion_copia_y_no_toca_el_original`, `test_paso_videoclip_de_principio_a_fin`
+  (canción sintética + 3 tomas → secuencia con desfases correctos al fotograma),
+  `test_paso_evento_dos_camaras_y_grabadora`, `test_segunda_vez_no_vuelve_a_escuchar`,
+  `test_archivo_cambiado_se_repite`, `test_clip_mudo_incidencia_y_sigue`,
+  `test_cancelar_a_mitad_sin_temporales`, `test_nada_que_sincronizar_se_salta_rapido`,
+  `test_beats_sin_cancion_avisa`, `test_cambiar_ajuste_de_beats_rehace_solo_el_xml`,
+  `test_xml_preparado_si_hay_sincronia`, `test_original_intacto` (`huella_carpeta`),
+  `test_informe_dice_lo_que_quedo_fuera_y_donde_iria`.
+- [ ] Rojo → verde. Commit.
+
+### Tarea 10: Diseño de los pasos nuevos en Preparar (Hallmark) — **parada: capturas a el autor**
+En la lista de pasos: «Sincronizar por sonido» (una línea que dice qué hará en este
+proyecto: «Cada toma con la canción *tema.wav*» / «2 cámaras y la grabadora entre sí» /
+«No hay nada que sincronizar», y en videoclip la canción con «Cambiar…» y «Añadir canción…»
+y la casilla «Compactar pistas»)
+y «Beats de la canción» (cada beat/2/compás, Mitad/Doble, Desplazar, El compás empieza en).
+Al acabar: «Colocados 18 de 20», los que quedaron fuera con su motivo arriba, y «124 BPM».
+- [ ] Capturas con datos falsos y **parada** para el visto bueno.
+
+### Tarea 11: Interfaz conectada y accesible
+**Archivos:** `servidor.py`, `ventana.py` (`elegir_archivo`), `web/index.html`,
+`web/preparar.js`, `web/app.css`, `tests/test_servidor.py`, `tests/test_interfaz_preparar.py`.
+**Produce:** `GET /api/proyectos/cancion` (elegida y candidatas), `POST /api/proyectos/cancion`,
+`POST /api/trabajos {tipo: "cancion", ruta}` (añadir, con progreso); `GET /api/proyectos/pasos`
+devuelve además la línea de «qué hará» de cada paso.
+- [ ] Controles con nombre accesible (grupo de opciones con flechas, campo numérico con
+  unidades), anuncios en `aria-live`, todo con teclado. Tests con webapp-testing (Edge del
+  sistema): elegir canción, cambiar ajustes de beats, resultado con clips fuera anunciados.
+  `hallmark audit` sin FAIL. Commit.
+
+### Tarea 12: Prueba con material real y ajuste de umbrales — **parada: el autor**
+**Archivos:** `scripts/probar_sincronia.py`, `sincronia.py` (umbrales), skills.
+- [ ] `probar_sincronia.py <carpeta> [--cancion <archivo>] [--a-mano <xml exportado>]`: solo
+  lee; imprime una tabla (clip, referencia, desfase, confianza, estado) y, con `--a-mano`, la
+  diferencia en fotogramas con la sincronía que hizo el autor. Nunca se abre el material: solo
+  números.
+- [ ] Pasarlo por las batallas de rap, el videoclip y la entrevista con grabadora; ajustar
+  `PICO_MINIMO` y `VENTAJA_MINIMA` para **cero colocaciones falsas**; cada fallo real que
+  aparezca se reproduce con sonido sintético en un test (rojo → verde).
+- [ ] **Parada:** el autor pasa cada proyecto por la app e importa el XML en Premiere (pasos
+  numerados): sincronía a ojo y a oído, convertir en multicámara, beats sobre la canción.
+
+### Tarea 13: Cierre
+- [ ] `pytest -q` en verde; versión 0.5.0; numpy dentro del instalador (`asistente.spec`,
+  `--comprobar` del exe importa numpy y encaja dos sonidos de prueba); `scripts\build.ps1`.
+- [ ] **Revisión independiente** (subagente con contexto limpio, el modelo más capaz); lo que
+  encuentre, con su test rojo → verde.
+- [ ] Skills: `premiere-xml` (multipista, multicanal, audio desactivado, beats, multicámara),
+  `medios-camaras` (sincronía por sonido, 4 canales, deriva).
+- [ ] `docs/ESTADO.md` → comprobar que no se sube ninguna clave ni material → commit → push
+  → «Fase terminada: puedes hacer /clear».
