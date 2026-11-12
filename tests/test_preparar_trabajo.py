@@ -51,6 +51,7 @@ def test_preparar_completo_con_rodaje(tmp_path, moviles_vfr):
     informe = Path(r["informe_html"]).read_text(encoding="utf-8")
     assert "Adjuntar proxies" in informe and "Vincular material" in informe and "IMG_0001.MOV" in informe
     assert "antes de adjuntar sus proxies" in informe
+    assert "primero los proxies de los clips que no están en esa tabla" in informe   # si no, Premiere busca por todo el disco
     assert r["codificador"]["texto"]
     assert [p["estado"] for p in ctx.detalles["pasos"]] == ["hecho", "hecho", "hecho"]
 

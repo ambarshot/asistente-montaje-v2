@@ -20,6 +20,10 @@ Plan general (arquitectura y fases): **docs/PLAN.md**.
 - Sin git worktrees ni ramas: todo en la rama principal.
 - Sin subagentes en paralelo para programar salvo propuesta aprobada. Exploraciones grandes
   (p. ej. revisar la v1) sí van a un subagente que devuelva solo un resumen.
+- **Revisión final de cada fase: siempre con un revisor independiente** (un subagente con
+  contexto limpio, el modelo más capaz). Lo que encuentre se arregla con su test (rojo →
+  verde) antes de cerrar la fase. La regla de arriba es para no programar en paralelo;
+  esta revisión sí se hace siempre.
 - Hallmark solo en fases con interfaz.
 
 ## Ahorro de tokens

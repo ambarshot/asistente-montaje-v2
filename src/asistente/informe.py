@@ -235,7 +235,11 @@ def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: 
         if cfr and cfr.sustituciones:
             partes.append("<p>Los proxies de los clips convertidos (la tabla de «Convertir a fps fijos») se han hecho "
                           "del convertido. Si montas con el XML «rápido», vincula esos clips al convertido antes de "
-                          "adjuntar sus proxies; si no, Premiere los rechazará.</p>")
+                          "adjuntar sus proxies; si no, Premiere los rechazará.</p>"
+                          "<p><strong>Orden:</strong> adjunta primero los proxies de los clips que no están en esa tabla. "
+                          "Los de los convertidos, después de vincularlos, seleccionando solo esos clips. Si en la "
+                          "selección hay un clip cuyo proxy todavía no encaja, Premiere (con «Volver a vincular otros "
+                          "automáticamente» marcado) se pone a buscarlo por todo el disco y tarda muchísimo.</p>")
 
     xml = resultados.get("xml")
     if xml:

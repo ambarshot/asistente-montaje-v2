@@ -108,6 +108,9 @@ clips en orden de rodaje, sonido, marcadores verde/rojo/azul y subclip bien. Los
 estéreo en dos pistas (`premiereChannelType="stereo"`) se unen en un solo clip en A1.
 
 ### FALLO CONOCIDO — vídeo vertical de móvil sale tumbado por XML (Premiere 27.0)
+- **Resuelto para los clips de móvil con fps variable** (Fase 4): el convertido sale de pie y
+  Premiere lo ve bien (probado 2026-11-12, ver «Proxies y vertical convertido»). Lo de abajo
+  sigue valiendo para verticales con fps fijos, que no se convierten.
 - El mismo archivo (1920×1080 guardado + marca de giro, como un iPhone en vertical):
   importado **directo** en Premiere se ve **de pie**; importado **por nuestro XML**
   se ve **tumbado**, llenando la pantalla, con la imagen de lado.
@@ -200,9 +203,23 @@ con `scripts\xml_bins_de_prueba.py`:
 - Importar los dos en el mismo proyecto de Premiere **duplica los clips**. Para pasar de uno
   a otro sin duplicar: clips afectados → Desconectar → Vincular material → `Convertidos`.
 - El convertido de un vertical de móvil sale **de pie** (1080×1920, sin marca de giro) y el
-  XML preparado lo declara así: en teoría evita el fallo del vertical tumbado. **Pendiente
-  de confirmar en Premiere** (y que «Vincular material» acepte el cambio de tamaño).
+  XML preparado lo declara así: evita el fallo del vertical tumbado (confirmado abajo).
   Proyecto de prueba: `scripts\proyecto_preparar_de_prueba.py` (4K + vertical VFR).
+
+### Proxies y vertical convertido — comprobado en Premiere 27.0 (2026-11-12)
+Con `scripts\proyecto_preparar_de_prueba.py` (C0001 4K y IMG_0100 vertical de móvil VFR):
+- **XML rápido:** «Adjuntar proxies» acepta el proxy del 4K; con «Alternar proxies» se ve
+  bien y el timecode sigue en 10:00:00:00. IMG_0100: Desconectar → Vincular material al
+  convertido **sin avisos**; después se ve **de pie** con los números derechos; su proxy
+  (hecho del convertido) aceptado tras vincular.
+- **XML preparado** en un proyecto nuevo: IMG_0100 de pie; los dos proxies aceptados.
+- **El fallo del vertical tumbado queda resuelto para los clips de móvil convertidos.**
+  Sigue abierto para verticales que no pasan por «Convertir a fps fijos» (fps fijos de origen).
+- **Trampa de «Adjuntar proxies»:** con «Volver a vincular otros automáticamente» marcado,
+  si un clip de la selección no tiene su proxy en la misma carpeta (p. ej. el del iPhone
+  antes de vincular el convertido), Premiere lo busca **por todo el disco** y tarda
+  muchísimo. Orden correcto: primero los proxies de los clips normales; los de los
+  convertidos, después de vincularlos y seleccionando solo esos (lo dice el informe).
 
 ### DaVinci Resolve — sin probar
 Ni el XML FCP7 ni el FCPXML. Dudas: ¿trae las dos secuencias?, ¿los eventos del
