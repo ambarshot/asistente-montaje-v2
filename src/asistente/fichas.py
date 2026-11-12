@@ -42,6 +42,7 @@ class Ficha:
     fecha: datetime           # hora local, sin zona
     camara: str
     vfr: bool
+    pistas_audio: tuple[int, ...] = ()   # canales de cada pista de audio que ve el editor, en su orden
 
 
 def _fraccion(texto) -> Fraction | None:
@@ -180,7 +181,14 @@ def ficha_a_dict(f: Ficha) -> dict:
             "fotogramas": f.fotogramas, "duracion": str(f.duracion), "ancho": f.ancho, "alto": f.alto,
             "rotacion": f.rotacion, "tc_inicio": f.tc_inicio, "canales_audio": f.canales_audio,
             "frecuencia_audio": f.frecuencia_audio, "fecha": f.fecha.isoformat(), "camara": f.camara,
-            "vfr": f.vfr}
+            "vfr": f.vfr, "pistas_audio": list(f.pistas_audio)}
+
+
+def _pistas_guardadas(d: dict) -> tuple[int, ...]:
+    if "pistas_audio" in d:
+        return tuple(d["pistas_audio"])
+    # Ficha guardada antes de la Fase 5: solo se conocía la primera pista.
+    return (d["canales_audio"],) if d["canales_audio"] else ()
 
 
 def ficha_de_dict(d: dict) -> Ficha:
@@ -188,7 +196,8 @@ def ficha_de_dict(d: dict) -> Ficha:
                  fotogramas=d["fotogramas"], duracion=Fraction(d["duracion"]), ancho=d["ancho"],
                  alto=d["alto"], rotacion=d["rotacion"], tc_inicio=d["tc_inicio"],
                  canales_audio=d["canales_audio"], frecuencia_audio=d["frecuencia_audio"],
-                 fecha=datetime.fromisoformat(d["fecha"]), camara=d["camara"], vfr=d["vfr"])
+                 fecha=datetime.fromisoformat(d["fecha"]), camara=d["camara"], vfr=d["vfr"],
+                 pistas_audio=_pistas_guardadas(d))
 
 
 def ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha:
@@ -203,17 +212,17 @@ def ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha:
 
     duracion = (_fraccion((videos or audios)[0].get("duration"))
                 or _fraccion(formato.get("duration")) or Fraction(0))
-    audio_visible = next((a for a in audios if not _es_apac(a)), None)
-    canales = _entero(audio_visible.get("channels")) if audio_visible else 0
-    frecuencia = _entero(audio_visible.get("sample_rate")) if audio_visible else 0
-    if canales <= 0 or frecuencia <= 0:
-        canales = frecuencia = 0
+    visibles = [a for a in audios if not _es_apac(a)
+                and _entero(a.get("channels")) > 0 and _entero(a.get("sample_rate")) > 0]
+    pistas = tuple(_entero(a.get("channels")) for a in visibles)
+    canales = pistas[0] if pistas else 0
+    frecuencia = _entero(visibles[0].get("sample_rate")) if visibles else 0
     fecha = _fecha(tags, streams, mtime)
     camara = _camara(tags, ruta)
 
     if not videos:
         return Ficha(ruta, "audio", None, 0, duracion, 0, 0, 0, None,
-                     canales, frecuencia, fecha, _camara_bwf(tags) or camara, False)
+                     canales, frecuencia, fecha, _camara_bwf(tags) or camara, False, pistas)
 
     v = videos[0]
     rotacion = _rotacion(v)
@@ -235,4 +244,5 @@ def ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha:
     if fps and not vfr and str(v.get("nb_frames") or "").isdigit() and int(v["nb_frames"]) > 0:
         fotogramas = int(v["nb_frames"])
     return Ficha(ruta, "video", fps, fotogramas, duracion, ancho, alto, rotacion,
-                 _tc_valido(_timecode(v, streams, formato), fps), canales, frecuencia, fecha, camara, vfr)
+                 _tc_valido(_timecode(v, streams, formato), fps), canales, frecuencia, fecha, camara, vfr,
+                 pistas)
