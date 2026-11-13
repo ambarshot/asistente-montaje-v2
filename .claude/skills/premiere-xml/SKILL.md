@@ -226,3 +226,21 @@ Ni el XML FCP7 ni el FCPXML. Dudas: ¿trae las dos secuencias?, ¿los eventos de
 FCPXML salen como bins?, marcadores de secuencia (en FCPXML van en el clip).
 
 ### FilmCraft y Final Cut — sin probar
+
+### Varias pistas, 4 canales y audio desactivado — comprobado en Premiere 27.0 (2026-11-13)
+Con `scripts\xml_multipista_de_prueba.py` (`C:\prueba\Multipista`), todo bien a la primera:
+- **Varias pistas de vídeo:** una `<track>` de vídeo por `Pista` del modelo; cada clip en su sitio.
+- **Clips de más de 2 canales** (vídeo PCM de 4 canales y WAV de 4 canales): el `<file>` lleva un
+  `<audio>` por canal (`<channelcount>1` + `<audiochannel><sourcechannel>n`), y la secuencia una
+  pista `premiereTrackType="Mono"` por canal con `<sourcetrack><trackindex>1…4`. Premiere los
+  muestra en 4 pistas mono («Can. 1» a «Can. 4»). **La hipótesis era correcta; no hizo falta
+  la referencia exportada por Premiere.**
+- **Los estéreo se juntan:** las dos pistas `premiereTrackType="Stereo"` de cada clip estéreo
+  salen como UNA pista estéreo en Premiere (por eso 2 cámaras estéreo + 2 clips de 4 canales
+  dan 10 pistas, no 12). Es lo esperado.
+- **Audio desactivado:** `<enabled>FALSE</enabled>` en los `clipitem` de audio → el clip está
+  pero no suena. El vídeo enlazado sigue activo.
+- **Marcadores:** 80 marcadores de secuencia (verde sin color, azul con `pproColor`) y los
+  mismos en el clip maestro de un WAV: bien los dos.
+- **Un clip en una secuencia de «Secuencias › Sin sincronizar»** no se duplica en su bin.
+- **Multicámara:** anidar la secuencia apilada → clic derecho → Multicámara → Habilitar funciona.
