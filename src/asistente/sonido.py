@@ -84,7 +84,10 @@ def huella(muestras: np.ndarray) -> np.ndarray:
         ventanas = np.lib.stride_tricks.sliding_window_view(trozo, _VENTANA)[::_SALTO]
         espectro = np.abs(np.fft.rfft(ventanas * _HANN, axis=1)).astype(np.float32) ** 2
         energia[desde:hasta] = espectro @ _FILTROS.T
-    np.log(energia + 1.0, out=energia)
+    # Un suelo por banda (su nivel habitual): así los vaivenes del ruido de fondo en los silencios
+    # pesan poco y lo que cuenta es lo que suena por encima.
+    energia += np.median(energia, axis=0) + 1.0
+    np.log(energia, out=energia)
     cambio = np.diff(energia, axis=0, prepend=energia[:1])
     cambio -= cambio.mean(axis=0)
     cambio /= cambio.std(axis=0) + 1e-6

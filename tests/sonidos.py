@@ -27,14 +27,17 @@ def escena(semilla: int, segundos: float, hz: int = HZ) -> np.ndarray:
     ruido = rng.standard_normal(n).astype(np.float32)
     ruido = np.convolve(ruido, np.ones(6, dtype=np.float32) / 6, mode="same")   # menos agudos, como una voz
     sonido = ruido * envolvente
-    return (sonido / max(float(np.abs(sonido).max()), 1e-9) * 0.8).astype(np.float32)
+    # Nivel de una voz normal: el 99 % de las muestras por debajo de 0,5 (los picos se recortan).
+    return np.clip(sonido / max(float(np.percentile(np.abs(sonido), 99)), 1e-9) * 0.5, -1, 1).astype(np.float32)
 
 
 def como_camara(sonido: np.ndarray, desfase_s: float = 0.0, ruido: float = 0.05, ganancia: float = 0.5,
-                hz_real: float = float(HZ), segundos: float | None = None, semilla: int = 99,
+                hz_real: float = float(HZ), segundos: float | None = None, semilla: int | None = None,
                 hz: int = HZ) -> np.ndarray:
     """Lo que graba un aparato que arranca `desfase_s` segundos después de empezar la escena (negativo:
     antes, con silencio delante). `hz_real`: muestras por segundo reales de su reloj (deriva)."""
+    if semilla is None:   # cada aparato, su propio ruido (si fuera el mismo, encajarían por el ruido)
+        semilla = abs(hash((round(desfase_s * 1000), segundos, ruido, ganancia, hz_real))) % (2 ** 32)
     rng = np.random.default_rng(semilla)
     inicio = int(round(desfase_s * hz))
     total = len(sonido) - inicio if segundos is None else int(segundos * hz)
@@ -111,3 +114,9 @@ def guardar_clip(ffmpeg: Path, ruta: Path, sonido: np.ndarray | None, fps: int =
     finally:
         wav.unlink(missing_ok=True)
     return ruta
+
+
+def a_8k(sonido: np.ndarray) -> np.ndarray:
+    """De 48 kHz en coma flotante al mono de 8 kHz en int16 que usa la app."""
+    n = len(sonido) // 6 * 6
+    return (sonido[:n].reshape(-1, 6).mean(axis=1) * 32767).astype(np.int16)
