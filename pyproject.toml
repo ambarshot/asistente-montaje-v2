@@ -8,6 +8,7 @@ dependencies = [
     "uvicorn>=0.30",
     "pywebview>=6.0",
     "xxhash>=3.4",
+    "numpy>=2.0",
 ]
 
 [project.optional-dependencies]
