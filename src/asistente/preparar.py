@@ -7,7 +7,7 @@ proyecto para la próxima vez.
 import threading
 from pathlib import Path
 
-from asistente import bd
+from asistente import bd, cancion
 from asistente.codificadores import detectar, orden
 from asistente.importar import _fichas_del_proyecto
 from asistente.informe import escribir_informe_preparacion
@@ -72,7 +72,8 @@ def preparar(ctx, proyecto: Path, pasos: dict) -> dict:
 def _preparar(ctx, proyecto: Path, pedidos: dict) -> dict:
     con = bd.abrir_bd(proyecto)
     try:
-        ajustes = _mezclar(pasos_del_proyecto(con, bd.leer_dato(con, "tipo_trabajo")), pedidos)
+        tipo = bd.leer_dato(con, "tipo_trabajo")
+        ajustes = _mezclar(pasos_del_proyecto(con, tipo), pedidos)
         guardar_pasos(con, ajustes)
         fichas, carpetas = _fichas_del_proyecto(con, proyecto)
         if not fichas:
@@ -85,14 +86,16 @@ def _preparar(ctx, proyecto: Path, pedidos: dict) -> dict:
         codificador = codificador_previsto(disponibles)
         entorno = Entorno(proyecto=proyecto, con=con, ffmpeg=ffmpeg, ffprobe=ffprobe, fichas=fichas,
                           carpetas=carpetas, nombre=bd.leer_dato(con, "nombre") or proyecto.name,
-                          bins_vacios=tuple(plantilla_del_proyecto(con).bins_fijos()), disponibles=disponibles)
+                          bins_vacios=tuple(plantilla_del_proyecto(con).bins_fijos()), disponibles=disponibles,
+                          tipo=tipo, cancion=cancion.elegida(con, proyecto, fichas, carpetas, tipo))
         resultados = ejecutar_pasos(ctx, entorno, ajustes)
         informe = escribir_informe_preparacion(proyecto, resultados, codificador, ctx.incidencias,
                                                _fallidos(resultados))
     finally:
         con.close()
     xml = resultados.get("xml")
-    return {"pasos": {id_: {"hechos": r.hechos, "saltados": r.saltados, "errores": list(r.errores)}
+    sonido = {id_: resultados[id_].datos for id_ in ("sincronizar", "beats") if id_ in resultados}
+    return {**sonido, "pasos": {id_: {"hechos": r.hechos, "saltados": r.saltados, "errores": list(r.errores)}
                       for id_, r in resultados.items()},
             "xml": xml.datos.get("xml") if xml else None, "fcpxml": xml.datos.get("fcpxml") if xml else None,
             "informe_html": str(informe), "codificador": codificador, "fallidos": _fallidos(resultados)}

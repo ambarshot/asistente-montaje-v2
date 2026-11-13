@@ -38,6 +38,7 @@ class Colocacion:
     grupo: int
     inicio: float                 # s desde el principio del grupo (en modo canción, desde el de la canción)
     encaje: Encaje | None = None  # None: es la referencia o va a su hora sin comparar
+    referencia: Ficha | None = None   # contra qué clip se colocó
 
 
 @dataclass
@@ -99,7 +100,7 @@ def _modo_cancion(fichas, cancion: Path, comparar: Comparar, avisar) -> Resultad
                 fuera.append(Fuera(f, MOTIVO_MUDO, sin_sonido=True))
             continue
         if e.estado == "seguro":
-            colocadas.append(Colocacion(f, 0, e.desfase, e))
+            colocadas.append(Colocacion(f, 0, e.desfase, e, tema))
         elif e.estado == "dudoso":
             fuera.append(Fuera(f, _motivo(e, MOTIVO_NADA_CANCION), Colocacion(f, 0, e.desfase, e), tema, e))
         else:   # no coincide, pero se apunta a qué sitio se parecía más, para colocarlo a mano
@@ -132,12 +133,12 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
 
     mudos: set[Path] = set()
     probados: set[frozenset] = set()
-    vecinos: dict[Path, list[tuple[Path, float]]] = {f.ruta: [] for f in referencias + por_colocar}
+    vecinos: dict[Path, list[tuple[Path, float, Encaje | None]]] = {f.ruta: [] for f in referencias + por_colocar}
     mejor_fuera: dict[Path, tuple[Encaje, Ficha]] = {}   # el mejor encaje no seguro de cada clip
 
-    def unir(ref: Ficha, clip: Ficha, desfase: float) -> None:
-        vecinos[ref.ruta].append((clip.ruta, desfase))
-        vecinos[clip.ruta].append((ref.ruta, -desfase))
+    def unir(ref: Ficha, clip: Ficha, desfase: float, e: Encaje | None = None) -> None:
+        vecinos[ref.ruta].append((clip.ruta, desfase, e))
+        vecinos[clip.ruta].append((ref.ruta, -desfase, e))
 
     def probar(ref: Ficha, clip: Ficha) -> bool:
         """True si encajan con seguridad (y quedan unidos)."""
@@ -151,7 +152,7 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
             mudos.add(mudo.ficha.ruta)
             return False
         if e.estado == "seguro":
-            unir(ref, clip, e.desfase)
+            unir(ref, clip, e.desfase, e)
             return True
         nota = lambda x: (x.estado == "dudoso", x.confianza)  # noqa: E731
         if e.solape > 0 and (clip.ruta not in mejor_fuera or nota(e) > nota(mejor_fuera[clip.ruta][0])):
@@ -179,6 +180,7 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
     # Grupos: clips unidos por encajes seguros, cada uno en su segundo.
     ficha_de = {f.ruta: f for f in referencias + por_colocar}
     posicion: dict[Path, float] = {}
+    unido_por: dict[Path, tuple[Encaje | None, Ficha]] = {}
     componentes: list[list[Path]] = []
     for ruta in ficha_de:
         if ruta in posicion:
@@ -187,9 +189,10 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
         miembros, cola = [ruta], deque([ruta])
         while cola:
             actual = cola.popleft()
-            for otra, desfase in vecinos[actual]:
+            for otra, desfase, e in vecinos[actual]:
                 if otra not in posicion:
                     posicion[otra] = posicion[actual] + desfase
+                    unido_por[otra] = (e, ficha_de[actual])
                     miembros.append(otra)
                     cola.append(otra)
         componentes.append(miembros)
@@ -205,7 +208,7 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
         for ruta in sorted(miembros, key=lambda r: (posicion[r], _por_rodaje(ficha_de[r]))):
             posicion[ruta] -= primero
             grupo_de[ruta] = numero
-            colocadas.append(Colocacion(ficha_de[ruta], numero, posicion[ruta]))
+            colocadas.append(Colocacion(ficha_de[ruta], numero, posicion[ruta], *unido_por.get(ruta, (None, None))))
 
     fuera = []
     for ruta, f in ficha_de.items():

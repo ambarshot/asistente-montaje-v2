@@ -9,8 +9,10 @@ misma carpeta (bin) que el original.
 import logging
 
 from asistente.pasos.base import Entorno, Paso, ResultadoPaso
+from asistente.pasos.beats import PASO_BEATS
 from asistente.pasos.cfr import PASO_CFR
 from asistente.pasos.proxies import PASO_PROXIES
+from asistente.pasos.sincronizar import PASO_SINCRONIZAR
 from asistente.pasos.xml import PASO_XML
 from asistente.trabajos import Cancelado, ErrorParaUsuario
 
@@ -18,7 +20,7 @@ __all__ = ["Entorno", "Paso", "ResultadoPaso", "PASOS", "ejecutar_pasos"]
 
 registro = logging.getLogger(__name__)
 
-PASOS: list[Paso] = [PASO_CFR, PASO_PROXIES, PASO_XML]
+PASOS: list[Paso] = [PASO_CFR, PASO_PROXIES, PASO_SINCRONIZAR, PASO_BEATS, PASO_XML]
 
 
 def _sustituir(entorno: Entorno, sustituciones: dict) -> None:

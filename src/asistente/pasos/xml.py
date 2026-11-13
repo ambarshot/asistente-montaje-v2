@@ -1,20 +1,25 @@
-"""Paso «Crear XML»: el XML «preparado», con los clips convertidos y los stringouts elegidos."""
+"""Paso «Crear XML»: el XML «preparado», con los clips convertidos, los stringouts elegidos y, si los
+pasos de sonido han hecho algo, la secuencia sincronizada y los marcadores de beat."""
 
 from asistente.crear_xml import xml_de_fichas
 from asistente.importar import ETIQUETA_RAPIDO
 from asistente.montaje import STRINGOUTS
 from asistente.pasos.base import Paso, ResultadoPaso
 from asistente.salida import carpeta_xml
+from asistente.sincronizado import nombre_de_la_secuencia
 
 ETIQUETA_PREPARADO = "preparado"
-AVISO_SIN_CAMBIOS = ("No hay clips convertidos: el XML «rápido para empezar» ya vale y no he creado otro "
-                     "(importarlo dos veces duplicaría los clips).")
+AVISO_SIN_CAMBIOS = ("No hay clips convertidos, ni sincronizados, ni beats: el XML «rápido para empezar» ya vale "
+                     "y no he creado otro (importarlo dos veces duplicaría los clips).")
 
 
 def ejecutar(ctx, entorno, ajustes: dict):
     destino = entorno.destino_xml or carpeta_xml(entorno.proyecto)
     rapido = destino / f"{entorno.nombre} — {ETIQUETA_RAPIDO} — Premiere y DaVinci.xml"
-    if not entorno.sustituciones and rapido.exists():
+    sincronia = entorno.resultado_sincronia
+    if sincronia is not None and nombre_de_la_secuencia(sincronia) is None:
+        sincronia = None
+    if not entorno.sustituciones and sincronia is None and not entorno.beats and rapido.exists():
         return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None, "aviso": AVISO_SIN_CAMBIOS})
     if not any(f.tipo == "video" for f in entorno.fichas):
         return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None,
@@ -25,9 +30,11 @@ def ejecutar(ctx, entorno, ajustes: dict):
     stringouts = tuple(s for s in STRINGOUTS if ajustes.get(s, True))
     xml, fcpxml, cuantos = xml_de_fichas(entorno.fichas, entorno.nombre, destino, entorno.carpetas,
                                          entorno.bins_vacios, stringouts=stringouts, etiqueta=ETIQUETA_PREPARADO,
-                                         sobrescribir=True)
+                                         sobrescribir=True, sincronia=sincronia, beats=entorno.beats,
+                                         compactar=entorno.compactar, cancion=entorno.cancion)
     entorno.avance(1, 1)
-    return ResultadoPaso(hechos=1, datos={"xml": str(xml), "fcpxml": str(fcpxml), "stringouts": cuantos})
+    return ResultadoPaso(hechos=1, datos={"xml": str(xml), "fcpxml": str(fcpxml), "stringouts": cuantos,
+                                          "secuencia": nombre_de_la_secuencia(sincronia) if sincronia else None})
 
 
 PASO_XML = Paso("xml", "Crear XML",

@@ -285,13 +285,15 @@ def test_api_pasos_por_tipo(cliente, tmp_path):
     assert cliente.get("/api/proyectos/pasos").status_code == 422   # sin proyecto
     _abrir_proyecto(cliente, tmp_path / "a", "entrevista")
     pasos = cliente.get("/api/proyectos/pasos").json()
-    assert [p["id"] for p in pasos] == ["cfr", "proxies", "xml"]
+    assert [p["id"] for p in pasos] == ["cfr", "proxies", "sincronizar", "beats", "xml"]
     assert all(p["nombre"] and p["descripcion"] for p in pasos)
     por_id = {p["id"]: p for p in pasos}
     assert por_id["proxies"]["activo"] is False and por_id["proxies"]["ajustes"] == {"solo_pesados": True}
     assert por_id["cfr"]["activo"] is True
     _abrir_proyecto(cliente, tmp_path / "b", "reel")
-    assert {p["id"]: p["activo"] for p in cliente.get("/api/proyectos/pasos").json()}["proxies"] is True
+    activos = {p["id"]: p["activo"] for p in cliente.get("/api/proyectos/pasos").json()}
+    assert activos["proxies"] is True and activos["beats"] is True and activos["sincronizar"] is True
+    assert por_id["beats"]["activo"] is False and por_id["sincronizar"]["ajustes"] == {"compactar": False}
 
 
 def test_api_codificador(cliente, monkeypatch):

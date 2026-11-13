@@ -19,6 +19,12 @@ class Entorno:
     disponibles: dict = field(default_factory=dict)     # codificadores detectados
     sustituciones: dict = field(default_factory=dict)   # ruta original → ficha que la sustituye
     avance: Callable[[int, int], None] = lambda hecho, total: None
+    tipo: str | None = None             # tipo de trabajo del proyecto (videoclip, evento…)
+    cancion: Path | None = None         # la canción elegida (Fase 5); None = no hay
+    resultado_sincronia: object = None  # plan_sincronia.Resultado, lo deja el paso «sincronizar»
+    compactar: bool = False             # ajuste de «sincronizar» que usa el XML
+    ritmo: object = None                # ritmo.Ritmo, lo deja el paso «beats»
+    beats: list = field(default_factory=list)   # (segundo, ¿primer tiempo?) ya con los ajustes del usuario
 
 
 @dataclass

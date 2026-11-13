@@ -13,15 +13,18 @@ def proyecto(tmp_path):
     return tmp_path
 
 
-def test_esquema_nuevo_es_v2(proyecto):
+def test_esquema_nuevo_es_v3(proyecto):
     con = bd.abrir_bd(proyecto)
-    assert bd.VERSION_ESQUEMA == 2
-    assert bd.leer_dato(con, "version_esquema") == "2"
+    assert bd.VERSION_ESQUEMA == 3
+    assert bd.leer_dato(con, "version_esquema") == "3"
+    con.execute("SELECT clip, referencia, desfase, confianza, solape, deriva, alternativa, estado, huella, version "
+                "FROM sincronia")
+    con.execute("SELECT cancion, bpm, beats, confianza, huella, version FROM ritmo")
     con.execute("SELECT origen, paso, ajustes, salida, tamano, mtime_ns, codificador, estado, incidencia "
                 "FROM derivados")
 
 
-def test_migracion_v1_a_v2_conserva_importaciones(proyecto):
+def test_migracion_de_v1_conserva_importaciones(proyecto):
     # Una base de datos tal como la dejaba la Fase 3.
     con = sqlite3.connect(bd.ruta_bd(proyecto))
     con.executescript("""
@@ -34,10 +37,31 @@ def test_migracion_v1_a_v2_conserva_importaciones(proyecto):
     con.commit()
     con.close()
     con = bd.abrir_bd(proyecto)
-    assert bd.leer_dato(con, "version_esquema") == "2"
+    assert bd.leer_dato(con, "version_esquema") == "3"
     assert bd.leer_dato(con, "nombre") == "Boda"
     assert con.execute("SELECT estado FROM importaciones WHERE id = 1").fetchone()[0] == "terminada"
     assert con.execute("SELECT COUNT(*) FROM derivados").fetchone()[0] == 0
+
+
+def test_migracion_v2_a_v3(proyecto):
+    """Un proyecto de la Fase 4 (con derivados apuntados) gana las tablas de sonido sin perder nada."""
+    con = sqlite3.connect(bd.ruta_bd(proyecto))
+    con.executescript("""
+        CREATE TABLE datos (clave TEXT PRIMARY KEY, valor TEXT);
+        CREATE TABLE derivados (origen TEXT NOT NULL, paso TEXT NOT NULL, ajustes TEXT NOT NULL,
+            salida TEXT NOT NULL, tamano INTEGER, mtime_ns INTEGER, codificador TEXT, estado TEXT NOT NULL,
+            incidencia TEXT, PRIMARY KEY (origen, paso));
+        INSERT INTO datos VALUES ('version_esquema', '2'), ('pasos', '{"proxies": {"activo": false}}');
+        INSERT INTO derivados VALUES ('a.mp4', 'proxy', '{}', 'Proxies/a.mov', 10, 1, 'libx264', 'hecho', NULL);
+    """)
+    con.commit()
+    con.close()
+    con = bd.abrir_bd(proyecto)
+    assert bd.leer_dato(con, "version_esquema") == "3"
+    assert con.execute("SELECT estado FROM derivados").fetchone()[0] == "hecho"
+    assert con.execute("SELECT COUNT(*) FROM sincronia").fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM ritmo").fetchone()[0] == 0
+    assert bd.leer_dato(con, "cancion") is None
 
 
 def _hecho(proyecto, con, nombre="IMG_0001.MOV", ajustes=None):

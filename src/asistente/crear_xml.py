@@ -7,9 +7,11 @@ from pathlib import Path
 from asistente.fcpxml import escribir_fcpxml
 from asistente.fichas import FichaNoValida, ficha_desde_ffprobe
 from asistente.inventario import listar_archivos, tipo_de
-from asistente.montaje import STRINGOUTS, construir_proyecto, incidencias_de
+from asistente.montaje import STRINGOUTS, Bin, Clip, Formato, construir_proyecto, incidencias_de
+from asistente.ritmo import marcadores
 from asistente.rutas import buscar_herramienta
 from asistente.salida import dentro_de, guardar_seguro, ruta_libre
+from asistente.sincronizado import secuencias_sincronizadas
 from asistente.sonda import SondaFallida, sondear
 from asistente.trabajos import ErrorParaUsuario
 from asistente.xmeml import escribir_xmeml
@@ -35,13 +37,25 @@ def _aviso_de_otros(otros: list) -> str:
 
 def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | None = None,
                   bins_vacios=(), stringouts=STRINGOUTS, etiqueta: str | None = None,
-                  sobrescribir: bool = False) -> tuple[Path, Path, int]:
+                  sobrescribir: bool = False, sincronia=None, beats=None, compactar: bool = False,
+                  cancion: Path | None = None) -> tuple[Path, Path, int]:
     """Escribe el XML FCP7 y el FCPXML en `destino` (no sobrescribe: añade « (2)»; con `sobrescribir`,
     reescribe el suyo, p. ej. el «preparado», para que no se acumulen copias que duplicarían clips).
     Con `carpetas` (ruta → partes), los bins siguen las carpetas del proyecto. `etiqueta` va en el
-    nombre del archivo («rápido para empezar», «preparado»). Devuelve también cuántos stringouts hay."""
+    nombre del archivo («rápido para empezar», «preparado»). Devuelve también cuántos stringouts hay.
+    `sincronia` (el `Resultado` del paso de sonido) añade la secuencia sincronizada y «Sin sincronizar»;
+    `beats` [(segundo, ¿primer tiempo?)] van como marcadores en esa secuencia y en el clip de `cancion`."""
     proyecto = construir_proyecto(fichas, nombre, carpetas=carpetas, bins_vacios=bins_vacios,
                                   stringouts=stringouts)
+    cuantos = sum(1 for s in proyecto.secuencias if s.carpeta)
+    if proyecto.secuencias and (sincronia is not None or beats):
+        todo = proyecto.secuencias[0]
+        clips = _clips_por_ruta(proyecto.bins)
+        marcas = marcadores(beats or [], todo.fps)
+        proyecto.secuencias += secuencias_sincronizadas(clips, sincronia, Formato(todo.ancho, todo.alto, todo.fps),
+                                                        beats=marcas, compactar=compactar)
+        if cancion in clips and marcas:
+            clips[cancion].marcadores = clips[cancion].marcadores + marcadores(beats, todo.fps)
     xml, fcpxml = escribir_xmeml(proyecto), escribir_fcpxml(proyecto)
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)
@@ -53,7 +67,17 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
     guardar_seguro(ruta_xml, xml)
     ruta_fcpxml = ruta(f"{base} — Final Cut y DaVinci.fcpxml")
     guardar_seguro(ruta_fcpxml, fcpxml)
-    return ruta_xml, ruta_fcpxml, sum(1 for s in proyecto.secuencias if s.carpeta)
+    return ruta_xml, ruta_fcpxml, cuantos
+
+
+def _clips_por_ruta(bins) -> dict:
+    clips = {}
+    for elemento in bins:
+        if isinstance(elemento, Bin):
+            clips.update(_clips_por_ruta(elemento.hijos))
+        elif isinstance(elemento, Clip):    # en un bin vacío hay una secuencia de relleno, no clips
+            clips[elemento.ficha.ruta] = elemento
+    return clips
 
 
 def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:

@@ -166,6 +166,92 @@ def _quien(codificador: str | None) -> str:
     return "procesador" if codificador.startswith("lib") else f"gráfica ({codificador})"
 
 
+_COMO_MULTICAMARA = [
+    "Importa el XML «preparado» y busca la secuencia «Multicámara» en el bin «Secuencias».",
+    "Arrástrala desde el panel Proyecto a una secuencia nueva: entra como un solo clip (anidada).",
+    "Clic derecho sobre ese clip → Multicámara → Habilitar.",
+    "En el monitor de programa, pulsa el botón de la llave inglesa → Multicámara, y ya puedes cortar entre cámaras.",
+]
+
+
+def _seguridad(porcentaje) -> str:
+    if porcentaje is None:
+        return "—"
+    return f"{'seguro' if porcentaje >= 50 else 'poco seguro'}: {porcentaje} %"
+
+
+def _donde_iria(fila: dict, secuencia: str | None) -> str:
+    if not fila.get("tc"):
+        return "No lo sé: no se parece a ningún sitio."
+    texto = f"{fila['tc']} de «{secuencia}»" if secuencia else fila["tc"]
+    if fila.get("contra"):
+        texto += f", comparado con {fila['contra']}"
+    if fila.get("otro_tc"):
+        texto += f". Hay otro sitio casi igual de probable en {fila['otro_tc']}"
+    return texto + "."
+
+
+def _deriva(valor) -> str:
+    if valor is None:
+        return "—"
+    return "no se nota" if abs(valor) < 0.01 else f"{abs(valor):.2f} s por hora".replace(".", ",")
+
+
+def _sincronia_y_beats(resultados: dict) -> list[str]:
+    """Apartado «Sincronía y beats»: qué se colocó, qué quedó fuera (y dónde iría) y el tempo."""
+    sincronia, beats = resultados.get("sincronizar"), resultados.get("beats")
+    if not sincronia and not beats:
+        return []
+    partes = ["<h2>Sincronía y beats</h2>"]
+    d = sincronia.datos if sincronia else {}
+    if sincronia and d.get("aviso"):
+        partes.append(f"<p>{escape(d['aviso'])}</p>")
+    elif sincronia and "colocados" in d:
+        como = (f"Cada toma comparada con la canción «{d['cancion']}»." if d.get("modo") == "cancion"
+                else "Las cámaras y la grabadora comparadas entre sí.")
+        colocados, fuera, secuencia = d["colocados"], d["fuera"], d.get("secuencia")
+        lineas = [f"<li>{escape(como)}</li>",
+                  f"<li class=\"{'ok' if not fuera else 'mal'}\">Colocados {len(colocados)} de {d['total']}.</li>"]
+        if secuencia:
+            lineas.append(f"<li>Están en la secuencia «{escape(secuencia)}», en el bin «Secuencias» del XML "
+                          "«preparado».</li>")
+        if d.get("modo") == "directo" and d.get("grupos", 0) > 1:
+            lineas.append(f"<li>{d['grupos']} momentos distintos del rodaje, uno detrás de otro, cada uno con su "
+                          "marcador «Grupo».</li>")
+        partes.append("<ul>" + "".join(lineas) + "</ul>")
+        con_sonido = [f for f in fuera if not f.get("sin_sonido")]
+        if con_sonido:
+            partes.append(
+                "<h3>Sin sincronizar: colócalos a mano</h3>"
+                "<p>No los he puesto en la secuencia porque no estaba seguro: prefiero dejarlos fuera que colocarlos "
+                "mal. Los tienes juntos en «Secuencias › Sin sincronizar». De cada uno, esto es lo que sé:</p>"
+                + _tabla(["Clip", "Qué ha pasado", "Dónde creo que iría", "Lo seguro que estoy"],
+                         [[f["archivo"], f["motivo"], _donde_iria(f, secuencia),
+                           _seguridad(f.get("confianza")) if f.get("tc") else "—"] for f in con_sonido]))
+        mudos = [f["archivo"] for f in fuera if f.get("sin_sonido")]
+        if mudos:
+            partes.append(f"<p>Sin sonido para comparar (no se han sincronizado): {escape(', '.join(mudos))}.</p>")
+        if colocados:
+            partes.append("<h3>Colocados</h3>"
+                          + _tabla(["Clip", "Empieza en", "Comparado con", "Lo seguro que estoy", "Se separan"],
+                                   [[c["archivo"], c["tc"], c.get("contra") or "", _seguridad(c.get("confianza")),
+                                     _deriva(c.get("deriva"))] for c in colocados]))
+        if secuencia == "Multicámara":
+            partes.append("<h3>Cómo convertirla en multicámara en Premiere</h3><ol>"
+                          + "".join(f"<li>{escape(paso)}</li>" for paso in _COMO_MULTICAMARA) + "</ol>")
+    if beats:
+        b = beats.datos
+        if b.get("bpm"):
+            partes.append(f"<h3>Beats</h3><ul><li>«{escape(b['cancion'])}»: {str(b['bpm']).replace('.', ',')} BPM.</li>"
+                          f"<li>{b['marcadores']} marcadores (verde: beat; azul: primer tiempo del compás), en la "
+                          "secuencia del videoclip y en el clip de la canción.</li>"
+                          + ("<li class=\"mal\">El ritmo no está muy claro: comprueba que caen en su sitio.</li>"
+                             if b.get("poco_claro") else "") + "</ul>")
+        elif b.get("aviso"):
+            partes.append(f"<h3>Beats</h3><p>{escape(b['aviso'])}</p>")
+    return partes
+
+
 def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: dict,
                                  incidencias: list[str], fallidos: list[dict] = ()) -> Path:
     """Incidencias arriba; después, qué ha hecho cada paso y con qué, y cómo seguir en Premiere."""
@@ -241,6 +327,8 @@ def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: 
                           "Los de los convertidos, después de vincularlos, seleccionando solo esos clips. Si en la "
                           "selección hay un clip cuyo proxy todavía no encaja, Premiere (con «Volver a vincular otros "
                           "automáticamente» marcado) se pone a buscarlo por todo el disco y tarda muchísimo.</p>")
+
+    partes += _sincronia_y_beats(resultados)
 
     xml = resultados.get("xml")
     if xml:

@@ -102,15 +102,13 @@ def _videoclip(clips: dict[Path, Clip], r: Resultado, formato: Formato, beats, c
         pistas += [Pista(i.clip.nombre, [i], False) for i in items]
     if len(pistas) == 1:
         return None
-    return Secuencia(ID_VIDEOCLIP, f"Videoclip — {tema.ficha.ruta.stem}", fps, formato.ancho, formato.alto,
+    return Secuencia(ID_VIDEOCLIP, nombre_de_la_secuencia(r), fps, formato.ancho, formato.alto,
                      marcadores=list(beats), pistas=pistas)
 
 
 def _directo(clips: dict[Path, Clip], r: Resultado, formato: Formato) -> Secuencia | None:
     fps = formato.fps
-    grupo_con_pareja = {c.grupo for c in r.colocadas if c.encaje is not None} | {
-        g for g in range(r.grupos) if sum(1 for c in r.colocadas if c.grupo == g) > 1}
-    if not grupo_con_pareja:
+    if not _hay_pareja(r):
         return None
     inicios = _inicios_de_grupo(r, fps)
     por_camara: dict[tuple[str, str], list[Item]] = {}
@@ -138,8 +136,8 @@ def _directo(clips: dict[Path, Clip], r: Resultado, formato: Formato) -> Secuenc
         for grupo in range(r.grupos):
             primera = min((c.ficha.fecha for c in r.colocadas if c.grupo == grupo))
             marcadores.append(Marcador(f"Grupo {grupo + 1} — {primera:%H:%M}", entrada=inicios[grupo], color="azul"))
-    id_, nombre = (ID_MULTICAMARA, "Multicámara") if len(camaras) > 1 else (ID_SINCRONIZADO, "Sincronizado")
-    return Secuencia(id_, nombre, fps, formato.ancho, formato.alto, marcadores=marcadores, pistas=pistas)
+    id_ = ID_MULTICAMARA if len(camaras) > 1 else ID_SINCRONIZADO
+    return Secuencia(id_, nombre_de_la_secuencia(r), fps, formato.ancho, formato.alto, marcadores=marcadores, pistas=pistas)
 
 
 def secuencias_sincronizadas(clips: dict[Path, Clip], r: Resultado | None, formato: Formato | None,
@@ -165,10 +163,33 @@ def secuencias_sincronizadas(clips: dict[Path, Clip], r: Resultado | None, forma
     return secuencias
 
 
+def _camaras_colocadas(r: Resultado) -> int:
+    return len({c.ficha.camara for c in r.colocadas if c.ficha.tipo == "video"})
+
+
+def _hay_pareja(r: Resultado) -> bool:
+    """¿Algún grupo tiene más de un clip? (Si no, no hay nada sincronizado que enseñar.)"""
+    grupos = [c.grupo for c in r.colocadas]
+    return len(grupos) > len(set(grupos))
+
+
+def nombre_de_la_secuencia(r: Resultado) -> str | None:
+    """Cómo se llamará la secuencia sincronizada (None si no se colocó nada)."""
+    if not _hay_pareja(r) or not any(c.ficha.tipo == "video" for c in r.colocadas):
+        return None
+    if r.modo == "cancion":
+        return f"Videoclip — {r.colocadas[0].ficha.ruta.stem}"
+    return "Multicámara" if _camaras_colocadas(r) > 1 else "Sincronizado"
+
+
+def tc_en(fps: Fraction, r: Resultado, grupo: int, segundos: float) -> str:
+    """Timecode de la secuencia sincronizada (a esos fps) que corresponde a ese segundo de ese grupo."""
+    inicios = [0] if r.modo == "cancion" else _inicios_de_grupo(r, fps)
+    return fotogramas_a_tc(max(0, inicios[grupo] + _fotogramas(segundos, fps)), fps)
+
+
 def tc_en_secuencia(secuencia: Secuencia, r: Resultado, grupo: int, segundos: float) -> str:
-    """Timecode de la secuencia sincronizada que corresponde a ese segundo de ese grupo."""
-    inicios = [0] if r.modo == "cancion" else _inicios_de_grupo(r, secuencia.fps)
-    return fotogramas_a_tc(max(0, inicios[grupo] + _fotogramas(segundos, secuencia.fps)), secuencia.fps)
+    return tc_en(secuencia.fps, r, grupo, segundos)
 
 
 def tc_del_candidato(f: Fuera, secuencia: Secuencia, r: Resultado) -> str | None:
@@ -186,5 +207,5 @@ def tc_de_la_alternativa(f: Fuera, secuencia: Secuencia, r: Resultado) -> str | 
     return tc_en_secuencia(secuencia, r, f.candidato.grupo, segundos)
 
 
-__all__ = ["HUECO_ENTRE_GRUPOS", "Colocacion", "secuencias_sincronizadas", "tc_en_secuencia", "tc_del_candidato",
-           "tc_de_la_alternativa"]
+__all__ = ["HUECO_ENTRE_GRUPOS", "Colocacion", "secuencias_sincronizadas", "nombre_de_la_secuencia", "tc_en",
+           "tc_en_secuencia", "tc_del_candidato", "tc_de_la_alternativa"]
