@@ -4,7 +4,7 @@ Modo canción: cada vídeo contra la canción. Modo directo: los audios sueltos 
 referencia; si no hay, la cámara que más grabó. Cada clip se compara con las referencias empezando
 por la de hora más cercana y se para en el primer encaje seguro; lo que no encaja se intenta después
 contra los clips de las otras cámaras. Los clips unidos por encajes seguros forman un grupo (un
-momento del rodaje). Lo dudoso queda fuera, con su mejor candidato apuntado.
+momento del rodaje). Lo dudoso y lo que no encaja quedan fuera, con su mejor candidato apuntado.
 """
 
 from collections import deque
@@ -102,8 +102,9 @@ def _modo_cancion(fichas, cancion: Path, comparar: Comparar, avisar) -> Resultad
             colocadas.append(Colocacion(f, 0, e.desfase, e))
         elif e.estado == "dudoso":
             fuera.append(Fuera(f, _motivo(e, MOTIVO_NADA_CANCION), Colocacion(f, 0, e.desfase, e), tema, e))
-        else:
-            fuera.append(Fuera(f, MOTIVO_NADA_CANCION, encaje=e))
+        else:   # no coincide, pero se apunta a qué sitio se parecía más, para colocarlo a mano
+            candidato = Colocacion(f, 0, e.desfase, e) if e.solape > 0 else None
+            fuera.append(Fuera(f, MOTIVO_NADA_CANCION, candidato, tema if candidato else None, e))
     avisar(len(videos), len(videos))
     if sin_tema:
         return Resultado("cancion", [], fuera, 0)
@@ -132,7 +133,7 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
     mudos: set[Path] = set()
     probados: set[frozenset] = set()
     vecinos: dict[Path, list[tuple[Path, float]]] = {f.ruta: [] for f in referencias + por_colocar}
-    mejor_dudoso: dict[Path, tuple[Encaje, Ficha]] = {}
+    mejor_fuera: dict[Path, tuple[Encaje, Ficha]] = {}   # el mejor encaje no seguro de cada clip
 
     def unir(ref: Ficha, clip: Ficha, desfase: float) -> None:
         vecinos[ref.ruta].append((clip.ruta, desfase))
@@ -152,8 +153,9 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
         if e.estado == "seguro":
             unir(ref, clip, e.desfase)
             return True
-        if e.estado == "dudoso" and (clip.ruta not in mejor_dudoso or e.confianza > mejor_dudoso[clip.ruta][0].confianza):
-            mejor_dudoso[clip.ruta] = (e, ref)
+        nota = lambda x: (x.estado == "dudoso", x.confianza)  # noqa: E731
+        if e.solape > 0 and (clip.ruta not in mejor_fuera or nota(e) > nota(mejor_fuera[clip.ruta][0])):
+            mejor_fuera[clip.ruta] = (e, ref)
         return False
 
     def por_hora(clip: Ficha, candidatas: list[Ficha]) -> list[Ficha]:
@@ -214,7 +216,7 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
         elif f.tipo == "audio":
             fuera.append(Fuera(f, MOTIVO_AUDIO_SOLO))
         else:
-            e, ref = mejor_dudoso.get(ruta, (None, None))
+            e, ref = mejor_fuera.get(ruta, (None, None))
             candidato = None
             if e is not None and ref.ruta in grupo_de:
                 candidato = Colocacion(f, grupo_de[ref.ruta], posicion[ref.ruta] + e.desfase, e)

@@ -21,10 +21,10 @@ def ficha(nombre, camara, empieza, dura, tipo="video", reloj=0.0):
 class Mundo:
     """Sabe cuándo empezó de verdad cada clip y contesta como lo haría la comparación por sonido."""
 
-    def __init__(self, *fichas_con_inicio, dudosos=(), mudos=()):
+    def __init__(self, *fichas_con_inicio, dudosos=(), mudos=(), flojos=()):
         self.inicio = {f.ruta: t for f, t in fichas_con_inicio}
         self.fichas = [f for f, _ in fichas_con_inicio]
-        self.dudosos, self.mudos = set(dudosos), set(mudos)
+        self.dudosos, self.mudos, self.flojos = set(dudosos), set(mudos), set(flojos)
         self.llamadas = []
 
     def comparar(self, ref, clip, esperado):
@@ -36,6 +36,8 @@ class Mundo:
         solape = min(float(ref.duracion), desfase + float(clip.duracion)) - max(0.0, desfase)
         if solape < 3:
             return Encaje(0.0, 0.1, 0.0, None, "sin_encaje")
+        if clip.ruta.name in self.flojos:   # mucho ruido: no llega a encajar, pero se parece a su sitio
+            return Encaje(desfase, 0.3, solape, None, "sin_encaje")
         if clip.ruta.name in self.dudosos or ref.ruta.name in self.dudosos:
             return Encaje(desfase, 0.45, solape, None, "dudoso", alternativa=desfase + 16)
         return Encaje(desfase, 0.9, solape, None, "seguro")
@@ -199,3 +201,22 @@ def test_avisar_recibe_cada_comparacion():
     vistos = []
     sincronizar_fichas(m.fichas, None, m.comparar, avisar=lambda hechos, total: vistos.append((hechos, total)))
     assert vistos == [(0, 2), (1, 2), (2, 2)]
+
+
+def test_sin_encaje_dice_a_que_sitio_se_parecia_mas():
+    """Pedido por el autor: lo que no encaja (mucho ruido) sale también con su mejor candidato."""
+    m = mundo(("ZOOM0001.WAV", "Zoom", 0, 600, "audio"), ("A001.MP4", "A", 10, 300), ("B001.MP4", "B", 200, 12),
+              flojos={"B001.MP4"})
+    r = sincronizar_fichas(m.fichas, None, m.comparar)
+    (fuera,) = r.fuera
+    assert "No coincide" in fuera.motivo and fuera.encaje.estado == "sin_encaje"
+    assert fuera.referencia.ruta.name == "ZOOM0001.WAV"
+    assert (fuera.candidato.grupo, fuera.candidato.inicio, fuera.candidato.encaje.confianza) == (0, 200.0, 0.3)
+
+
+def test_sin_encaje_con_la_cancion_tambien_lleva_candidato():
+    m = mundo(("tema.wav", "Música", 0, 200, "audio"), ("T1.MP4", "A", 60, 40), flojos={"T1.MP4"})
+    r = sincronizar_fichas(m.fichas, m.fichas[0].ruta, m.comparar)
+    (fuera,) = r.fuera
+    assert fuera.candidato.inicio == 60 and fuera.referencia.ruta.name == "tema.wav"
+    assert "T1.MP4" not in colocadas(r)
