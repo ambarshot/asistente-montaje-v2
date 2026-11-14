@@ -19,7 +19,8 @@ from asistente import __version__, acerca
 from asistente.carpetas import CarpetaNoValida, validar_carpeta
 from asistente.crear_xml import crear_xml
 from asistente import plantillas, proyecto as proyectos
-from asistente.importar import importar
+from asistente.importar import _fichas_del_proyecto, importar
+from asistente import cancion
 from asistente import bd
 from asistente.codificadores import detectar
 from asistente.pasos import PASOS
@@ -70,6 +71,24 @@ class PeticionProyecto(BaseModel):
 
 class PeticionPreparar(BaseModel):
     pasos: dict = {}
+
+
+class PeticionCancion(BaseModel):
+    ruta: str | None = None
+
+
+class PeticionAnadirCancion(BaseModel):
+    origen: str = ""
+
+
+class _SinTrabajo:
+    """Contexto mínimo para copiar la canción fuera de un trabajo (es un archivo pequeño)."""
+
+    def progreso(self, *_):
+        pass
+
+    def comprobar_cancelado(self):
+        pass
 
 
 class PeticionAbrir(BaseModel):
@@ -200,6 +219,52 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         return [{"id": p.id, "nombre": p.nombre, "descripcion": p.descripcion,
                  "activo": bool(ajustes[p.id].get("activo")),
                  "ajustes": {k: v for k, v in ajustes[p.id].items() if k != "activo"}} for p in PASOS]
+
+    def sonido_del_proyecto(con, proyecto: Path) -> dict:
+        fichas, carpetas = _fichas_del_proyecto(con, proyecto)
+        return cancion.resumen(con, proyecto, fichas, carpetas, bd.leer_dato(con, "tipo_trabajo"))
+
+    @app.get("/api/proyectos/sonido", dependencies=[Depends(exigir_clave)])
+    def sonido():
+        proyecto = proyecto_abierto()
+        con = bd.abrir_bd(proyecto)
+        try:
+            return sonido_del_proyecto(con, proyecto)
+        finally:
+            con.close()
+
+    @app.post("/api/proyectos/cancion", dependencies=[Depends(exigir_clave)])
+    def elegir_cancion(peticion: PeticionCancion = PeticionCancion()):
+        proyecto = proyecto_abierto()
+        if gestor.hay_en_marcha("preparar", "importar"):
+            raise ErrorParaUsuario("Hay una preparación o una copia en marcha. Espera a que termine para "
+                                   "cambiar la canción.")
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            cancion.elegir_por_clave(con, proyecto, fichas, peticion.ruta)
+            return sonido_del_proyecto(con, proyecto)
+        finally:
+            con.close()
+
+    @app.post("/api/proyectos/cancion/anadir", dependencies=[Depends(exigir_clave)])
+    def anadir_cancion(peticion: PeticionAnadirCancion = PeticionAnadirCancion()):
+        proyecto = proyecto_abierto()
+        if gestor.hay_en_marcha("preparar", "importar"):
+            raise ErrorParaUsuario("Hay una preparación o una copia en marcha. Espera a que termine para "
+                                   "añadir la canción.")
+        origen = Path(peticion.origen) if peticion.origen else None
+        if origen is None or not origen.is_file():
+            raise ErrorParaUsuario("No encuentro ese archivo. Elige la canción otra vez.", peticion.origen)
+        ffprobe = buscar_herramienta("ffprobe")
+        if ffprobe is None:
+            raise ErrorParaUsuario("Falta una pieza de la app (ffprobe). Vuelve a instalarla.")
+        con = bd.abrir_bd(proyecto)
+        try:
+            cancion.anadir(_SinTrabajo(), con, proyecto, origen, ffprobe)
+            return sonido_del_proyecto(con, proyecto)
+        finally:
+            con.close()
 
     @app.post("/api/preparar", dependencies=[Depends(exigir_clave)])
     def lanzar_preparar(peticion: PeticionPreparar = PeticionPreparar()):

@@ -33,6 +33,11 @@ class ApiVentana:
         elegida = self._ventana.create_file_dialog(webview.FileDialog.FOLDER)
         return elegida[0] if elegida else None
 
+    def elegir_cancion(self):
+        tipos = ("Sonido (*.wav;*.mp3;*.aif;*.aiff;*.flac;*.m4a)", "Todos los archivos (*.*)")
+        elegida = self._ventana.create_file_dialog(webview.FileDialog.OPEN, file_types=tipos)
+        return elegida[0] if elegida else None
+
 
 def _al_soltar(ventana, evento) -> None:
     archivos = (evento.get("dataTransfer") or {}).get("files") or []

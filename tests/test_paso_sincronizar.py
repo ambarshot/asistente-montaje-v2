@@ -101,7 +101,7 @@ def test_paso_videoclip_de_principio_a_fin(tmp_path, material):
     assert r["xml"].datos["secuencia"] == "Videoclip — tema"
 
     assert any("mudo.mp4" in t and "no tiene sonido" in t for t in ctx.incidencias)      # Review Focus 2
-    assert any("1 clip ha quedado sin sincronizar" in t for t in ctx.incidencias)
+    assert not any("ajeno.mp4" in t for t in ctx.incidencias)          # tiene su apartado, no se repite
     assert huella_carpeta(tmp_path / "material") == antes               # el original, intacto
     assert not list((entorno.proyecto / "_asistente" / "tmp").glob("*"))
 

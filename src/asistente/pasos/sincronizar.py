@@ -179,11 +179,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     for x in r.fuera:
         if x.sin_sonido:
             ctx.incidencia(f"«{x.ficha.ruta.name}»: no tiene sonido para comparar; no se ha sincronizado.")
-    con_sonido = [x for x in r.fuera if not x.sin_sonido]
-    if con_sonido:
-        uno = len(con_sonido) == 1
-        ctx.incidencia(f"{len(con_sonido)} {'clip ha' if uno else 'clips han'} quedado sin sincronizar. En el informe "
-                       "está dónde creo que iría cada uno, para colocarlo a mano.")
+    # Los que no se han colocado no van a «Cosas a revisar»: tienen su propio apartado (pantalla e informe).
     videos = [f for f in entorno.fichas if f.tipo == "video" and f.fps]
     _avisos_de_deriva(ctx, r, _formato_mayoritario(videos).fps)
     return ResultadoPaso(hechos=len(datos["colocados"]), saltados=0, datos=datos)

@@ -119,3 +119,42 @@ def _cancelado(ctx) -> bool:
     except Cancelado:
         return True
     return False
+
+
+def _texto_directo(fichas: list) -> str:
+    camaras = len({f.camara for f in fichas if f.tipo == "video"})
+    hay_grabadora = any(f.tipo == "audio" for f in fichas)
+    if camaras == 1:
+        return "La cámara y la grabadora."
+    if hay_grabadora:
+        return f"{camaras} cámaras y la grabadora entre sí."
+    return f"{camaras} cámaras entre sí."
+
+
+def resumen(con, proyecto: Path, fichas: list, carpetas: dict, tipo: str | None) -> dict:
+    """Lo que enseña Preparar del paso de sonido: qué hará en este proyecto y la canción para elegir."""
+    from asistente.plan_sincronia import hay_algo_que_sincronizar   # (evita una importación circular)
+    proyecto = Path(proyecto)
+    ruta = elegida(con, proyecto, fichas, carpetas, tipo)
+    audios = [{"ruta": clave(f.ruta, proyecto), "nombre": f.ruta.name,
+               "carpeta": "/".join(carpetas.get(f.ruta, ()))} for f in fichas if f.tipo == "audio"]
+    if ruta is not None:
+        plan = f"Cada toma con la canción «{ruta.name}»."
+    elif hay_algo_que_sincronizar(fichas, None):
+        plan = _texto_directo(fichas)
+    else:
+        plan = "No hay nada que sincronizar: hace falta una canción, o audio de grabadora, o dos cámaras."
+    return {"plan": plan, "cancion": clave(ruta, proyecto) if ruta is not None else None, "audios": audios,
+            "ofrecer_cancion": tipo in TIPOS_CON_CANCION or ruta is not None}
+
+
+def elegir_por_clave(con, proyecto: Path, fichas: list, valor: str | None) -> None:
+    """Elegir desde la pantalla: llega la ruta relativa de uno de los audios del proyecto (o nada)."""
+    if not valor:
+        elegir(con, proyecto, None)
+        return
+    for f in fichas:
+        if f.tipo == "audio" and clave(f.ruta, Path(proyecto)) == valor:
+            elegir(con, proyecto, f.ruta)
+            return
+    raise ErrorParaUsuario("Esa canción ya no está en el proyecto. Vuelve a abrir Preparar.", valor)

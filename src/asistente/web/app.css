@@ -130,7 +130,8 @@ h3 { font-size: var(--text-md); font-weight: 500; letter-spacing: 0; }
 .campo__fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
 .campo__error { color: var(--color-error); font-size: var(--text-sm); }
 .campo__error::before { content: "⚠ " / ""; }
-.formulario input[type="text"], .formulario select, .formulario textarea, .campo__fila input[type="text"], .editor__lista select {
+.formulario input[type="text"], .formulario select, .formulario textarea, .campo__fila input[type="text"], .editor__lista select,
+.campo--paso select, .campo--paso input[type="number"] {
   flex: 1 1 var(--ancho-campo); min-width: 0; min-height: var(--alto-control); padding: 0 var(--space-sm);
   background: var(--color-paper); color: var(--color-ink); border: var(--borde-control) solid var(--color-muted);
   border-radius: var(--radius-pill); font: inherit; }
@@ -187,6 +188,19 @@ h3 { font-size: var(--text-md); font-weight: 500; letter-spacing: 0; }
 .paso[data-estado="error"] .paso__estado::before, .paso[data-estado="parado"] .paso__estado::before { content: "⚠ " / ""; color: var(--color-error); }
 .opcion--paso { margin-block-start: var(--space-2xs); color: var(--color-ink-2); }
 .vista[data-fase="marcha"] .opcion--paso, .vista[data-fase="hecho"] .opcion--paso, .vista[data-fase="hecho"] .paso-previo { display: none; }
+/* Fase 5: ajustes de los pasos de sonido (canción, compactar, beats) y los clips sin sincronizar */
+.paso__plan { color: var(--color-ink-2); }
+.paso__ajustes { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-sm) var(--space-md); margin-block-start: var(--space-2xs); }
+.campo--paso { flex: 0 1 auto; min-width: 0; }
+.campo--paso select, .campo--paso input[type="number"] { flex: none; width: auto; max-width: 100%; }
+.campo--paso input[type="number"] { width: calc(var(--ancho-campo) / 2); font-variant-numeric: tabular-nums; }
+.campo--paso select:hover:not(:disabled), .campo--paso input:hover:not(:disabled) { border-color: var(--color-ink-2); }
+.campo--paso select:focus-visible, .campo--paso input:focus-visible { outline: var(--grosor-foco) solid var(--color-focus); outline-offset: calc(-1 * var(--separacion-foco)); }
+.campo--paso select:disabled, .campo--paso input:disabled { opacity: 0.55; cursor: not-allowed; }
+.paso[data-estado="apagado"] .paso__plan { color: var(--color-muted); }
+.vista[data-fase="marcha"] .paso__ajustes, .vista[data-fase="hecho"] .paso__ajustes { display: none; }
+.sueltos { display: grid; gap: var(--space-sm); padding: var(--space-md) var(--space-lg); background: var(--color-paper-3); border-inline-start: var(--space-2xs) solid var(--color-accent); }
+.sueltos__titulo { font-size: var(--text-section); }
 
 /* Interruptor: ocho estados (reposo, encima, pulsado, foco, desactivado, encendido y sus variantes) */
 .interruptor { position: relative; flex: none; width: var(--ancho-interruptor); height: var(--alto-interruptor); margin-block-start: var(--space-3xs); padding: 0; background: var(--color-paper); border: var(--borde-control) solid var(--color-muted); border-radius: var(--radius-pill); cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }

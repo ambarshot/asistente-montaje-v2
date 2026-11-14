@@ -329,3 +329,39 @@ def test_api_preparar(cliente, tmp_path, monkeypatch):
     fin = esperar_fin(cliente, primero.json()["id"])
     assert fin["estado"] == "terminado" and fin["tipo"] == "preparar"
     assert recibido == [(tmp_path / "P", {"proxies": {"activo": False}})]
+
+
+def test_api_sonido_y_cancion(cliente, tmp_path):
+    """Preparar pregunta qué hará el paso de sonido, elige la canción y añade una (Fase 5)."""
+    import wave
+    from asistente.rutas import buscar_herramienta
+    if buscar_herramienta("ffprobe") is None:
+        pytest.skip("No hay ffprobe")
+    assert cliente.get("/api/proyectos/sonido").status_code == 422          # sin proyecto
+    _abrir_proyecto(cliente, tmp_path / "a", "videoclip")
+    s = cliente.get("/api/proyectos/sonido").json()
+    assert s["ofrecer_cancion"] is True and s["cancion"] is None and s["audios"] == []
+    assert s["plan"].startswith("No hay nada que sincronizar")
+
+    origen = tmp_path / "tema.wav"
+    with wave.open(str(origen), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\1\0" * 8000 * 4)
+    r = cliente.post("/api/proyectos/cancion/anadir", json={"origen": str(origen)})
+    assert r.status_code == 200, r.text
+    assert r.json()["cancion"].endswith("tema.wav") and r.json()["plan"] == "Cada toma con la canción «tema.wav»."
+    assert origen.exists()                                                    # el original sigue ahí
+
+    r = cliente.post("/api/proyectos/cancion", json={"ruta": None})
+    assert r.json()["cancion"] is None
+    r = cliente.post("/api/proyectos/cancion", json={"ruta": "no/existe.wav"})
+    assert r.status_code == 422 and "ya no está" in r.json()["mensaje"]
+    r = cliente.post("/api/proyectos/cancion/anadir", json={"origen": str(tmp_path / "nada.wav")})
+    assert r.status_code == 422 and "No encuentro" in r.json()["mensaje"]
+
+
+def test_api_sonido_evento_no_ofrece_cancion(cliente, tmp_path):
+    _abrir_proyecto(cliente, tmp_path / "b", "evento")
+    assert cliente.get("/api/proyectos/sonido").json()["ofrecer_cancion"] is False

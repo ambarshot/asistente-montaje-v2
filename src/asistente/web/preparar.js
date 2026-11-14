@@ -9,7 +9,9 @@
   const ESTADOS = { listo: "Encendido", apagado: "Apagado", esperando: "Esperando", en_marcha: "En marcha",
                     hecho: "Hecho", error: "Ha fallado", parado: "Parado" };
 
-  const estado = { pasos: [], trabajo: null, sondeo: null, fallos: 0, lanzando: false, inicio: {} };
+  const estado = { pasos: [], trabajo: null, sondeo: null, fallos: 0, lanzando: false, inicio: {}, sonido: null };
+  const SIN_CANCION = "";
+  let serie = 0;   // para dar un id distinto a cada control
 
   function elemento(etiqueta, texto, clase) {
     const e = document.createElement(etiqueta);
@@ -38,6 +40,8 @@
       return;
     }
     estado.pasos = r.datos;
+    const sonido = await api("GET", "/api/proyectos/sonido");
+    estado.sonido = sonido.ok ? sonido.datos : null;
     pintarPasos();
     cargarGrafica();
   }
@@ -89,15 +93,10 @@
       desc.id = `paso-${p.id}-desc`;
       textos.append(nombre, desc);
       if ("solo_pesados" in p.ajustes) {
-        const etiqueta = elemento("label", undefined, "opcion opcion--paso");
-        const casilla = document.createElement("input");
-        casilla.type = "checkbox";
-        casilla.checked = Boolean(p.ajustes.solo_pesados);
-        casilla.disabled = !p.activo;
-        casilla.addEventListener("change", () => { p.ajustes.solo_pesados = casilla.checked; });
-        etiqueta.append(casilla, " Solo clips pesados (más de 1920×1080, HEVC o 10 bits)");
-        textos.append(etiqueta);
+        textos.append(casilla(p, "solo_pesados", "Solo clips pesados (más de 1920×1080, HEVC o 10 bits)"));
       }
+      if (p.id === "sincronizar") textos.append(...ajustesSincronizar(p));
+      if (p.id === "beats") textos.append(...ajustesBeats(p));
 
       const texto = elemento("p", ESTADOS[li.dataset.estado], "paso__estado");
       texto.id = `paso-${p.id}-estado`;
@@ -118,14 +117,152 @@
     }));
   }
 
+  // ---------- Ajustes de cada paso ----------
+  function casilla(p, clave, texto) {
+    const etiqueta = elemento("label", undefined, "opcion opcion--paso");
+    const control = document.createElement("input");
+    control.type = "checkbox";
+    control.checked = Boolean(p.ajustes[clave]);
+    control.disabled = !p.activo;
+    control.addEventListener("change", () => { p.ajustes[clave] = control.checked; });
+    etiqueta.append(control, ` ${texto}`);
+    return etiqueta;
+  }
+
+  function campo(texto, control) {
+    const caja = elemento("div", undefined, "campo campo--paso");
+    control.id = `ajuste-${serie += 1}`;
+    const etiqueta = elemento("label", texto);
+    etiqueta.htmlFor = control.id;
+    caja.append(etiqueta, control);
+    return caja;
+  }
+
+  function lista(p, clave, opciones, alCambiar) {
+    const control = document.createElement("select");
+    for (const [valor, texto] of opciones) {
+      const o = elemento("option", texto);
+      o.value = String(valor);
+      control.append(o);
+    }
+    control.value = String(p.ajustes[clave] ?? opciones[0][0]);
+    control.disabled = !p.activo;
+    control.addEventListener("change", () => {
+      const elegido = opciones.find(([valor]) => String(valor) === control.value);
+      p.ajustes[clave] = elegido ? elegido[0] : opciones[0][0];
+      if (alCambiar) alCambiar(control);
+    });
+    return control;
+  }
+
+  function ajustesSincronizar(p) {
+    const s = estado.sonido;
+    if (!s) return [];
+    const plan = elemento("p", s.plan, "paso__plan");
+    plan.id = "sincronizar-plan";
+    if (!s.ofrecer_cancion) return [plan];
+    const ajustes = elemento("div", undefined, "paso__ajustes");
+    const cancion = document.createElement("select");
+    cancion.append(Object.assign(elemento("option", "Sin canción"), { value: SIN_CANCION }));
+    for (const a of s.audios) {
+      const o = elemento("option", a.carpeta ? `${a.nombre} (${a.carpeta})` : a.nombre);
+      o.value = a.ruta;
+      cancion.append(o);
+    }
+    cancion.value = s.cancion || SIN_CANCION;
+    cancion.disabled = !p.activo;
+    cancion.addEventListener("change", () => elegirCancion(cancion.value || null));
+    const anadir = elemento("button", "Añadir canción…", "boton boton--secundario");
+    anadir.type = "button";
+    anadir.disabled = !p.activo;
+    anadir.addEventListener("click", anadirCancion);
+    const fila = campo("Canción", cancion);
+    ajustes.append(fila, anadir);
+    const salida = [plan, ajustes];
+    if (s.cancion) salida.push(casilla(p, "compactar", "Compactar pistas (las tomas que no se pisan comparten pista)"));
+    return salida;
+  }
+
+  function ajustesBeats(p) {
+    const s = estado.sonido;
+    if (!s || !s.cancion) {
+      const texto = s && s.ofrecer_cancion ? "Elige una canción en «Sincronizar por sonido» para buscar sus beats."
+        : "Este proyecto no tiene canción: no hay beats que buscar.";
+      return [elemento("p", texto, "paso__plan")];
+    }
+    const ajustes = elemento("div", undefined, "paso__ajustes");
+    const desplazar = document.createElement("input");
+    desplazar.type = "number";
+    desplazar.step = "10";
+    desplazar.min = "-2000";
+    desplazar.max = "2000";
+    desplazar.value = String(p.ajustes.desplazar_ms || 0);
+    desplazar.disabled = !p.activo;
+    desplazar.setAttribute("aria-describedby", "beats-ayuda");
+    desplazar.addEventListener("change", () => {
+      const n = Math.max(-2000, Math.min(2000, Math.round(Number(desplazar.value) || 0)));
+      desplazar.value = String(n);
+      p.ajustes.desplazar_ms = n;
+    });
+    ajustes.append(
+      campo("Marcadores", lista(p, "cada", [[1, "En cada beat"], [2, "Cada 2 beats"], [4, "Solo en cada compás"]])),
+      campo("Tempo", lista(p, "tempo", [["normal", "Normal"], ["mitad", "A la mitad"], ["doble", "Al doble"]])),
+      campo("El compás empieza en el beat", lista(p, "primer_tiempo", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]])),
+      campo("Desplazar (milisegundos)", desplazar));
+    const ayuda = elemento("p", "Si los marcadores caen un poco antes o después del golpe, desplázalos. "
+      + "Cambiar estos ajustes no vuelve a escuchar la canción: el XML se rehace en segundos.", "nota opcion--paso");
+    ayuda.id = "beats-ayuda";
+    return [elemento("p", `De «${nombreCancion()}».`, "paso__plan"), ajustes, ayuda];
+  }
+
+  function nombreCancion() {
+    const s = estado.sonido;
+    const audio = s && s.audios.find((a) => a.ruta === s.cancion);
+    return audio ? audio.nombre : "";
+  }
+
+  async function elegirCancion(ruta) {
+    const r = await api("POST", "/api/proyectos/cancion", { ruta });
+    if (!r.ok) {
+      mostrarAviso((r.datos && r.datos.mensaje) || "No he podido cambiar la canción.", (r.datos && r.datos.detalle) || "");
+      return;
+    }
+    estado.sonido = r.datos;
+    pintarPasos();
+    anunciar(r.datos.plan);
+    const control = document.querySelector('#pasos [data-paso="sincronizar"] select');
+    if (control) control.focus();
+  }
+
+  async function anadirCancion() {
+    const elegir = window.pywebview && window.pywebview.api && window.pywebview.api.elegir_cancion;
+    const origen = elegir ? await elegir() : null;
+    if (!origen) return;
+    ocultarAviso();
+    anunciar("Copiando la canción al proyecto…");
+    const r = await api("POST", "/api/proyectos/cancion/anadir", { origen });
+    if (!r.ok) {
+      mostrarAviso((r.datos && r.datos.mensaje) || "No he podido añadir la canción.", (r.datos && r.datos.detalle) || "");
+      return;
+    }
+    estado.sonido = r.datos;
+    pintarPasos();
+    anunciar(`Canción añadida: ${nombreCancion()}. ${r.datos.plan}`);
+    const control = document.querySelector('#pasos [data-paso="sincronizar"] select');
+    if (control) control.focus();
+  }
+
+  function controles(li) {
+    return li ? [...li.querySelectorAll(".paso__textos input, .paso__textos select, .paso__textos button")] : [];
+  }
+
   function alternar(paso, li, interruptor) {
     if (estado.trabajo) return;
     paso.activo = !paso.activo;
     interruptor.setAttribute("aria-checked", String(paso.activo));
     li.dataset.estado = paso.activo ? "listo" : "apagado";
     li.querySelector(".paso__estado").textContent = ESTADOS[li.dataset.estado];
-    const casilla = li.querySelector(".opcion--paso input");
-    if (casilla) casilla.disabled = !paso.activo;
+    for (const c of controles(li)) c.disabled = !paso.activo;
   }
 
   function fila(id) {
@@ -163,7 +300,8 @@
     estado.trabajo = r.datos.id;
     estado.fallos = 0;
     estado.inicio = { trabajo: Date.now() };
-    for (const b of document.querySelectorAll("#pasos .interruptor, #pasos .opcion--paso input")) b.disabled = true;
+    for (const b of document.querySelectorAll("#pasos .interruptor")) b.disabled = true;
+    for (const p of estado.pasos) for (const c of controles(fila(p.id))) c.disabled = true;
     for (const p of estado.pasos) ponerEstado(p.id, p.activo ? "esperando" : "apagado");
     mostrarFase("marcha");
     anunciar("Preparando. Puedes cancelar con la tecla Esc.");
@@ -237,7 +375,7 @@
     await api("POST", `/api/trabajos/${estado.trabajo}/cancelar`);
   }
 
-  function resumenPaso(id, r) {
+  function resumenPaso(id, r, datos) {
     if (!r) return "";
     const partes = [];
     if (id === "cfr") {
@@ -250,6 +388,14 @@
       if (!r.hechos && !r.saltados && !r.errores.length) partes.push("Ningún clip lo necesitaba");
     } else if (id === "xml") {
       partes.push(r.hechos ? "XML creado" : "No hacía falta otro");
+    } else if (id === "sincronizar") {
+      const s = datos || {};
+      if (s.colocados) partes.push(`Colocados ${formatoNumero.format(s.colocados.length)} de ${formatoNumero.format(s.total)}`);
+      else partes.push("No había nada que sincronizar");
+    } else if (id === "beats") {
+      const b = datos || {};
+      partes.push(b.bpm ? `${formatoNumero.format(b.bpm)} BPM, ${plural(b.marcadores, "marcador", "marcadores")}`
+        : "Sin beats");
     } else {
       partes.push("Hecho");
     }
@@ -268,9 +414,8 @@
     }
     for (const b of document.querySelectorAll("#pasos .interruptor")) b.disabled = false;
     for (const p of estado.pasos) {
-      const casilla = fila(p.id) && fila(p.id).querySelector(".opcion--paso input");
-      if (casilla) casilla.disabled = !p.activo;
       const li = fila(p.id);
+      for (const c of controles(li)) c.disabled = !p.activo;
       if (li && li.dataset.estado !== "hecho" && li.dataset.estado !== "parado") {
         ponerEstado(p.id, p.activo ? "listo" : "apagado");
       }
@@ -291,8 +436,9 @@
     for (const p of estado.pasos) {
       const res = (r.pasos || {})[p.id];
       if (!p.activo) ponerEstado(p.id, "apagado");
-      else if (res) ponerEstado(p.id, res.errores.length ? "error" : "hecho", resumenPaso(p.id, res));
+      else if (res) ponerEstado(p.id, res.errores.length ? "error" : "hecho", resumenPaso(p.id, res, r[p.id]));
     }
+    pintarSueltos(r.sincronizar);
     $("preparado-titulo").textContent = fallidos.length ? "Preparación terminada con errores" : "Preparación terminada";
     $("preparado-fallidos").hidden = fallidos.length === 0;
     if (fallidos.length) {
@@ -323,6 +469,28 @@
       : "Preparación terminada.");
   }
 
+  // Los clips que no se han colocado: qué ha pasado con cada uno y dónde iría, para ponerlo a mano.
+  function pintarSueltos(sincronia) {
+    const sueltos = ((sincronia && sincronia.fuera) || []).filter((f) => !f.sin_sonido);
+    $("preparado-sueltos").hidden = sueltos.length === 0;
+    if (!sueltos.length) return;
+    $("preparado-sueltos-titulo").textContent = sueltos.length === 1 ? "1 clip sin sincronizar"
+      : `${formatoNumero.format(sueltos.length)} clips sin sincronizar`;
+    $("preparado-sueltos-lista").replaceChildren(...sueltos.map((f) => {
+      const item = elemento("li");
+      const linea = elemento("p");
+      linea.append(elemento("span", f.archivo, "fallido__archivo"), `: ${f.motivo}`);
+      let donde = "No se parece a ningún sitio: colócalo de oído.";
+      if (f.tc) {
+        donde = `Creo que iría en ${f.tc}`;
+        if (f.confianza !== null) donde += ` (poco seguro: ${f.confianza} %)`;
+        donde += f.otro_tc ? `, o quizá en ${f.otro_tc}.` : ".";
+      }
+      item.append(linea, elemento("p", donde));
+      return item;
+    }));
+  }
+
   async function abrir(que) {
     const r = await api("POST", "/api/abrir", { que });
     if (r.ok) anunciar("Abriendo en el Explorador…");
@@ -332,10 +500,7 @@
   function otraVez() {
     for (const p of estado.pasos) ponerEstado(p.id, p.activo ? "listo" : "apagado");
     for (const b of document.querySelectorAll("#pasos .interruptor")) b.disabled = false;
-    for (const p of estado.pasos) {
-      const casilla = fila(p.id) && fila(p.id).querySelector(".opcion--paso input");
-      if (casilla) casilla.disabled = !p.activo;
-    }
+    for (const p of estado.pasos) for (const c of controles(fila(p.id))) c.disabled = !p.activo;
     mostrarFase("elegir");
     $("preparar-titulo").focus();
   }
