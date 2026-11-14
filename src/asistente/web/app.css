@@ -192,6 +192,7 @@ h3 { font-size: var(--text-md); font-weight: 500; letter-spacing: 0; }
 .paso__plan { color: var(--color-ink-2); }
 .paso__ajustes { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-sm) var(--space-md); margin-block-start: var(--space-2xs); }
 .campo--paso { flex: 0 1 auto; min-width: 0; }
+.campo__con-unidad { display: flex; align-items: center; gap: var(--space-xs); }
 .campo--paso select, .campo--paso input[type="number"] { flex: none; width: auto; max-width: 100%; }
 .campo--paso input[type="number"] { width: calc(var(--ancho-campo) / 2); font-variant-numeric: tabular-nums; }
 .campo--paso select:hover:not(:disabled), .campo--paso input:hover:not(:disabled) { border-color: var(--color-ink-2); }

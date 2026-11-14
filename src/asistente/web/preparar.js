@@ -198,17 +198,35 @@
     desplazar.max = "2000";
     desplazar.value = String(p.ajustes.desplazar_ms || 0);
     desplazar.disabled = !p.activo;
-    desplazar.setAttribute("aria-describedby", "beats-ayuda");
+    desplazar.setAttribute("aria-describedby", "beats-equivale beats-ayuda");
+    const equivale = elemento("span", undefined, "nota");
+    equivale.id = "beats-equivale";
+    function contarFotogramas() {
+      const fps = estado.sonido && estado.sonido.fps;
+      const ms = Number(desplazar.value) || 0;
+      if (!fps) { equivale.textContent = ""; return; }
+      const f = Math.round(ms * fps / 100) / 10;
+      const texto = formatoNumero.format(Math.abs(f));
+      equivale.textContent = `= ${ms < 0 ? "−" : ""}${texto} ${Math.abs(f) === 1 ? "fotograma" : "fotogramas"} `
+        + `a ${formatoNumero.format(Math.round(fps * 1000) / 1000)} fps`;
+    }
+    desplazar.addEventListener("input", contarFotogramas);
     desplazar.addEventListener("change", () => {
       const n = Math.max(-2000, Math.min(2000, Math.round(Number(desplazar.value) || 0)));
       desplazar.value = String(n);
       p.ajustes.desplazar_ms = n;
+      contarFotogramas();
     });
+    contarFotogramas();
+    const cajaDesplazar = campo("Desplazar (milisegundos)", desplazar);
+    const conUnidad = elemento("div", undefined, "campo__con-unidad");
+    desplazar.replaceWith(conUnidad);
+    conUnidad.append(desplazar, equivale);
     ajustes.append(
       campo("Marcadores", lista(p, "cada", [[1, "En cada beat"], [2, "Cada 2 beats"], [4, "Solo en cada compás"]])),
       campo("Tempo", lista(p, "tempo", [["normal", "Normal"], ["mitad", "A la mitad"], ["doble", "Al doble"]])),
       campo("El compás empieza en el beat", lista(p, "primer_tiempo", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]])),
-      campo("Desplazar (milisegundos)", desplazar));
+      cajaDesplazar);
     const ayuda = elemento("p", "Si los marcadores caen un poco antes o después del golpe, desplázalos. "
       + "Cambiar estos ajustes no vuelve a escuchar la canción: el XML se rehace en segundos.", "nota opcion--paso");
     ayuda.id = "beats-ayuda";
@@ -234,13 +252,23 @@
     if (control) control.focus();
   }
 
-  async function anadirCancion() {
+  async function anadirCancion(evento) {
+    const boton = evento && evento.currentTarget;
+    if (estado.anadiendo) return;   // un doble clic no copia dos veces
     const elegir = window.pywebview && window.pywebview.api && window.pywebview.api.elegir_cancion;
     const origen = elegir ? await elegir() : null;
     if (!origen) return;
     ocultarAviso();
     anunciar("Copiando la canción al proyecto…");
-    const r = await api("POST", "/api/proyectos/cancion/anadir", { origen });
+    estado.anadiendo = true;
+    if (boton) { boton.disabled = true; boton.setAttribute("aria-busy", "true"); }
+    let r;
+    try {
+      r = await api("POST", "/api/proyectos/cancion/anadir", { origen });
+    } finally {
+      estado.anadiendo = false;
+      if (boton) { boton.disabled = false; boton.removeAttribute("aria-busy"); }
+    }
     if (!r.ok) {
       mostrarAviso((r.datos && r.datos.mensaje) || "No he podido añadir la canción.", (r.datos && r.datos.detalle) || "");
       return;
@@ -464,9 +492,11 @@
     $("preparado-incidencias-lista").replaceChildren(...revisar.map((t) => elemento("li", t)));
     mostrarFase("hecho");
     $("preparado-titulo").focus();
-    anunciar(fallidos.length
+    const sueltos = $("preparado-sueltos").hidden ? ""
+      : ` ${$("preparado-sueltos-titulo").textContent}: están en «Sin sincronizar».`;
+    anunciar((fallidos.length
       ? `Preparación terminada con errores: ${$("preparado-fallidos-titulo").textContent}.`
-      : "Preparación terminada.");
+      : "Preparación terminada.") + sueltos);
   }
 
   // Los clips que no se han colocado: qué ha pasado con cada uno y dónde iría, para ponerlo a mano.

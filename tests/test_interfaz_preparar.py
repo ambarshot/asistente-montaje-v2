@@ -136,3 +136,164 @@ def test_errores_destacados_con_consejo(pagina, url, proyecto, monkeypatch):  # 
     expect(incidencias).to_have_count(1)   # el error no se repite en «Cosas a revisar»
     expect(incidencias).to_contain_text("procesador")
     expect(pagina.locator("#anuncio")).to_contain_text("1 clip con error")
+
+
+# --- Fase 5: canción, ajustes de beats y clips sin sincronizar ------------------------------------------------
+
+def _ficha_falsa(destino, tipo, segundos, camara, n):
+    return {"ruta": destino, "tipo": tipo, "fps": "25" if tipo == "video" else None,
+            "fotogramas": int(segundos * 25) if tipo == "video" else 0, "duracion": str(segundos), "ancho": 1920,
+            "alto": 1080, "rotacion": 0, "tc_inicio": None, "canales_audio": 2, "frecuencia_audio": 48000,
+            "fecha": f"2026-11-10T21:{n:02d}:00", "camara": camara, "vfr": False, "pistas_audio": [2]}
+
+
+@pytest.fixture
+def videoclip(tmp_path):
+    """Un videoclip con la canción y dos tomas apuntadas en la base de datos (no hace falta material)."""
+    import json
+    from asistente import bd
+    ruta = crear_proyecto(tmp_path / "Proyectos", "Luna de agosto", "videoclip", cargar_plantillas()["videoclip"])
+    archivos = [("02_CANCION/luna.wav", "audio", 200, "Música"),
+                ("01_VIDEO/2026-11-10/FX3/C0001.MP4", "video", 60, "FX3"),
+                ("01_VIDEO/2026-11-10/FX3/C0002.MP4", "video", 60, "FX3")]
+    con = bd.abrir_bd(ruta)
+    with con:
+        imp = con.execute("INSERT INTO importaciones(creada, origenes, modo, estado) VALUES "
+                          "('2026-11-10', '[]', 'copiar', 'terminada')").lastrowid
+        for n, (destino, tipo, segundos, camara) in enumerate(archivos):
+            con.execute("INSERT INTO archivos(importacion_id, origen, tamano, mtime_ns, clase, destino, estado, ficha) "
+                        "VALUES (?, ?, 1, 1, ?, ?, 'verificado', ?)",
+                        (imp, f"E:/{destino}", tipo, destino,
+                         json.dumps(_ficha_falsa(destino, tipo, segundos, camara, n))))
+    con.close()
+    anotar_reciente(ruta)
+    return ruta
+
+
+def preparar_videoclip(pagina, url):  # noqa: F811
+    pagina.goto(url)
+    pagina.get_by_role("button", name="Luna de agosto").click()
+    pagina.get_by_role("button", name="Preparar", exact=True).click()
+    expect(pagina.get_by_role("heading", level=1)).to_have_text("Preparar «Luna de agosto»")
+    expect(pagina.locator("#sincronizar-plan")).to_have_text("Cada toma con la canción «luna.wav».")
+
+
+_ENFOCADO = """(() => { const e = document.activeElement; const l = e.labels && e.labels[0];
+  const t = e.getAttribute('aria-labelledby');
+  return (l ? l.textContent : t ? document.getElementById(t).textContent : e.textContent).trim(); })()"""
+
+
+def test_elegir_cancion_y_ajustes_de_beats_con_teclado(pagina, url, videoclip, monkeypatch):  # noqa: F811
+    preparar_videoclip(pagina, url)
+    cancion = pagina.get_by_label("Canción", exact=True)
+    cancion.focus()
+    cancion.select_option(label="Sin canción")           # como con las flechas: dispara «change»
+    expect(pagina.locator("#sincronizar-plan")).to_have_text("La cámara y la grabadora.")   # la canción pasa a ser sonido de referencia
+    expect(pagina.locator("#anuncio")).to_contain_text("La cámara y la grabadora.")
+    expect(pagina.get_by_label("Canción", exact=True)).to_be_focused()     # el foco no se pierde al repintar
+    expect(pagina.locator('[data-paso="beats"]')).to_contain_text("Elige una canción")
+    expect(pagina.get_by_role("checkbox", name="Compactar pistas")).to_have_count(0)
+
+    pagina.get_by_label("Canción", exact=True).select_option(label="luna.wav (02_CANCION)")
+    expect(pagina.locator("#sincronizar-plan")).to_have_text("Cada toma con la canción «luna.wav».")
+    expect(pagina.get_by_label("Canción", exact=True)).to_be_focused()
+    # Tab desde la canción recorre todos los ajustes en orden.
+    orden = ["Añadir canción…", "Compactar pistas", "Beats de la canción", "Marcadores", "Tempo",
+             "El compás empieza en el beat", "Desplazar (milisegundos)"]
+    for nombre in orden:
+        pagina.keyboard.press("Tab")
+        enfocado = pagina.evaluate(_ENFOCADO)
+        assert enfocado.startswith(nombre), (nombre, enfocado)
+
+    desplazar = pagina.get_by_label("Desplazar (milisegundos)")
+    desplazar.fill("40")
+    expect(pagina.locator("#beats-equivale")).to_have_text("= 1 fotograma a 25 fps")
+    desplazar.fill("-120")
+    desplazar.press("Tab")
+    expect(pagina.locator("#beats-equivale")).to_have_text("= −3 fotogramas a 25 fps")
+    expect(desplazar).to_have_attribute("aria-describedby", "beats-equivale beats-ayuda")
+    pagina.get_by_label("Tempo").select_option(label="Al doble")
+    pagina.get_by_label("Marcadores").select_option(label="Solo en cada compás")
+
+    enviado = {}
+
+    def preparar_falso(ctx, proyecto, pasos):
+        enviado.update(pasos)
+        return {"pasos": {}, "fallidos": []}
+
+    monkeypatch.setattr(modulo_servidor, "preparar", preparar_falso)
+    pagina.get_by_role("button", name="Empezar").click()
+    expect(pagina.get_by_role("heading", name="Preparación terminada")).to_be_focused(timeout=LARGO)
+    assert enviado["beats"]["desplazar_ms"] == -120
+    assert enviado["beats"]["tempo"] == "doble" and enviado["beats"]["cada"] == 4
+
+
+_DONDE = """(() => { const e = document.activeElement; const r = e.getBoundingClientRect();
+  const b = document.querySelector('.barra').getBoundingClientRect();
+  return {quien: e.tagName + '#' + e.id + ' ' + (e.getAttribute('aria-label') || e.textContent.trim().slice(0, 30)),
+          arriba: Math.round(r.top), abajo: Math.round(r.bottom), barra: Math.round(b.bottom),
+          fuera: e === document.body || !!e.closest('.barra') || e.matches('a[href="#principal"]'), alto: innerHeight}; })()"""
+
+
+def test_el_foco_nunca_queda_debajo_de_la_barra(navegador, url, videoclip):  # noqa: F811
+    """Al ir con Tab por una pantalla baja, la barra fija de arriba no tapa el control con el foco."""
+    contexto = navegador.new_context(viewport={"width": 1000, "height": 420})
+    pagina = contexto.new_page()
+    try:
+        preparar_videoclip(pagina, url)
+        pagina.get_by_role("heading", level=1).focus()
+        tapados = []
+        for _ in range(25):
+            pagina.keyboard.press("Tab")
+            d = pagina.evaluate(_DONDE)
+            if not d["fuera"] and (d["arriba"] < d["barra"] or d["abajo"] > d["alto"]):
+                tapados.append(d)
+        for _ in range(25):                                # y hacia atrás
+            pagina.keyboard.press("Shift+Tab")
+            d = pagina.evaluate(_DONDE)
+            if not d["fuera"] and (d["arriba"] < d["barra"] or d["abajo"] > d["alto"]):
+                tapados.append(d)
+        assert tapados == [], tapados
+    finally:
+        contexto.close()
+
+
+def test_anadir_cancion_desde_la_pantalla(pagina, url, videoclip, tmp_path):  # noqa: F811
+    import wave
+    from asistente.rutas import buscar_herramienta
+    if buscar_herramienta("ffprobe") is None:
+        pytest.skip("No hay ffprobe")
+    origen = tmp_path / "Otra canción.wav"
+    with wave.open(str(origen), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\1\0" * 8000 * 4)
+    # El diálogo de Windows lo pone pywebview; aquí se simula que el montador ha elegido ese archivo.
+    ruta_js = str(origen).replace("\\", "\\\\")
+    pagina.add_init_script("window.pywebview = { api: { elegir_cancion: async () => \"" + ruta_js + "\" } };")
+    preparar_videoclip(pagina, url)
+    pagina.get_by_role("button", name="Añadir canción…").focus()
+    pagina.keyboard.press("Enter")
+    expect(pagina.locator("#sincronizar-plan")).to_have_text("Cada toma con la canción «Otra canción.wav».")
+    expect(pagina.locator("#anuncio")).to_contain_text("Canción añadida: Otra canción.wav")
+    expect(pagina.get_by_label("Canción", exact=True)).to_be_focused()
+    assert origen.exists()
+
+
+def test_resultado_con_clips_sin_sincronizar_se_ve_y_se_anuncia(pagina, url, videoclip, monkeypatch):  # noqa: F811
+    datos = {"modo": "cancion", "cancion": "luna.wav", "secuencia": "Videoclip — luna", "total": 2, "grupos": 1,
+             "colocados": [{"archivo": "C0001.MP4", "contra": "luna.wav", "tc": "00:00:10:00", "grupo": 1,
+                            "confianza": 90, "deriva": None}],
+             "fuera": [{"archivo": "C0002.MP4", "motivo": "No coincide con la canción.", "sin_sonido": False,
+                        "tc": "00:01:12:08", "contra": "luna.wav", "confianza": 30, "otro_tc": None}]}
+    monkeypatch.setattr(modulo_preparar, "ejecutar_pasos", lambda ctx, entorno, pasos: {
+        "sincronizar": ResultadoPaso(hechos=1, datos=datos), "beats": ResultadoPaso(saltados=1, datos={}),
+        "xml": ResultadoPaso(hechos=1, datos={"xml": None})})
+    preparar_videoclip(pagina, url)
+    pagina.get_by_role("button", name="Empezar").click()
+    expect(pagina.get_by_role("heading", name="Preparación terminada")).to_be_focused(timeout=LARGO)
+    expect(pagina.locator("#paso-sincronizar-estado")).to_have_text("Colocados 1 de 2")
+    expect(pagina.locator("#preparado-sueltos-titulo")).to_have_text("1 clip sin sincronizar")
+    expect(pagina.locator("#preparado-sueltos-lista")).to_contain_text("Creo que iría en 00:01:12:08 (poco seguro: 30 %)")
+    expect(pagina.locator("#anuncio")).to_contain_text("1 clip sin sincronizar: están en «Sin sincronizar».")

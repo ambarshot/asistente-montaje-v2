@@ -83,6 +83,12 @@ def test_decir_que_no_hay_cancion_tambien_se_recuerda(con):
     assert cancion.elegida(con, P, fichas, carpetas(*fichas), "videoclip") is None
 
 
+def test_resumen_trae_los_fps_del_proyecto_para_pasar_ms_a_fotogramas(con):
+    fichas = [TEMA, TOMA]
+    assert cancion.resumen(con, P, fichas, carpetas(*fichas), "videoclip")["fps"] == 25.0
+    assert cancion.resumen(con, P, [TEMA], carpetas(TEMA), "videoclip")["fps"] is None   # sin vídeo
+
+
 def test_si_la_elegida_ya_no_esta_vuelve_a_proponer(con):
     cancion.elegir(con, P, OTRA.ruta)
     assert cancion.elegida(con, P, [TEMA, TOMA], carpetas(TEMA, TOMA), "videoclip") == TEMA.ruta

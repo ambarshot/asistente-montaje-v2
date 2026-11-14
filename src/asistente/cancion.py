@@ -144,8 +144,11 @@ def resumen(con, proyecto: Path, fichas: list, carpetas: dict, tipo: str | None)
         plan = _texto_directo(fichas)
     else:
         plan = "No hay nada que sincronizar: hace falta una canción, o audio de grabadora, o dos cámaras."
+    from asistente.montaje import _formato_mayoritario
+    videos = [f for f in fichas if f.tipo == "video" and f.fps]
+    fps = float(_formato_mayoritario(videos).fps) if videos else None
     return {"plan": plan, "cancion": clave(ruta, proyecto) if ruta is not None else None, "audios": audios,
-            "ofrecer_cancion": tipo in TIPOS_CON_CANCION or ruta is not None}
+            "ofrecer_cancion": tipo in TIPOS_CON_CANCION or ruta is not None, "fps": fps}
 
 
 def elegir_por_clave(con, proyecto: Path, fichas: list, valor: str | None) -> None:
