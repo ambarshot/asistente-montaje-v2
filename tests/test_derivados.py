@@ -15,8 +15,8 @@ def proyecto(tmp_path):
 
 def test_esquema_nuevo_es_v4(proyecto):
     con = bd.abrir_bd(proyecto)
-    assert bd.VERSION_ESQUEMA == 4
-    assert bd.leer_dato(con, "version_esquema") == "4"
+    assert bd.VERSION_ESQUEMA == 5
+    assert bd.leer_dato(con, "version_esquema") == "5"
     con.execute("SELECT clip, huella, firma, datos FROM transcripciones")
     con.execute("SELECT clip, referencia, desfase, confianza, solape, deriva, alternativa, estado, huella, version "
                 "FROM sincronia")
@@ -38,7 +38,7 @@ def test_migracion_de_v1_conserva_importaciones(proyecto):
     con.commit()
     con.close()
     con = bd.abrir_bd(proyecto)
-    assert bd.leer_dato(con, "version_esquema") == "4"
+    assert bd.leer_dato(con, "version_esquema") == "5"
     assert bd.leer_dato(con, "nombre") == "Boda"
     assert con.execute("SELECT estado FROM importaciones WHERE id = 1").fetchone()[0] == "terminada"
     assert con.execute("SELECT COUNT(*) FROM derivados").fetchone()[0] == 0
@@ -58,7 +58,7 @@ def test_migracion_v2_a_v3(proyecto):
     con.commit()
     con.close()
     con = bd.abrir_bd(proyecto)
-    assert bd.leer_dato(con, "version_esquema") == "4"
+    assert bd.leer_dato(con, "version_esquema") == "5"
     assert con.execute("SELECT estado FROM derivados").fetchone()[0] == "hecho"
     assert con.execute("SELECT COUNT(*) FROM sincronia").fetchone()[0] == 0
     assert con.execute("SELECT COUNT(*) FROM ritmo").fetchone()[0] == 0

@@ -7,7 +7,8 @@ import sqlite3
 import threading
 from pathlib import Path
 
-VERSION_ESQUEMA = 4   # v2 (Fase 4): `derivados`; v3 (Fase 5): `sincronia` y `ritmo`; v4 (Fase 6): `transcripciones`
+VERSION_ESQUEMA = 5   # v2 (Fase 4): `derivados`; v3 (Fase 5): `sincronia` y `ritmo`; v4 (Fase 6):
+                      # `transcripciones`; v5 (Fase 8): `notas`
 
 _ESQUEMA = """
 CREATE TABLE IF NOT EXISTS datos (clave TEXT PRIMARY KEY, valor TEXT);
@@ -32,6 +33,10 @@ CREATE TABLE IF NOT EXISTS ritmo (cancion TEXT PRIMARY KEY, bpm REAL, beats TEXT
     huella TEXT NOT NULL, version INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS transcripciones (clip TEXT PRIMARY KEY, huella TEXT NOT NULL, firma TEXT NOT NULL,
     datos TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS notas (clip TEXT PRIMARY KEY, escena TEXT NOT NULL DEFAULT '', plano TEXT NOT NULL DEFAULT '',
+    toma TEXT NOT NULL DEFAULT '', sonido TEXT NOT NULL DEFAULT '', nota_parte TEXT NOT NULL DEFAULT '',
+    imagen TEXT NOT NULL DEFAULT '', audio TEXT NOT NULL DEFAULT '', notas_parte TEXT NOT NULL DEFAULT '',
+    dudoso TEXT NOT NULL DEFAULT '', nota_manual TEXT NOT NULL DEFAULT '', comentario TEXT NOT NULL DEFAULT '');
 """
 
 

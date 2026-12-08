@@ -68,7 +68,7 @@ class Medidas:
                 if int(datos["version"]) != VERSION:
                     return None
                 valores = {f.name: datos[f.name] for f in fields(cls)}
-        except (OSError, KeyError, ValueError):
+        except Exception:      # truncado, vacío o de otra versión: se vuelve a medir
             return None
         valores["paso"], valores["paso_audio"] = float(valores["paso"]), float(valores["paso_audio"])
         valores["ancho"] = int(valores["ancho"])

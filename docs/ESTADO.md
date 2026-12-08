@@ -47,7 +47,25 @@ cancelar mientras carga el modelo puede tardar 1–2 minutos.
   principio a fin (ya no se avisa en la canción); la cámara en mano daba decenas de «barridos» (ahora
   exige un movimiento más claro y de 1,5 s, y junta los seguidos); el informe cuenta los repetidos
   («Barrido intencionado: 9 veces») en vez de listarlos.
-- Falta: revisión independiente y cierre (instalador 0.7.0).
+- **Revisión independiente hecha (2026-12-08). PENDIENTE DE ARREGLAR (siguiente sesión, cada uno con su test):**
+  1. CRÍTICO: «Audio saturado» se mide mezclando a mono (ffmpeg suma canales): estéreo limpio y alto sale
+     saturado y un solo canal recortado no se avisa. Medir por canal (2 como mucho, 16 kHz, s16).
+  2. Hecho: medidas guardadas dañadas ya se vuelven a medir. Falta meter `m.guardar` dentro del try del clip.
+  3. Un clip negro, quemado o movido entero entra en Selects (nota 70–75): vetar si el defecto cubre >50 %.
+  4. El marcador «Nota N» del select en el XML de Premiere apunta al fotograma 0: xmeml debe sumar
+     `item.entrada` (FCPXML ya lo hace). Añadir a las pruebas de Premiere.
+  5. Avisos en WAV: `marcar_avisos` usa 25 fps y xmeml el fps de la secuencia; pasar el de la secuencia.
+  6. «Silencio» sale como aviso rojo en todo; solo en clips con voz (lo sabe Transcribir) o no rojo.
+  Menores: progreso dentro de clips largos; tramos <2 s en Selects; movida/barrido a <2 muestras/s;
+  restos .npz.tmp; recortar marcadores a la duración del clip; tests de vertical con giro y clip negro.
+
+## Fase 8 — en marcha (sin cerrar)
+Hecho con tests: formato y lectura del parte (`parte.py`), plantilla CSV/XLSX y prompt
+(`plantilla_parte.py`), cruce con clips y sonidos (`cruce_parte.py`), notas (tabla `notas`, esquema v5;
+las tuyas mandan), secuencia «Assembly», marcadores buena/mala en el XML, hoja de visionado de ida y
+vuelta y rutas del servidor (`/api/partes/*`, `/api/visionado*`). **Falta:** pantallas «Partes y guion»
+y «Visionado» (`partes.js`, `visionado.js`, con teclado), prueba con la página 5 del parte real de
+«Faro», instalador 0.8.0, revisión independiente y cierre.
 
 ## Fase 5 — Sonido y ritmo: qué hay (instalador 0.5.0)
 - Pasos nuevos en Preparar: **Sincronizar por sonido** (canción en videoclip; grabadora y cámaras

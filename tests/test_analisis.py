@@ -125,3 +125,12 @@ def test_aviso_de_un_instante_se_dice_en():
     from asistente.analisis import texto_evento
     assert texto_evento(Evento("saturado", 0.0, 0.05)) == "Audio saturado en 0:00"
     assert texto_evento(Evento("saturado", 3.0, 5.0)) == "Audio saturado del 0:03 al 0:05"
+
+
+def test_medidas_danadas_se_vuelven_a_medir(tmp_path):
+    ruta = tmp_path / "x.npz"
+    medidas().guardar(ruta)
+    ruta.write_bytes(ruta.read_bytes()[:100])          # truncado (cierre brusco)
+    assert Medidas.cargar(ruta) is None
+    ruta.write_bytes(b"")
+    assert Medidas.cargar(ruta) is None

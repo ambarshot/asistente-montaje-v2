@@ -10,6 +10,8 @@ from asistente.inventario import listar_archivos, tipo_de
 from asistente.montaje import STRINGOUTS, Bin, Clip, Formato, construir_proyecto, incidencias_de
 from asistente.ritmo import marcadores
 from asistente.rutas import buscar_herramienta
+from asistente.assembly import InfoToma, secuencia_assembly
+from asistente.notas import marcar_nota
 from asistente.selects import NOTA_MINIMA, marcar_avisos, secuencia_selects
 from asistente.salida import dentro_de, guardar_seguro, ruta_libre
 from asistente.sincronizado import secuencias_sincronizadas
@@ -40,7 +42,7 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
                   bins_vacios=(), stringouts=STRINGOUTS, etiqueta: str | None = None,
                   sobrescribir: bool = False, sincronia=None, beats=None, compactar: bool = False,
                   cancion: Path | None = None, analisis: dict | None = None,
-                  nota_minima: int = NOTA_MINIMA) -> tuple[Path, Path, int]:
+                  nota_minima: int = NOTA_MINIMA, notas: dict | None = None) -> tuple[Path, Path, int]:
     """Escribe el XML FCP7 y el FCPXML en `destino` (no sobrescribe: añade « (2)»; con `sobrescribir`,
     reescribe el suyo, p. ej. el «preparado», para que no se acumulen copias que duplicarían clips).
     Con `carpetas` (ruta → partes), los bins siguen las carpetas del proyecto. `etiqueta` va en el
@@ -58,16 +60,27 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
                                                         beats=marcas, compactar=compactar)
         if cancion in clips and marcas:
             clips[cancion].marcadores = clips[cancion].marcadores + marcadores(beats, todo.fps)
-    if proyecto.secuencias and analisis:
+    if proyecto.secuencias and (analisis or notas):
         todo = proyecto.secuencias[0]
+        formato = Formato(todo.ancho, todo.alto, todo.fps)
         clips = _clips_por_ruta(proyecto.bins)
-        for ruta, (_tramos, evs) in analisis.items():
+        notas = notas or {}
+        manuales = {r: i.nota for r, i in notas.items() if i.nota in ("buena", "mala")}
+        for ruta, (_tramos, evs) in (analisis or {}).items():
             if ruta in clips:
                 marcar_avisos(clips[ruta], evs)
-        selects = secuencia_selects(list(clips.values()), {r: t for r, (t, _e) in analisis.items()},
-                                    Formato(todo.ancho, todo.alto, todo.fps), nota_minima)
-        if selects is not None:
-            proyecto.secuencias.append(selects)
+        for ruta, info in notas.items():
+            if ruta in clips:
+                marcar_nota(clips[ruta], info)
+        if analisis:
+            selects = secuencia_selects(list(clips.values()), {r: t for r, (t, _e) in analisis.items()}, formato,
+                                        nota_minima, notas_manuales=manuales)
+            if selects is not None:
+                proyecto.secuencias.append(selects)
+        tomas = {r: InfoToma(i.escena, i.plano, i.toma, i.nota, i.sonido) for r, i in notas.items()}
+        assembly, _avisos = secuencia_assembly(clips, tomas, formato, sincronia)
+        if assembly is not None:
+            proyecto.secuencias.append(assembly)
     xml, fcpxml = escribir_xmeml(proyecto), escribir_fcpxml(proyecto)
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)

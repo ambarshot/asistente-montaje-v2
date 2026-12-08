@@ -4,6 +4,7 @@ pasos de sonido han hecho algo, la secuencia sincronizada y los marcadores de be
 from asistente.crear_xml import xml_de_fichas
 from asistente.importar import ETIQUETA_RAPIDO
 from asistente.montaje import STRINGOUTS
+from asistente.notas import info_parte
 from asistente.pasos.base import Paso, ResultadoPaso
 from asistente.salida import carpeta_xml
 from asistente.sincronizado import nombre_de_la_secuencia
@@ -19,8 +20,12 @@ def ejecutar(ctx, entorno, ajustes: dict):
     sincronia = entorno.resultado_sincronia
     if sincronia is not None and nombre_de_la_secuencia(sincronia) is None:
         sincronia = None
+    notas = info_parte(entorno.con, entorno.proyecto) if entorno.con is not None else {}
+    for original, nueva in entorno.sustituciones.items():     # el convertido lleva la nota de su original
+        if original in notas:
+            notas[nueva.ruta] = notas[original]
     if (not entorno.sustituciones and sincronia is None and not entorno.beats and not entorno.analisis
-            and rapido.exists()):
+            and not notas and rapido.exists()):
         return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None, "aviso": AVISO_SIN_CAMBIOS})
     if not any(f.tipo == "video" for f in entorno.fichas):
         return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None,
@@ -33,7 +38,7 @@ def ejecutar(ctx, entorno, ajustes: dict):
                                          entorno.bins_vacios, stringouts=stringouts, etiqueta=ETIQUETA_PREPARADO,
                                          sobrescribir=True, sincronia=sincronia, beats=entorno.beats,
                                          compactar=entorno.compactar, cancion=entorno.cancion,
-                                         analisis=entorno.analisis, nota_minima=entorno.nota_minima)
+                                         analisis=entorno.analisis, nota_minima=entorno.nota_minima, notas=notas)
     entorno.avance(1, 1)
     return ResultadoPaso(hechos=1, datos={"xml": str(xml), "fcpxml": str(fcpxml), "stringouts": cuantos,
                                           "secuencia": nombre_de_la_secuencia(sincronia) if sincronia else None})

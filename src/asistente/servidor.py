@@ -26,6 +26,10 @@ from asistente.codificadores import detectar
 from asistente.pasos import PASOS
 from asistente.pasos import transcribir as voz_proyecto
 from asistente.transcripcion import buscar as buscar_en_transcripciones, leer_glosario
+from asistente.derivados import clave
+from asistente.notas import NOTAS_VALIDAS, poner_nota
+from asistente.plantilla_parte import PROMPT, plantilla_csv, plantilla_xlsx
+from asistente.visionado import escribir_hoja, filas_visionado, importar_hoja, revisar_parte, sincronizados, usar_parte
 from asistente.perfiles import pasos_del_proyecto
 from asistente.preparar import codificador_previsto, preparar
 from asistente.rutas import buscar_herramienta
@@ -99,6 +103,20 @@ class PeticionGlosario(BaseModel):
 
 class PeticionAbrir(BaseModel):
     que: str = ""
+
+
+class PeticionTabla(BaseModel):
+    ruta: str = ""
+
+
+class PeticionFormato(BaseModel):
+    formato: str = "xlsx"
+
+
+class PeticionNota(BaseModel):
+    clip: str = ""
+    nota: str = ""
+    comentario: str = ""
 
 
 def _plantilla_a_dict(p) -> dict:
@@ -306,6 +324,113 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         finally:
             con.close()
         return [{"clip": c.nombre, "tc": c.tc, "frase": c.frase} for c in hallados[:500]]
+
+    # ---------- Partes y guion, y Visionado (Fase 8) ----------
+    def _tabla_elegida(peticion: PeticionTabla) -> Path:
+        ruta = Path(peticion.ruta) if peticion.ruta else None
+        if ruta is None or not ruta.is_file() or ruta.suffix.lower() not in (".csv", ".xlsx", ".xlsm", ".txt"):
+            raise ErrorParaUsuario("Elige una tabla CSV o Excel (.xlsx).", peticion.ruta)
+        return ruta
+
+    def _documentos(proyecto: Path) -> Path:
+        carpeta = proyecto / "Documentos"
+        carpeta.mkdir(parents=True, exist_ok=True)
+        return carpeta
+
+    @app.get("/api/partes/prompt", dependencies=[Depends(exigir_clave)])
+    def prompt_parte():
+        return {"texto": PROMPT}
+
+    @app.post("/api/partes/plantilla", dependencies=[Depends(exigir_clave)])
+    def plantilla_parte(peticion: PeticionFormato = PeticionFormato()):
+        proyecto = proyecto_abierto()
+        if peticion.formato not in ("xlsx", "csv"):
+            raise ErrorParaUsuario("Formato desconocido.", peticion.formato)
+        ruta = _documentos(proyecto) / f"Plantilla del parte de script.{peticion.formato}"
+        (plantilla_xlsx if peticion.formato == "xlsx" else plantilla_csv)(ruta)
+        abrir_en_explorador(ruta.parent)
+        return {"ruta": str(ruta)}
+
+    @app.post("/api/partes/revisar", dependencies=[Depends(exigir_clave)])
+    def revisar_tabla(peticion: PeticionTabla = PeticionTabla()):
+        proyecto = proyecto_abierto()
+        ruta = _tabla_elegida(peticion)
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            r = revisar_parte(ruta, fichas, sincronizados(con, proyecto))
+        finally:
+            con.close()
+        r.pop("_cruce", None)
+        return r
+
+    @app.post("/api/partes/usar", dependencies=[Depends(exigir_clave)])
+    def usar_tabla(peticion: PeticionTabla = PeticionTabla()):
+        proyecto = proyecto_abierto()
+        if gestor.hay_en_marcha("preparar"):
+            raise ErrorParaUsuario("Hay una preparación en marcha. Espera a que termine para usar el parte.")
+        ruta = _tabla_elegida(peticion)
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            return usar_parte(con, proyecto, ruta, fichas, sincronizados(con, proyecto))
+        finally:
+            con.close()
+
+    @app.get("/api/visionado", dependencies=[Depends(exigir_clave)])
+    def ver_visionado():
+        proyecto = proyecto_abierto()
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            return filas_visionado(con, proyecto, fichas)
+        finally:
+            con.close()
+
+    @app.post("/api/visionado/nota", dependencies=[Depends(exigir_clave)])
+    def cambiar_nota(peticion: PeticionNota = PeticionNota()):
+        proyecto = proyecto_abierto()
+        if peticion.nota not in NOTAS_VALIDAS:
+            raise ErrorParaUsuario("La nota tiene que ser buena, mala o dudosa.", peticion.nota)
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            ficha = next((f for f in fichas if f.tipo == "video" and clave(f.ruta, proyecto) == peticion.clip), None)
+            if ficha is None:
+                raise ErrorParaUsuario("No encuentro ese clip en el proyecto.", peticion.clip)
+            poner_nota(con, proyecto, ficha.ruta, peticion.nota, peticion.comentario)
+            return next(f for f in filas_visionado(con, proyecto, fichas) if f["clip"] == peticion.clip)
+        finally:
+            con.close()
+
+    @app.post("/api/visionado/hoja", dependencies=[Depends(exigir_clave)])
+    def exportar_hoja():
+        proyecto = proyecto_abierto()
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            nombre = bd.leer_dato(con, "nombre") or proyecto.name
+            ruta = escribir_hoja(_documentos(proyecto) / f"Hoja de visionado — {nombre}.xlsx",
+                                 filas_visionado(con, proyecto, fichas))
+        except PermissionError:
+            raise ErrorParaUsuario("Cierra la hoja de visionado en Excel y vuelve a pulsar el botón.")
+        finally:
+            con.close()
+        abrir_en_explorador(ruta.parent)
+        return {"ruta": str(ruta)}
+
+    @app.post("/api/visionado/hoja/importar", dependencies=[Depends(exigir_clave)])
+    def importar_hoja_visionado(peticion: PeticionTabla = PeticionTabla()):
+        proyecto = proyecto_abierto()
+        ruta = Path(peticion.ruta) if peticion.ruta else None
+        if ruta is None or not ruta.is_file() or ruta.suffix.lower() not in (".xlsx", ".xlsm"):
+            raise ErrorParaUsuario("Elige la hoja de visionado (.xlsx).", peticion.ruta)
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            return importar_hoja(con, proyecto, fichas, ruta)
+        finally:
+            con.close()
 
     @app.post("/api/preparar", dependencies=[Depends(exigir_clave)])
     def lanzar_preparar(peticion: PeticionPreparar = PeticionPreparar()):
