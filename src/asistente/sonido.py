@@ -25,7 +25,12 @@ _PISTAS_A_PROBAR = 3     # si la primera pista no se puede leer (p. ej. `apac` d
 
 
 class SinSonido(Exception):
-    """El clip no tiene sonido que sirva para comparar (sin pista, mudo o demasiado corto)."""
+    """El clip no tiene sonido que sirva para comparar (sin pista, mudo o demasiado corto). `pasajero`: no se ha
+    podido leer esta vez (ffmpeg parado, disco lento): no se apunta, la próxima vez se vuelve a intentar."""
+
+    def __init__(self, mensaje: str, pasajero: bool = False):
+        super().__init__(mensaje)
+        self.pasajero = pasajero
 
 
 def sacar_mono(ctx, ffmpeg: Path, ficha: Ficha, tmp: Path) -> np.ndarray:
@@ -50,7 +55,7 @@ def sacar_mono(ctx, ffmpeg: Path, ficha: Ficha, tmp: Path) -> np.ndarray:
             mono = np.fromfile(parte, dtype="<i2")
             break
         else:
-            raise SinSonido("No he podido leer su sonido.") from fallo
+            raise SinSonido("No he podido leer su sonido.", pasajero=True) from fallo
     finally:
         parte.unlink(missing_ok=True)
     if len(mono) < DURACION_MINIMA * HZ:

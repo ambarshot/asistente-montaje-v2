@@ -172,16 +172,28 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
     def por_hora(clip: Ficha, candidatas: list[Ficha]) -> list[Ficha]:
         return sorted(candidatas, key=lambda r: (abs((clip.fecha - r.fecha).total_seconds()), _por_rodaje(r)))
 
+    hermano_de: dict[Path, Path] = {}   # archivo por micro → el de la misma toma que va antes
     for n, a in enumerate(audios):
         for b in audios[n + 1:]:
             if _misma_toma(a, b):
                 unir(a, b, 0.0)
+                hermano_de[b.ruta] = a.ruta
                 break
+
+    def ya_escuchada(ref: Ficha, clip: Ficha) -> bool:
+        """Los archivos por micro de una toma suenan igual: si ya se comparó con su hermano (con sonido), basta."""
+        otro = hermano_de.get(ref.ruta)
+        while otro is not None:
+            if frozenset((otro, clip.ruta)) in probados and otro not in mudos:
+                return True
+            otro = hermano_de.get(otro)
+        return False
 
     sueltos = []
     for hechos, clip in enumerate(por_colocar):
         avisar(hechos, len(por_colocar))
-        if not any(probar(ref, clip) for ref in por_hora(clip, referencias) if otro_aparato(ref, clip)):
+        if not any(probar(ref, clip) for ref in por_hora(clip, referencias)
+                   if otro_aparato(ref, clip) and not ya_escuchada(ref, clip)):
             sueltos.append(clip)
     avisar(len(por_colocar), len(por_colocar))
     for clip in sueltos:   # segunda vuelta: contra los clips de las otras cámaras
@@ -208,6 +220,9 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
         componentes.append(miembros)
 
     def es_grupo(miembros: list[Path]) -> bool:
+        """Un grupo necesita al menos un vídeo: una toma de grabadora que no casa con nada no es un grupo."""
+        if not any(ficha_de[r].tipo == "video" for r in miembros):
+            return False
         return len(miembros) > 1 or (guia is not None and ficha_de[miembros[0]].camara == guia
                                      and miembros[0] not in mudos)
 

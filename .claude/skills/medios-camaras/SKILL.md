@@ -57,3 +57,14 @@ estéreo.** Y ffmpeg normalmente tampoco sabe decodificarla (comprobar con
 - Transcripción, subtítulos y glosario → skill aparte `transcripcion`
 
 Lee solo el archivo que toca; cada uno es corto.
+
+## Sincronía por sonido — lo aprendido con material real (Fase 5, 2026-12-08)
+- Sin marca en los metadatos, la «cámara» es el nombre de la carpeta: grabadora y cámara pueden
+  llamarse igual si están en la misma carpeta. Un audio suelto y un vídeo nunca son el mismo aparato.
+- Grabadoras que escriben un archivo por micro (Tr1, Tr2, LR): se unen por aparato + hora + duración
+  y se compara solo uno de ellos (suenan igual); una toma de grabadora sin cámara no es un grupo.
+- Videoclip Canon (25 fps, playback de fondo): tomas largas encajan al 100 %; tomas de 3–10 s quedan
+  con 25–50 % y se dejan fuera con su candidato (suelen apuntar al mismo trozo de la canción).
+- Tomas de menos de 3 s: «demasiado corto», no «sin sonido».
+- Un fallo de ffmpeg (disco lento, USB) no se guarda como «sin sonido»: se reintenta la próxima vez.
+- Material del evento: una grabadora de casi 3 h y 9 clips de 2 cámaras, todo en un grupo en 17 s.

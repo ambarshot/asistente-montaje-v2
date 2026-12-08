@@ -150,9 +150,12 @@ def test_mismo_nombre_mismo_tamano_distinto_contenido_se_copian_los_dos(rodaje, 
 
 def test_donde_esta_no_copia(rodaje, tmp_path):
     proyecto = _proyecto(tmp_path)
-    resultado = analizar(Ctx(), proyecto, [rodaje], "donde_esta", None)
+    ctx = Ctx()
+    resultado = analizar(ctx, proyecto, [rodaje], "donde_esta", None)
     filas = _filas(proyecto, resultado["importacion"])
     assert all(f["destino"] == str(o) for o, f in filas.items())
+    roto = next(i for i in ctx.incidencias if "roto.mp4" in i)
+    assert "copio" not in roto and "Se queda donde está" in roto
     assert resultado["bytes_a_copiar"] == 0 and resultado["espacio"] == []
     assert any("no muevas ni renombres" in a for a in resultado["avisos"])
 

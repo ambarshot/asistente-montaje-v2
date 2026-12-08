@@ -242,3 +242,20 @@ def test_clip_demasiado_corto_lo_dice():
     r = sincronizar_fichas(m.fichas, None, m.comparar)
     assert r.fuera[-1].motivo.startswith("Dura menos de 3 s") or any(
         x.motivo.startswith("Dura menos de 3 s") for x in r.fuera if x.ficha.ruta.name == "C1.MP4")
+
+
+def test_toma_de_grabadora_por_pistas_sin_camara_queda_fuera():
+    """Revisión de la Fase 5: dos archivos por micro de una toma sin cámara no forman un grupo de solo audio."""
+    m = mundo(("ZOOM0001_Tr1.WAV", "Zoom", 0, 100, "audio"), ("ZOOM0001_Tr2.WAV", "Zoom", 0, 100, "audio"),
+              ("ZOOM0002_Tr1.WAV", "Zoom", 500, 100, "audio"), ("ZOOM0002_Tr2.WAV", "Zoom", 500, 100, "audio"),
+              ("C0001.MP4", "A", 10, 30))
+    r = sincronizar_fichas(m.fichas, None, m.comparar)
+    assert r.grupos == 1
+    assert {x.ficha.ruta.name for x in r.fuera} == {"ZOOM0002_Tr1.WAV", "ZOOM0002_Tr2.WAV"}
+
+
+def test_archivos_por_micro_se_comparan_una_vez():
+    """Revisión de la Fase 5: con 4 archivos por micro, un clip que no casa no se compara 4 veces."""
+    m = mundo(*[(f"ZOOM0001_Tr{n}.WAV", "Zoom", 0, 100, "audio") for n in range(1, 5)], ("B.MP4", "A", 900, 30))
+    sincronizar_fichas(m.fichas, None, m.comparar)
+    assert len(m.llamadas) == 1

@@ -1,6 +1,83 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-12 (Fase 4 CERRADA: probada por el autor en Premiere 27.0)_
+_Última actualización: 2026-12-08 (Fase 5 CERRADA por Claude; falta tu prueba en Premiere. Fase 6 en marcha)_
+
+## Plan reorganizado (el autor, 2026-12-08)
+Versión 1 = Fases 5, 6 (voz), 7 (selects), 8 (visionado, «Partes y guion», assembly) y 11 (instalador
+final), encadenadas sin pedir visto bueno de cada plan. Versión 2: Fase 9 (montaje por texto) y 10
+(subtítulos). Detalle en `docs/PLAN.md`.
+
+## Fase 5 — Sonido y ritmo: qué hay (instalador 0.5.0)
+- Pasos nuevos en Preparar: **Sincronizar por sonido** (canción en videoclip; grabadora y cámaras
+  entre sí en el resto) y **Beats de la canción** (marcadores verde/azul, ajustes mitad/doble,
+  desplazar, cada cuántos). Secuencias «Videoclip — <canción>», «Multicámara», «Sincronizado» y
+  «Sin sincronizar», con el audio de más de 2 canales entero. Informe con lo que quedó fuera y dónde iría.
+- `scripts\probar_material_real.py <carpeta> <destino>`: pasa cada caso por la app (sin copiar ni tocar
+  nada) e imprime solo números. Resultados en `C:\prueba\pruebas-app\` (un proyecto por caso).
+
+## Prueba con material real (Fase 5 T12, 2026-12-08) — `C:\prueba\brutos-reales`
+**No había ningún LEEME.txt** (busqué en `C:\prueba` y subcarpetas): no he podido comparar con la
+respuesta correcta. Lo que ha decidido la app, para que lo compruebes:
+1. **Videoclip** (34 tomas + canción): canción «tema demo_cancion.mp4», 95 BPM (ritmo poco claro:
+   confianza 30 %), 221 marcadores. **Colocadas 11** (todas las tomas largas, al 100 %).
+   **Fuera 15** tomas cortas (3–10 s, entre las 21:39 y las 22:09) con poca seguridad; 6 de ellas
+   (MVI_4552, 4553, 4555, 4556, 4560, 4561) apuntan a ≈ 00:02:21 de la canción: compruébalo.
+   **8 de menos de 3 s** (MVI_4540, 4541, 4547, 4562, 4563, 4565, 4566, 4567): no se comparan.
+2. **Evento multicámara**: las 9 tomas de las 2 cámaras colocadas contra la grabadora
+   (R_20261010-173950.wav, casi 3 h), un solo grupo; la primera cámara entra en 02:23:58:00.
+3. **Entrevista**: las 3 tomas colocadas contra ENTREVISTA_LUCIA.wav (00:00, 04:35, 09:01).
+4. **No deben sincronizar**: nada colocado (bien). El .prproj sale en «Cosas a revisar».
+5. **Móvil**: nada colocado; IMG_4971 sin sonido; los 3 clips de fps variable convertidos.
+6. **Otros** (Word y PNG): no hay vídeo; no se prepara nada (bien).
+7. **Cortometraje**: 6 tomas colocadas cada una con su WAV de la grabadora; **C0347 queda fuera**
+   (no coincide con nada: parece que no tiene WAV).
+
+Arreglado con lo encontrado (cada uno con su test): grabadora y cámara en la misma carpeta no se
+comparaban; los clips de menos de 3 s decían «no tiene sonido».
+
+### Comparación con el LEEME (2026-12-08, ya guardado)
+Repetida solo la sincronía (reutiliza lo escuchado, sin transcribir). Original intacto.
+- **Videoclip — cuadra.** Las 11 colocadas, al 100 %. Las otras 23 quedan en «Sin sincronizar», como
+  pide el LEEME para los recursos: 15 con seguridad entre 24 y 49 % (ruido, no canción) y 8 de menos
+  de 3 s. Ninguna se queda en tierra de nadie salvo **MVI_4553** («creo que sé dónde va», 45 %): es
+  la única que conviene mirar. Tomas a mitad de canción (el LEEME no lo sabe): la app colocó
+  MVI_4571 en 01:53 y el resto al principio.
+- **Batallas — cuadra.** 9 de 9 contra la grabadora en un grupo, así que las dos cámaras quedan
+  sincronizadas entre sí. Lo confirmas tú en Premiere.
+- **Entrevista — cuadra.** 3 de 3, cada una en su punto.
+- **No deben sincronizar — cuadra.** Nada colocado; el .prproj va a «revisar» y sale en el informe.
+- **Móvil — cuadra.** Nada se sincroniza (el LEEME no lo pide), y los 3 Android se convierten a fps
+  fijos. Que salgan de pie solo se ve en Premiere.
+- **Otros — no cuadraba del todo.** **`roto.mp4` no está en la carpeta** (el LEEME lo cita). Lo probé
+  con un archivo roto mío en otra carpeta: sale en «Cosas a revisar» y la app sigue. Fallo
+  encontrado y arreglado, con su test: con «usar el material donde está» decía «lo copio a la carpeta
+  de revisar», y en ese modo no se copia nada. El Word y la imagen se reconocen como documento y
+  foto. En ese modo se quedan donde están; si copias, van a sus carpetas.
+- **Corto — cuadra a medias.** Los 6 con su WAV y C0347 fuera. El LEEME pide **avisar de que falta
+  080101-008**: sin el parte la app no puede saber que existe. Queda para la Fase 8, que cruza el
+  parte con el material.
+
+## Revisión independiente de la Fase 5 (subagente, 2026-12-08)
+Sin críticos. Arreglados con su test (rojo → verde):
+1. Una toma de grabadora por pistas sin cámara formaba un «grupo» de solo audio en la Multicámara.
+2. Un clip se comparaba con cada archivo por micro de la misma toma (lento con grabaciones largas).
+3. El informe nombraba «Sin sincronizar» aunque no existiera; ahora, si no encaja nada, lo dice.
+4. Un fallo pasajero de ffmpeg quedaba guardado como «sin sonido» para siempre.
+**Menores aplazados:** pista mono con clip estéreo al compactar; segunda vuelta sin límite de hora;
+timecode del candidato recortado a 0 si empieza antes que la canción; FCPXML no desactiva el audio de
+cámara; «Añadir canción» sin progreso ni cancelar; se puede analizar otra pista que la que ve el
+editor; las pistas por micro de la grabadora suenan todas a la vez.
+
+## Pendiente de probar por el autor en Premiere (Fase 5)
+Instalador `dist\instalador\AsistenteMontaje-0.5.0-instalador.exe`. Para cada proyecto de
+`C:\prueba\pruebas-app\`:
+1. Abre Premiere 27.0 → Archivo → Importar → `XML\…preparado….xml` del proyecto.
+2. Abre la secuencia del bin «Secuencias» («Videoclip — …», «Multicámara» o «Sincronizado»).
+3. Reproduce 3 o 4 sitios: ¿la imagen cuadra con el sonido (labios, golpes)? Apunta los que no.
+4. Videoclip: ¿los marcadores verdes caen en el golpe? Si van a la mitad o al doble, dilo.
+5. Videoclip: en «Sin sincronizar», mira si MVI_4553 es un recurso (sin canción) o una toma.
+6. Evento: selecciona la secuencia Multicámara → anídala → clic derecho → Multicámara → Habilitar.
+7. Dime para cada caso del 1 al 7 si lo que ha decidido la app (arriba) es lo correcto.
 
 ## Fase 4 — Preparar: qué hay (instalador 0.4.0)
 - **XML con stringouts:** además de «Todo el material», una secuencia por día y otra por

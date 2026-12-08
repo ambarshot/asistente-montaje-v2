@@ -9,6 +9,7 @@ que el original no ha cambiado (tamaño y fecha de cada archivo).
 """
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -76,7 +77,7 @@ def main() -> None:
     solo = sys.argv[3:]
     destino.mkdir(parents=True, exist_ok=True)
     antes = _foto(raiz)
-    pasos = {"proxies": {"activo": False}}
+    pasos = {"proxies": {"activo": False}, **json.loads(os.environ.get("PASOS_JSON", "{}"))}
     resultados = []
     for caso in sorted(p for p in raiz.iterdir() if p.is_dir()):
         if solo and caso.name not in solo:
@@ -84,7 +85,8 @@ def main() -> None:
         print(f"== {caso.name}", flush=True)
         resultados.append(probar_caso(caso, destino, pasos))
         print(json.dumps(resultados[-1], ensure_ascii=False, indent=1, default=str), flush=True)
-    (destino / "resultados.json").write_text(json.dumps(resultados, ensure_ascii=False, indent=1, default=str),
+    nombre = "resultados.json" if not solo else f"resultados-{'-'.join(c[:1] for c in solo)}.json"
+    (destino / nombre).write_text(json.dumps(resultados, ensure_ascii=False, indent=1, default=str),
                                              encoding="utf-8")
     print("ORIGINAL INTACTO" if _foto(raiz) == antes else "¡¡EL ORIGINAL HA CAMBIADO!!")
 

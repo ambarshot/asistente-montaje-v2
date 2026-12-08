@@ -52,7 +52,8 @@ class _Sonidos:
         try:
             mono = sacar_mono(self.ctx, self.entorno.ffmpeg, f, self.tmp)
         except SinSonido as error:
-            self.mudos[f.ruta] = str(error)
+            if not error.pasajero:
+                self.mudos[f.ruta] = str(error)
             raise Mudo(f) from error
         self.escuchados += 1
         par = (mono, huella(mono))
@@ -156,7 +157,8 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
             mono_ref, huella_ref = sonidos.de(ref)
             mono_clip, huella_clip = sonidos.de(clip)
         except Mudo as mudo:
-            _apuntar_mudo(con, proyecto, mudo.ficha)
+            if not getattr(mudo.__cause__, "pasajero", False):
+                _apuntar_mudo(con, proyecto, mudo.ficha)
             raise
         ctx.comprobar_cancelado()
         e = afinar(mono_ref, mono_clip, encajar(huella_ref, huella_clip), esperado)

@@ -72,9 +72,11 @@ def _carpeta_de_camara(con, modelo: str, serie: str) -> str:
     return carpeta
 
 
-def _leer_medio(ctx, fila: _Fila, ffprobe: Path, sony_xml: dict) -> None:
+def _leer_medio(ctx, fila: _Fila, ffprobe: Path, sony_xml: dict, modo: str = "copiar") -> None:
     """Pasa ffprobe y deja en la fila la ficha, la clase real y la cámara. Si no se puede leer → revisar."""
     e = fila.entrada
+    destino = ("Lo copio a la carpeta de revisar." if modo == "copiar"
+               else "Se queda donde está y sale en el informe para que lo revises.")
     if fila.clase == "foto":
         fecha = datetime.fromtimestamp(e.mtime_ns / 1e9)
         fila.camara, fila.ficha = camara_por_carpeta(e.ruta), {"fecha": fecha.isoformat()}
@@ -84,12 +86,12 @@ def _leer_medio(ctx, fila: _Fila, ffprobe: Path, sony_xml: dict) -> None:
     except (SondaFallida, FichaNoValida, OSError) as error:
         mensaje = getattr(error, "mensaje", None) or str(error)
         fila.clase, fila.incidencia = "revisar", mensaje
-        ctx.incidencia(f"«{e.relativa}»: {mensaje} Lo copio a la carpeta de revisar.")
+        ctx.incidencia(f"«{e.relativa}»: {mensaje} {destino}")
         return
     except Exception as error:  # un archivo raro nunca tumba el trabajo
         registro.exception("Fallo inesperado leyendo %s", e.ruta)
         fila.clase, fila.incidencia = "revisar", str(error)
-        ctx.incidencia(f"«{e.relativa}»: no he podido leerlo ({error}). Lo copio a la carpeta de revisar.")
+        ctx.incidencia(f"«{e.relativa}»: no he podido leerlo ({error}). {destino}")
         return
     fila.clase = ficha.tipo
     fila.camara, fila.serie = ficha.camara, ""
@@ -190,7 +192,7 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
         ctx.comprobar_cancelado()
         ctx.progreso(numero - 1, len(medios), f"Leyendo {numero} de {len(medios)}")
         xml = xml_de.get(fila.entrada.ruta)
-        _leer_medio(ctx, fila, ffprobe, sony.leer_xml(xml) if xml else {})
+        _leer_medio(ctx, fila, ffprobe, sony.leer_xml(xml) if xml else {}, modo)
 
     # 2. Repetidos por contenido (solo al copiar): mismo tamaño → se compara la huella.
     huellas: dict[Path, str | None] = {}

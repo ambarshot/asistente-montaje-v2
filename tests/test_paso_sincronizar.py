@@ -239,3 +239,32 @@ def test_informe_con_candidato_dudoso(tmp_path):
     assert "00:05:27:00" in html and "poco seguro: 30 %" in html           # los «sin encaje» también dicen dónde
     assert "seguro: 90 %" in html and "0,50 s por hora" in html
     assert "Multicámara → Habilitar" in html and "2 momentos distintos" in html
+
+
+def test_informe_sin_colocados_no_menciona_sin_sincronizar(tmp_path):
+    """Revisión de la Fase 5: si no se colocó nada no hay secuencia «Sin sincronizar»; el informe no la nombra."""
+    (tmp_path / "_asistente").mkdir()
+    datos = {"modo": "cancion", "cancion": "tema.wav", "secuencia": None, "grupos": 0, "total": 2, "colocados": [],
+             "fuera": [{"archivo": f"T{n}.MP4", "motivo": "No coincide con la canción.", "sin_sonido": False,
+                        "tc": None, "contra": None, "confianza": None, "otro_tc": None} for n in (1, 2)]}
+    html = escribir_informe_preparacion(tmp_path, {"sincronizar": ResultadoPaso(datos=datos)},
+                                        {"texto": "el procesador"}, []).read_text("utf-8")
+    assert "Sin sincronizar»" not in html and "Secuencias › Sin sincronizar" not in html
+    assert "Ninguna toma suena a la canción" in html
+
+
+def test_fallo_pasajero_de_ffmpeg_no_se_guarda_como_mudo(tmp_path, material, monkeypatch):
+    """Revisión de la Fase 5: si ffmpeg falla una vez (disco lento, USB), la próxima vez se vuelve a escuchar."""
+    from asistente.sonido import SinSonido
+    real = paso_sincronizar.sacar_mono
+
+    def falla_con_a001(ctx, ffmpeg, ficha, tmp):
+        if ficha.ruta.name == "A001.mp4":
+            raise SinSonido("No he podido leer su sonido.", pasajero=True)
+        return real(ctx, ffmpeg, ficha, tmp)
+
+    monkeypatch.setattr(paso_sincronizar, "sacar_mono", falla_con_a001)
+    ejecutar_pasos(Ctx(), _entorno(tmp_path, material, "evento"), SONIDO)
+    monkeypatch.setattr(paso_sincronizar, "sacar_mono", real)
+    datos = ejecutar_pasos(Ctx(), _entorno(tmp_path, material, "evento"), SONIDO)["sincronizar"].datos
+    assert "A001.mp4" in [c["archivo"] for c in datos["colocados"]]
