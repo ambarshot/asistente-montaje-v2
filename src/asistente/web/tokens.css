@@ -20,6 +20,8 @@
   /* Medidas propias de la app (pantallas de trabajo) */
   --ancho-contenido: 60rem; --alto-control: 40px; --alto-barra: 56px; --objetivo-toque: 44px;
   --ancho-dialogo: 34rem; --ancho-campo: 20rem; --alto-zona: 16rem; --grosor-medidor: 6px; --borde-control: 1px;
-  --grosor-foco: 2px; --separacion-foco: 2px;
+  --grosor-foco: 2px; --separacion-foco: 2px; --alto-logo: 28px;
+  /* Logo (assets/logo.svg): el azul claro es el acento de la app; el fondo y el naranja, propios del logo */
+  --color-marca-fondo: oklch(21.9% 0.065 265); --color-marca-azul: var(--color-accent); --color-marca-naranja: oklch(78.2% 0.158 72);
   --ancho-interruptor: 44px; --alto-interruptor: 24px; --bola-interruptor: 16px;
 }

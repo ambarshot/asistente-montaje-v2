@@ -15,7 +15,7 @@ from webview.dom import DOMEventHandler
 
 from asistente import NOMBRE_APP, __version__
 from asistente.registro import configurar_registro
-from asistente.rutas import carpeta_datos
+from asistente.rutas import ID_BARRA_DE_TAREAS, carpeta_datos, icono_app
 from asistente.servidor import config_servidor, crear_app, puerto_libre
 from asistente.trabajos import GestorTrabajos
 
@@ -108,6 +108,10 @@ def main() -> None:
         servidor.should_exit = True
         return
 
+    try:     # la barra de tareas agrupa la ventana con su propio icono, no con el de Python
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ID_BARRA_DE_TAREAS)
+    except (AttributeError, OSError):
+        pass
     api = ApiVentana()
     ventana = webview.create_window(
         NOMBRE_APP, f"http://127.0.0.1:{puerto}/", js_api=api,
@@ -117,7 +121,8 @@ def main() -> None:
     ventana.events.loaded += lambda: _preparar_soltar(ventana)
     ventana.events.closing += lambda: _al_cerrar(gestor)
     try:
-        webview.start(gui="edgechromium", private_mode=True,
+        icono = icono_app()
+        webview.start(gui="edgechromium", private_mode=True, icon=str(icono) if icono.is_file() else None,
                       storage_path=str(carpeta_datos() / "webview"))
     except Exception as error:
         registro.exception("No se ha podido abrir la ventana")

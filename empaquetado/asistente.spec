@@ -18,7 +18,7 @@ for paquete in ("faster_whisper", "ctranslate2", "onnxruntime", "tokenizers", "a
 a = Analysis(
     [str(RAIZ / "empaquetado" / "lanzador.py")],
     pathex=[str(SRC)],
-    datas=[(str(SRC / "asistente" / "web"), "web"),
+    datas=[(str(SRC / "asistente" / "web"), "web"), (str(RAIZ / "assets" / "logo.ico"), "assets"),
            (str(SRC / "asistente" / "plantillas_serie"), "plantillas_serie")] + _datos,
     binaries=_binarios,
     hiddenimports=collect_submodules("uvicorn") + ["asistente.ventana", "asistente.comprobar"] + _ocultos,
@@ -32,6 +32,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="AsistenteMontaje",
+    icon=str(RAIZ / "assets" / "logo.ico"),
     console=False,
     upx=False,
     disable_windowed_traceback=False,

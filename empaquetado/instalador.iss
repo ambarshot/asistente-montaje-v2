@@ -26,6 +26,7 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#AppExe}
+SetupIconFile=..\assets\logo.ico
 CloseApplications=yes
 
 [Languages]
@@ -42,9 +43,9 @@ Type: filesandordirs; Name: "{app}\_internal"
 Source: "..\dist\AsistenteMontaje\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "Ambarshot.AsistenteMontaje.2"
 Name: "{autoprograms}\{#AppName} - licencias"; Filename: "{app}\licencias"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: escritorio
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: escritorio; AppUserModelID: "Ambarshot.AsistenteMontaje.2"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Abrir {#AppName}"; Flags: nowait postinstall skipifsilent

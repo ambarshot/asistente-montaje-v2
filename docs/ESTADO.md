@@ -65,6 +65,17 @@ cancelar mientras carga el modelo puede tardar 1–2 minutos.
   dónde queda todo y qué hacer si algo falla.
 - **Para repartir el instalador**, pasa la carpeta `dist\instalador\` entera: el .exe, la guía y
   `codigo-fuente-ffmpeg` (o guárdala tú y entrégala a quien la pida, durante 3 años).
+- **Logo (2026-12-09):** `assets/logo.svg` (tuyo). `scripts/icono.py` dibuja `assets/logo.ico`
+  (16, 32, 48, 64, 128 y 256 px) sin instalar nada. Va en el .exe, el instalador, la ventana y
+  la barra de tareas, y en la cabecera de la app a 28 px.
+  - **A 16 px se usa `assets/logo-pequeno.svg`:** en el original el corte (5 de 100) queda como un
+    píxel pardo y no se ve. La versión pequeña tiene el corte más ancho y alineado a los
+    píxeles, así que queda una columna limpia de fondo. A 32 px y más se ve bien el original.
+    Hay un test que lo comprueba.
+  - **Colores:** el azul claro del logo es casi igual que el acento de Hallmark (diferencia
+    invisible), así que la cabecera usa el acento. El fondo y el naranja son tokens nuevos
+    (`--color-marca-fondo`, `--color-marca-naranja`).
+  - La guía «Cómo instalar y usar» es solo texto (.txt), así que no lleva el logo.
 - **Perfiles:** repasados con lo visto en el material real; sin cambios. Encajan: transcribir
   donde se habla (corto, entrevista, reel), ritmo en videoclip y reel, proxies salvo en
   entrevista, y analizar en todos (nunca bloquea el XML).

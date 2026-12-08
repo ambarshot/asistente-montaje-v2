@@ -299,3 +299,15 @@ def test_xml_error_sin_videos(pagina, tmp_path):
     expect(aviso).to_contain_text("No he encontrado vídeos en esta carpeta.")
     expect(pagina.locator("#xml")).to_be_hidden()
     expect(pagina.get_by_role("button", name="Crear XML")).to_be_enabled()
+
+
+def test_logo_en_la_cabecera(pagina):
+    """A la izquierda del nombre, 28 px de alto, con los colores del logo y oculto al lector de pantalla."""
+    logo = pagina.locator(".marca__logo")
+    caja, texto = logo.bounding_box(), pagina.locator(".marca").bounding_box()
+    assert round(caja["height"]) == 28 and caja["x"] <= texto["x"] + 1
+    assert logo.get_attribute("aria-hidden") == "true"
+    rellenos = pagina.evaluate("""() => ['.marca__fondo', '.marca__azul', '.marca__naranja'].map(
+        s => getComputedStyle(document.querySelector(s)).fill)""")
+    assert rellenos[0] != rellenos[1] != rellenos[2] and all(r not in ("none", "rgb(0, 0, 0)") for r in rellenos)
+    assert pagina.get_by_text("Asistente de montaje", exact=True).is_visible()

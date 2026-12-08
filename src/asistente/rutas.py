@@ -24,6 +24,16 @@ def ruta_recurso(*partes: str) -> Path:
     return Path(__file__).parent.joinpath(*partes)
 
 
+def icono_app() -> Path:
+    """El logo en .ico (ventana y barra de tareas). Lo genera scripts/icono.py desde assets/logo.svg."""
+    if _congelada():
+        return Path(sys._MEIPASS) / "assets" / "logo.ico"
+    return raiz_app() / "assets" / "logo.ico"
+
+
+ID_BARRA_DE_TAREAS = "Ambarshot.AsistenteMontaje.2"   # el mismo en los accesos directos del instalador
+
+
 def raiz_app() -> Path:
     """Carpeta de la app: la del .exe instalado o la raíz del repositorio."""
     if _congelada():
