@@ -22,6 +22,12 @@ MOTIVO_NADA = "No coincide con ningún otro clip."
 MOTIVO_NADA_CANCION = "No coincide con la canción."
 MOTIVO_AUDIO_SOLO = "Ninguna cámara coincide con este audio."
 MOTIVO_SIN_CANCION = "No he podido escuchar la canción."
+MOTIVO_CORTO = "Dura menos de 3 s: es muy poco para saber dónde va por el sonido."
+DURACION_MINIMA = 3.0
+
+
+def _motivo_mudo(f: Ficha) -> str:
+    return MOTIVO_CORTO if float(f.duracion) < DURACION_MINIMA else MOTIVO_MUDO
 
 
 class Mudo(Exception):
@@ -97,7 +103,7 @@ def _modo_cancion(fichas, cancion: Path, comparar: Comparar, avisar) -> Resultad
                 sin_tema = True
                 fuera.append(Fuera(f, MOTIVO_SIN_CANCION))
             else:
-                fuera.append(Fuera(f, MOTIVO_MUDO, sin_sonido=True))
+                fuera.append(Fuera(f, _motivo_mudo(f), sin_sonido=True))
             continue
         if e.estado == "seguro":
             colocadas.append(Colocacion(f, 0, e.desfase, e, tema))
@@ -159,6 +165,10 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
             mejor_fuera[clip.ruta] = (e, ref)
         return False
 
+    def otro_aparato(a: Ficha, b: Ficha) -> bool:
+        """Un audio suelto y un vídeo nunca son el mismo aparato, aunque la carpeta les dé el mismo nombre."""
+        return a.camara != b.camara or a.tipo != b.tipo
+
     def por_hora(clip: Ficha, candidatas: list[Ficha]) -> list[Ficha]:
         return sorted(candidatas, key=lambda r: (abs((clip.fecha - r.fecha).total_seconds()), _por_rodaje(r)))
 
@@ -171,11 +181,11 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
     sueltos = []
     for hechos, clip in enumerate(por_colocar):
         avisar(hechos, len(por_colocar))
-        if not any(probar(ref, clip) for ref in por_hora(clip, referencias) if ref.camara != clip.camara):
+        if not any(probar(ref, clip) for ref in por_hora(clip, referencias) if otro_aparato(ref, clip)):
             sueltos.append(clip)
     avisar(len(por_colocar), len(por_colocar))
     for clip in sueltos:   # segunda vuelta: contra los clips de las otras cámaras
-        any(probar(otro, clip) for otro in por_hora(clip, por_colocar) if otro.camara != clip.camara)
+        any(probar(otro, clip) for otro in por_hora(clip, por_colocar) if otro_aparato(otro, clip))
 
     # Grupos: clips unidos por encajes seguros, cada uno en su segundo.
     ficha_de = {f.ruta: f for f in referencias + por_colocar}
@@ -215,7 +225,7 @@ def _modo_directo(fichas, comparar: Comparar, avisar) -> Resultado:
         if ruta in grupo_de:
             continue
         if ruta in mudos:
-            fuera.append(Fuera(f, MOTIVO_MUDO, sin_sonido=True))
+            fuera.append(Fuera(f, _motivo_mudo(f), sin_sonido=True))
         elif f.tipo == "audio":
             fuera.append(Fuera(f, MOTIVO_AUDIO_SOLO))
         else:

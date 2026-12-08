@@ -177,14 +177,35 @@ con algo que el usuario puede probar y **vuelve a generar el instalador**.
 | **5. Sonido y ritmo** | Sincronizar por sonido, beats/BPM, secuencias Sincronizado y Multicámara (con el audio de la grabadora). | Un videoclip con su canción y un evento con grabadora. |
 | **6. Voz** | Descarga del modelo, transcripción, glosario, Buscar, Word/TXT. | Una entrevista corta. |
 | **7. Análisis y selects** | Avisos (incluidos borroso/barrido y barrido intencionado), puntuación, secuencia Selects. | Comparar las notas con tu criterio en un proyecto conocido. |
-| **8. Visionado y partes** | Pantalla Visionado, notas buena/mala, hoja Excel (exportar y reimportar), parte de script para cortos y assembly (tomas buenas por escena y plano). | Un parte de script real tuyo. |
-| **9. Texto** | Montaje por texto o por guion, quitar silencios. | Entrevista y reel hablado. |
-| **10. Subtítulos finales** | SRT a partir de la pieza exportada, con el glosario de nombres propios aplicado. | Un reel terminado con nombres propios. |
+| **8. Visionado y partes** | Pantalla Visionado, notas buena/mala, pestaña «Partes y guion» (plantilla, prompt para tu IA, importar y validar), hoja Excel (exportar y reimportar), parte de script para cortos y assembly (tomas buenas por escena y plano). | Un parte de script real tuyo. |
+| **9. Texto** _(versión 2, pendiente)_ | Montaje por texto o por guion, quitar silencios. | Entrevista y reel hablado. |
+| **10. Subtítulos finales** _(versión 2, pendiente)_ | SRT a partir de la pieza exportada, con el glosario de nombres propios aplicado. | Un reel terminado con nombres propios. |
 | **11. Cierre** | Perfiles afinados, repaso de accesibilidad, manual de usuario, instalador final. | Que un compañero lo instale y use sin ayuda. |
 
 Las fases 1 y 2 son las importantes: resuelven justo lo que la v1 nunca tuvo. "Sonido y
 ritmo" va en la 5 porque videoclips y eventos son el trabajo más frecuente. De la 6 en
 adelante el orden se puede cambiar según lo que más urja.
+
+### Reorganización (el autor, 2026-12-08): acabar la app ya
+**Imprescindible para la versión 1** (se encadenan sin pedir visto bueno de cada plan; cada
+plan se escribe aquí abajo y las decisiones van a `docs/ESTADO.md` con su porqué):
+1. **Fase 5** — terminar: Tarea 12 (material real en `C:\prueba\brutos-reales\`, solo
+   lectura) y Tarea 13 (cierre).
+2. **Fase 6** — transcripción (voz).
+3. **Fase 7** — análisis y selects.
+4. **Fase 8** — visionado, **pestaña «Partes y guion»** (plantilla Excel/CSV, botón «Copiar
+   prompt para tu IA», importar y validar la tabla) y assembly del corto. La app no usa
+   ninguna IA por dentro: el prompt solo se copia.
+5. **Fase 11** — instalador final (perfiles afinados, repaso de accesibilidad, manual).
+
+Cada fase cierra con revisión independiente (skill `requesting-code-review`, subagente que
+no escribió el código), arreglos con su test, ESTADO.md, commit y push.
+Solo se para por: pruebas en Premiere (lista con pasos exactos), un bloqueo tras varios
+intentos razonables, o una decisión que no se pueda deshacer.
+
+**Pendiente para una versión 2** (no se hacen ahora):
+- **Fase 9** — montaje por texto o por guion y quitar silencios.
+- **Fase 10** — subtítulos .srt de la pieza final con glosario.
 
 ## 6. Qué mejora respecto a la v1
 
@@ -1698,3 +1719,126 @@ devuelve además la línea de «qué hará» de cada paso.
   `medios-camaras` (sincronía por sonido, 4 canales, deriva).
 - [ ] `docs/ESTADO.md` → comprobar que no se sube ninguna clave ni material → commit → push
   → «Fase terminada: puedes hacer /clear».
+
+---
+
+# Fase 6 — Voz (transcripción): plan detallado
+
+> **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea.
+> Escrito el 2026-12-08 sin parada de visto bueno (el autor pidió encadenar las fases
+> imprescindibles). Base: skill `transcripcion` y la v1 (`app/media/voz.py`,
+> `app/core/descargas.py`, `app/core/transcribir.py`), que funcionaban.
+
+**Objetivo:** Preparar tiene un paso «Transcribir» que pasa la voz de cada clip a texto en
+local con faster-whisper; el modelo (y en NVIDIA las DLL de CUDA) se descarga la primera vez.
+Hay un **glosario** de nombres propios que corrige sin volver a transcribir, **Buscar** en
+todo lo dicho (con el timecode del clip), y la transcripción completa en **TXT y Word** en
+`Proyecto\Documentos\`.
+
+**Arquitectura:** `descargas.py` (bajar reanudable con SHA-256), `voz.py` (equipo, modelo,
+motor de Whisper; portado de la v1), `transcripcion.py` (puro: frases, glosario, correcciones,
+buscar, timecodes), `documentos.py` (TXT/DOCX), paso `pasos/transcribir.py`. Resultados en la
+BD (tabla `transcripciones`); lo transcrito no se repite si el archivo no cambia.
+
+**Tecnología:** faster-whisper (ctranslate2), python-docx. Sin hotwords en la primera pasada.
+
+## Restricciones globales
+- Las de las fases anteriores. Ninguna IA en la nube: Whisper corre en el PC.
+- El modelo y CUDA van a `%APPDATA%\AsistenteMontajeV2\modelos` y `\cuda` (nunca al proyecto
+  ni al instalador). Sin internet la primera vez → mensaje claro y los demás pasos siguen.
+- Determinista: `temperature=0`, `beam_size=5`, `condition_on_previous_text=False`, VAD
+  (500 ms / 200 ms), bucles (compresión > 2,4) se repiten solo en su trozo con
+  `repetition_penalty=1.1`; se quitan frases inventadas («amara org», «subtítulos por»…).
+- Modelo: NVIDIA → `large-v3` float16; CPU → `medium` int8 si ≥15 GB y ≥8 núcleos, si no
+  `small`. Si CUDA falla → CPU y aviso.
+- Tests sin modelo real: `MotorFalso`. Marcador `voz_real` (no corre por defecto).
+
+## Decisiones (tomadas sin el autor, apuntadas en ESTADO.md)
+1. **Encendido de serie** en entrevista, cortometraje y reel; apagado en videoclip y evento
+   (casi todo es música/ambiente). Idioma «Español» de serie; «Automático» y valenciano.
+2. **Qué se transcribe:** vídeos y audios sueltos de más de 2 s con sonido; si hay grabadora
+   sincronizada con una cámara, se transcriben los dos (el del vídeo sirve para buscar).
+3. **Glosario por proyecto** (BD, `datos.glosario`), un término por línea. Al cambiarlo se
+   aplica al momento sin Whisper (corrección por parecido de la v1) y se deshace lo de los
+   términos quitados. El repaso con Whisper de frases dudosas se hace en el siguiente
+   «Empezar» (necesita el modelo).
+4. **Documentos:** `Documentos\Transcripción — <proyecto>.txt` (UTF-8 con BOM) y `.docx`,
+   clips en orden de rodaje, `[TC] texto` con el timecode del clip. Se reescriben solo si
+   cambia el contenido.
+5. Sin .srt por clip (decidido en el plan general).
+
+## Esquema (`VERSION_ESQUEMA = 4`)
+`transcripciones(clip TEXT PRIMARY KEY /*relativa*/, huella TEXT, firma TEXT /*JSON modelo,
+idioma, version*/, glosario TEXT /*JSON*/, resultado TEXT /*JSON frases*/, correcciones TEXT
+/*JSON*/)`.
+
+## Review Focus
+1. Sin internet la primera vez → error claro en el paso, los demás pasos siguen (T2, T5).
+2. Clip sin voz o mudo → «(sin voz)», nunca frases inventadas (T3, T4).
+3. Cambiar el glosario dos veces (añadir y quitar) deja el texto como estaba (T4).
+4. Cancelar a mitad de un clip largo → no queda nada a medias en la BD ni temporales (T5).
+5. Buscar con tildes/mayúsculas distintas encuentra («jose» → «José») (T4).
+
+### Tarea 1: Descargas
+**Archivos:** `descargas.py`, `tests/test_descargas.py`. Portado de la v1 con `ctx` en vez de
+`Cancelacion`. **Produce:** `Archivo(url, destino, tamano=0, sha256="")`, `ErrorDescarga`,
+`descargar(ctx, archivo, avance=None) -> Path`, `descargar_varios(ctx, archivos, avance)`,
+`extraer(zip_, destino, filtro) -> list[Path]`, `leer_json(url)`.
+- [ ] Tests con servidor HTTP local (`http.server` en hilo): `test_descarga_y_huella`,
+  `test_reanuda_con_range`, `test_huella_mala_borra_y_avisa`, `test_sin_conexion_mensaje_claro`,
+  `test_cancelar_deja_parte`. Rojo → verde. Commit.
+
+### Tarea 2: Voz (equipo, modelo y motor)
+**Archivos:** `voz.py`, `tests/test_voz.py`. Portado de la v1. **Produce:** `MODELOS`,
+`modelo_recomendado(gpu, memoria, nucleos) -> str`, `hay_nvidia()`, `modelo_listo(nombre)`,
+`descargar_modelo(ctx, nombre, avance)`, `descargar_cuda(ctx, avance)`, `leer_audio(ctx, ffmpeg,
+ficha) -> np.ndarray` (16 kHz mono f32, primera pista no `apac`), `Palabra`, `Frase`,
+`Resultado`, `es_inventada`, `repetitiva`, `Motor(nombre, gpu)` con `transcribir(ctx, audio,
+idioma, avance)` y `repasar(...)`, `puede_tener`, `injertar`, `normalizar`.
+- [ ] Tests: `test_modelo_recomendado_tabla`, `test_inventadas`, `test_repetitiva`,
+  `test_injertar_solo_el_termino`, `test_leer_audio_de_clip_generado`,
+  `test_resultado_ida_y_vuelta_json`. Rojo → verde. Commit.
+
+### Tarea 3: Transcripción (puro)
+**Archivos:** `transcripcion.py`, `tests/test_transcripcion.py`. **Produce:**
+`Correccion(original, corregida, inicio, origen)`, `Transcripcion(resultado, glosario,
+correcciones)`, `leer_glosario(texto) -> list[str]`, `decidir(escrito, termino) -> bool`,
+`corregir(frases, glosario) -> list[Correccion]`, `aplicar_glosario(t, glosario) -> int`
+(nuevos se corrigen, quitados se deshacen), `buscar(transcripciones: dict[clave, (Transcripcion,
+inicio_tc_s, fps)], consulta) -> list[Coincidencia]`, `tc_de(segundos, tc_inicio, fps) -> str`.
+- [ ] Tests: `test_decidir_tabla` (tildes sí; <5 letras no; prefijo no; «barata»/«burrata» no),
+  `test_glosario_añadir_y_quitar_vuelve_al_original`, `test_buscar_sin_tildes_ni_mayusculas`,
+  `test_buscar_palabra_entera`, `test_tc_con_timecode_del_clip`. Rojo → verde. Commit.
+
+### Tarea 4: Documentos TXT y Word
+**Archivos:** `documentos.py`, `tests/test_documentos.py`, `pyproject.toml` (python-docx).
+**Produce:** `escribir_transcripcion(proyecto, nombre, filas) -> list[Path]` (filas: clip,
+cámara, fecha, duración, frases con TC; `(sin voz)` si no hay). Solo reescribe si cambia.
+- [ ] Tests: `test_txt_con_bom_y_formato`, `test_docx_se_abre_y_tiene_un_titulo_por_clip`,
+  `test_no_reescribe_si_no_cambia`. Rojo → verde. Commit.
+
+### Tarea 5: Paso «Transcribir», BD y perfiles
+**Archivos:** `bd.py` (v4), `pasos/transcribir.py`, `pasos/__init__.py`, `perfiles.py`,
+`informe.py`, `proyecto.py` (carpeta fija `Documentos`), tests.
+**Produce:** paso `transcribir` antes de `xml`, ajustes `{"idioma": "es", "modelo": "auto"}`;
+descarga del modelo con progreso («Descargando el modelo de voz: 1,2 de 3,1 GB»), luego
+«Transcribiendo 3 de 12: C0003.MP4»; guarda por clip; glosario y repaso; escribe documentos;
+apartado «Transcripción» del informe (clips con voz, sin voz, modelo, CPU/GPU, correcciones).
+`transcripcion_del_proyecto(con, proyecto) -> dict` para servidor.
+- [ ] Tests con `MotorFalso`: `test_migracion_v3_a_v4`, `test_transcribe_y_guarda`,
+  `test_segunda_vez_no_repite`, `test_archivo_cambiado_se_repite`, `test_sin_internet_error_y_siguen`,
+  `test_cancelar_sin_restos`, `test_mudo_sin_voz`, `test_documentos_escritos`,
+  `test_original_intacto`. Rojo → verde. Commit.
+
+### Tarea 6: Servidor e interfaz (glosario, buscar, ajustes)
+**Archivos:** `servidor.py`, `web/index.html`, `web/voz.js`, `web/preparar.js`, `web/app.css`,
+tests. **Produce:** `GET/POST /api/proyectos/glosario` (guardar aplica al momento y devuelve
+cuántas correcciones), `GET /api/proyectos/buscar?q=` (clip, TC, frase), ajustes del paso en
+Preparar (idioma; modelo «Automático / Large v3 / Medium / Small»), vista «Transcripción» con
+glosario (área de texto + Guardar) y Buscar (resultados en lista, `aria-live`).
+- [ ] Tests de servidor y de interfaz (teclado), `hallmark audit` sin FAIL. Commit.
+
+### Tarea 7: Prueba real y cierre
+- [ ] Transcribir `3_entrevista` del material real (GPU) y medir tiempo; revisar a ojo 10 frases.
+- [ ] Instalador 0.6.0 con faster-whisper y ctranslate2 dentro (`--comprobar` carga ctranslate2).
+- [ ] Revisión independiente (requesting-code-review) y arreglos con test; ESTADO.md; commit; push.

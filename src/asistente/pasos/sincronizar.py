@@ -178,7 +178,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     datos["escuchados"], datos["reutilizados"] = sonidos.escuchados, reutilizados
     for x in r.fuera:
         if x.sin_sonido:
-            ctx.incidencia(f"«{x.ficha.ruta.name}»: no tiene sonido para comparar; no se ha sincronizado.")
+            ctx.incidencia(f"«{x.ficha.ruta.name}»: {x.motivo[:1].lower()}{x.motivo[1:]} No se ha sincronizado.")
     # Los que no se han colocado no van a «Cosas a revisar»: tienen su propio apartado (pantalla e informe).
     videos = [f for f in entorno.fichas if f.tipo == "video" and f.fps]
     _avisos_de_deriva(ctx, r, _formato_mayoritario(videos).fps)

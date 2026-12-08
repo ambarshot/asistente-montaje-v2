@@ -220,3 +220,25 @@ def test_sin_encaje_con_la_cancion_tambien_lleva_candidato():
     (fuera,) = r.fuera
     assert fuera.candidato.inicio == 60 and fuera.referencia.ruta.name == "tema.wav"
     assert "T1.MP4" not in colocadas(r)
+
+
+def test_grabadora_y_camara_en_la_misma_carpeta_si_se_comparan():
+    """Material real (Fase 5 T12): sin marca en los metadatos, la «cámara» es el nombre de la carpeta, y la
+    grabadora y la cámara pueden llamarse igual. Un audio suelto y un vídeo nunca son el mismo aparato."""
+    m = mundo(("ZOOM0001.WAV", "Rodaje", 0, 120, "audio"), ("C0001.MP4", "Rodaje", 10, 30))
+    r = sincronizar_fichas(m.fichas, None, m.comparar)
+    assert ("ZOOM0001.WAV", "C0001.MP4") in m.llamadas
+    assert colocadas(r) == {"ZOOM0001.WAV": (0, 0.0), "C0001.MP4": (0, 10.0)}
+
+
+def test_clip_demasiado_corto_lo_dice():
+    """Material real (Fase 5 T12): 8 tomas de 1–3 s salían como «no tiene sonido», y sí tenían."""
+    m = mundo(("tema.wav", "Música", 0, 200, "audio"), ("T1.MP4", "A", 5, 2.4), ("T2.MP4", "A", 9, 10),
+              mudos=("T1.MP4", "T2.MP4"))
+    r = sincronizar_fichas(m.fichas, m.fichas[0].ruta, m.comparar)
+    motivos = {x.ficha.ruta.name: x.motivo for x in r.fuera}
+    assert motivos["T1.MP4"].startswith("Dura menos de 3 s") and motivos["T2.MP4"] == "No tiene sonido para comparar."
+    m = mundo(("ZOOM.WAV", "Zoom", 0, 200, "audio"), ("C1.MP4", "A", 5, 2.4), mudos=("C1.MP4",))
+    r = sincronizar_fichas(m.fichas, None, m.comparar)
+    assert r.fuera[-1].motivo.startswith("Dura menos de 3 s") or any(
+        x.motivo.startswith("Dura menos de 3 s") for x in r.fuera if x.ficha.ruta.name == "C1.MP4")
