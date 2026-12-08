@@ -44,7 +44,7 @@ def test_sonido_sincronizado_debajo_y_camara_muda():
     r = Resultado("directo", [Colocacion(s0, 0, 0.0), Colocacion(v, 0, 2.0)], [], 1)   # el vídeo empieza a los 2 s
     s, _ = secuencia_assembly(CLIPS, {v.ruta: info("3", "24", "1", "buena", s0.ruta)}, F25, r)
     camara, sonido = s.todas_las_pistas()
-    assert camara.audio_activo is False and sonido.audio_activo is True
+    assert camara.items[0].audio_activo is False and sonido.audio_activo is True
     i = sonido.items[0]
     assert (i.clip.nombre, i.inicio, i.entrada, i.salida) == ("080101-002.wav", 0, 50, 750)   # el WAV se acaba 2 s antes que el vídeo
 
@@ -63,3 +63,41 @@ def test_xml_con_assembly_y_notas(tmp_path):
     texto = xml.read_text(encoding="utf-8")
     assert "<name>Assembly</name>" in texto and "Esc 3 · Pl 24 · T 2" in texto
     assert "Mala (parte)" in texto and "Buena (parte)" in texto
+
+
+def test_toma_buena_sin_wav_conserva_el_audio_de_camara():
+    """Solo se silencia la cámara de las tomas que tienen su WAV debajo; las demás suenan."""
+    import xml.etree.ElementTree as ET
+    from asistente.fcpxml import escribir_fcpxml
+    from asistente.montaje import Proyecto
+    from asistente.xmeml import escribir_xmeml
+    v0, v1, s0 = VIDEOS[0], VIDEOS[1], SONIDOS[0]
+    r = Resultado("directo", [Colocacion(s0, 0, 0.0), Colocacion(v0, 0, 2.0)], [], 1)
+    tomas = {v0.ruta: info("3", "24", "1", "buena", s0.ruta), v1.ruta: info("3", "25", "1", "buena")}
+    s, _ = secuencia_assembly(CLIPS, tomas, F25, r)
+    camara = s.todas_las_pistas()[0]
+    assert [i.audio_activo is not False for i in camara.items] == [False, True]
+    p = Proyecto("P", [], [s])
+    xml = ET.fromstring(escribir_xmeml(p))
+    audio = [(c.findtext("name"), c.findtext("enabled")) for c in xml.iter("clipitem")
+             if c.findtext("name", "").endswith(".MP4") and c.find("sourcetrack/mediatype") is not None
+             and c.findtext("sourcetrack/mediatype") == "audio"]
+    assert ("C0341.MP4", "FALSE") in audio and ("C0342.MP4", "TRUE") in audio
+    fcp = ET.fromstring(escribir_fcpxml(p))
+    mudos = {c.get("name") for c in fcp.iter("asset-clip") if c.find("adjust-volume") is not None}
+    assert mudos == {"C0341.MP4"}
+
+
+def test_avisos_del_assembly_llegan_al_informe(tmp_path):
+    """«Todas las tomas son malas» y «no hay Assembly» no se pueden perder por el camino."""
+    from asistente.crear_xml import xml_de_fichas
+    from asistente.notas import InfoClip
+    avisos: list[str] = []
+    notas = {VIDEOS[0].ruta: InfoClip("3", "24", "1", nota_parte="buena"),
+             VIDEOS[6].ruta: InfoClip("3", "26", "1", nota_parte="mala")}
+    xml_de_fichas(VIDEOS + SONIDOS, "Faro", tmp_path, notas=notas, avisos=avisos)
+    assert any("plano 26" in a and "malas" in a for a in avisos)
+    avisos.clear()
+    xml_de_fichas(VIDEOS, "Faro", tmp_path / "b", notas={VIDEOS[6].ruta: InfoClip("3", "26", "1", nota_parte="mala")},
+                  avisos=avisos)
+    assert any("Assembly" in a for a in avisos)

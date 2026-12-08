@@ -62,8 +62,7 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
     if not elegidas:
         return None, avisos
     colocadas = _desfases(sincronia)
-    hay_sonido = any(t.sonido in clips and t.sonido in colocadas and r in colocadas for r, t, _ in elegidas)
-    imagen, sonido = Pista("Cámara", [], audio_activo=not hay_sonido), Pista("Sonido", [])
+    imagen, sonido = Pista("Cámara", []), Pista("Sonido", [])
     inicio = 0
     for ruta, t, sin_buena in elegidas:
         clip = clips[ruta]
@@ -72,7 +71,8 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
         if sin_buena:
             marcadores.append(Marcador("Sin toma buena en el parte", "Es la última toma que no está marcada como "
                                        "mala.", color="rojo"))
-        imagen.items.append(Item(clip, inicio, 0, largo, marcadores))
+        camara = Item(clip, inicio, 0, largo, marcadores)
+        imagen.items.append(camara)
         if t.sonido in clips and t.sonido in colocadas and ruta in colocadas:
             (grupo_v, en_v), (grupo_s, en_s) = colocadas[ruta], colocadas[t.sonido]
             if grupo_v == grupo_s:
@@ -84,6 +84,7 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
                 salida = min(largo_audio, entrada + largo - max(0, -desfase))
                 if salida > entrada:
                     sonido.items.append(Item(audio, desde, entrada, salida))
+                    camara.audio_activo = False          # con su WAV debajo, la cámara no suena
         inicio += largo
     pistas = [imagen] + ([sonido] if sonido.items else [])
     s = Secuencia(ID_ASSEMBLY, "Assembly", fps, formato.ancho, formato.alto, pistas=pistas)

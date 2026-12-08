@@ -60,7 +60,9 @@ def test_ninguna_fila_casa():
 
 def test_clips_que_no_salen_en_el_parte():
     c = cruzar([fila(2, "C0341")], VIDEOS)
-    assert any("C0347.MP4" in a.texto and "no aparece" in a.texto for a in c.avisos)
+    assert any("6 clips no aparecen en el parte" in a.texto for a in c.avisos)     # muchos: resumidos
+    c = cruzar([fila(2, "C0341"), fila(3, "C0342"), fila(4, "C0343")], VIDEOS)
+    assert any(a.texto == "C0347.MP4 no aparece en el parte." for a in c.avisos)   # pocos: uno a uno
 
 
 def test_numero_de_sonido_ambiguo_prefiere_el_sincronizado():
@@ -70,3 +72,24 @@ def test_numero_de_sonido_ambiguo_prefiere_el_sincronizado():
     assert c.emparejadas[0].sonido.ruta.name == "080101-003.wav"
     c = cruzar([fila(2, "C0342", "Mono 03")], VIDEOS + SONIDOS + [otro])
     assert c.emparejadas[0].sonido is None and any("varios" in a.texto for a in c.avisos)
+
+
+# --- Revisión independiente de la Fase 8 ---
+def test_numero_no_casa_con_otro_prefijo():
+    c = cruzar([fila(2, "C0012")], [ficha("IMG_0012.MOV")])
+    assert not c.emparejadas
+
+
+def test_dos_filas_del_mismo_clip_se_avisan():
+    a, b = fila(2, "C0341", toma="1"), fila(3, "C341", toma="2", valoracion="mala")
+    c = cruzar([a, b], VIDEOS)
+    assert [e.fila.numero for e in c.emparejadas] == [3]
+    assert any("2 y 3" in x.texto and "C0341" in x.texto for x in c.avisos)
+
+
+def test_clip_repetido_en_dos_camaras_sin_camara_es_ambiguo():
+    import dataclasses
+    a = ficha("C0001.MP4")
+    b = dataclasses.replace(a, ruta=Path("C:/corto/CamB/C0001.MP4"), camara="B")
+    c = cruzar([fila(2, "C0001")], [a, b])
+    assert not c.emparejadas and any("C0001" in x.texto and "cámara" in x.texto for x in c.avisos)

@@ -43,6 +43,7 @@ class Item:
     entrada: int
     salida: int
     marcadores: list[Marcador] = field(default_factory=list)
+    audio_activo: bool | None = None   # None: lo que diga su pista; False: su audio está pero no suena
 
 
 @dataclass

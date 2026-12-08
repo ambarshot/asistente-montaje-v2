@@ -51,7 +51,9 @@
     const formato = evento.currentTarget.dataset.plantilla;
     const r = await api("POST", "/api/partes/plantilla", { formato });
     if (!r.ok) { fallo(r, "No he podido crear la plantilla."); return; }
-    $("partes-copiado").textContent = `Plantilla guardada en ${r.datos.ruta}. He abierto su carpeta.`;
+    $("partes-copiado").textContent = r.datos.ya_estaba
+      ? `La plantilla ya estaba en ${r.datos.ruta}: la he dejado como estaba (por si ya la has rellenado). He abierto su carpeta.`
+      : `Plantilla guardada en ${r.datos.ruta}. He abierto su carpeta.`;
   }
 
   async function elegirTabla() {
@@ -82,7 +84,13 @@
       return tr;
     }));
     $("parte-tabla").hidden = d.emparejadas.length === 0;
-    $("parte-usar").hidden = d.graves || d.emparejadas.length === 0;
+    const usable = !d.graves && d.emparejadas.length > 0;
+    $("parte-usar").hidden = !usable;
+    const otro = usable && d.de_otro_parte > 0;
+    $("parte-sustituir").hidden = $("parte-otro").hidden = !otro;
+    $("parte-otro").textContent = otro
+      ? `${formatoNumero.format(d.de_otro_parte)} clips tienen datos de otro parte (otra jornada). Con «Usar este parte» se quedan; con «Sustituir el parte anterior» se borran (tus notas de Visionado se quedan siempre).`
+      : "";
     $("parte-estado").textContent = "";
     $("parte-revision").hidden = false;
     $("parte-revision-titulo").focus();
@@ -99,12 +107,13 @@
     pintarRevision(r.datos);
   }
 
-  async function usar() {
+  async function usar(evento) {
     if (!estado.revisada) return;
-    const boton = $("parte-usar");
+    const boton = evento.currentTarget;
+    const sustituir = boton.id === "parte-sustituir";
     boton.disabled = true;
     try {
-      const r = await api("POST", "/api/partes/usar", { ruta: estado.revisada });
+      const r = await api("POST", "/api/partes/usar", { ruta: estado.revisada, sustituir });
       if (!r.ok) { fallo(r, "No he podido usar el parte."); return; }
       $("parte-estado").textContent = r.datos.guardadas
         ? `Hecho: ${formatoNumero.format(r.datos.guardadas)} clips con su escena, plano, toma y nota. Tus notas de Visionado se respetan. Pulsa Empezar en Preparar para crear el «Assembly».`
@@ -166,7 +175,7 @@
   async function exportarHoja() {
     const r = await api("POST", "/api/visionado/hoja");
     if (!r.ok) { fallo(r, "No he podido crear la hoja."); return; }
-    $("visionado-estado").textContent = `Hoja guardada en ${r.datos.ruta}. Rellena «Mi nota» y «Comentario», guárdala y pulsa «Traer las notas de Excel…».`;
+    $("visionado-estado").textContent = `Hoja guardada en ${r.datos.ruta} (he abierto su carpeta). Rellena «Mi nota» y «Comentario», guárdala y pulsa «Traer las notas de Excel…».`;
   }
 
   async function importarHoja() {
@@ -189,6 +198,7 @@
   $("parte-elegir").addEventListener("click", elegirTabla);
   $("form-parte").addEventListener("submit", revisar);
   $("parte-usar").addEventListener("click", usar);
+  $("parte-sustituir").addEventListener("click", usar);
   $("hoja-exportar").addEventListener("click", exportarHoja);
   $("hoja-importar").addEventListener("click", importarHoja);
   $("form-visionado").addEventListener("submit", (e) => e.preventDefault());

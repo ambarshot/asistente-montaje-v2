@@ -46,11 +46,19 @@ def _ruta(texto: str, proyecto: Path) -> Path:
     return ruta if ruta.is_absolute() else Path(proyecto) / ruta
 
 
-def guardar_parte(con, proyecto: Path, cruce) -> int:
-    """Sustituye lo del parte anterior (las filas que ya no están desaparecen); lo tuyo se queda."""
+def clips_con_parte(con, proyecto: Path) -> set[Path]:
+    """Los clips que ya tienen datos de un parte."""
+    return {_ruta(f["clip"], proyecto) for f in con.execute(
+        "SELECT clip FROM notas WHERE escena<>'' OR plano<>'' OR toma<>'' OR nota_parte<>'' OR notas_parte<>''")}
+
+
+def guardar_parte(con, proyecto: Path, cruce, sustituir: bool = False) -> int:
+    """Añade lo del parte (un parte por jornada: los clips de otras jornadas se quedan como estaban). Con
+    `sustituir`, lo del parte anterior se borra entero. Lo tuyo (nota y comentario) se queda siempre."""
     with con:
-        con.execute("UPDATE notas SET escena='', plano='', toma='', sonido='', nota_parte='', imagen='', audio='', "
-                    "notas_parte='', dudoso=''")
+        if sustituir:
+            con.execute("UPDATE notas SET escena='', plano='', toma='', sonido='', nota_parte='', imagen='', "
+                        "audio='', notas_parte='', dudoso=''")
         for e in cruce.emparejadas:
             f = e.fila
             datos = (f.escena, f.plano, f.toma, clave(e.sonido.ruta, proyecto) if e.sonido else "", f.valoracion,
@@ -91,4 +99,4 @@ def notas_efectivas(con, proyecto: Path) -> dict[Path, str]:
     return {ruta: i.nota for ruta, i in info_parte(con, proyecto).items() if i.nota}
 
 
-__all__ = ["InfoClip", "NOTAS_VALIDAS", "marcar_nota", "guardar_parte", "poner_nota", "info_parte", "notas_efectivas"]
+__all__ = ["InfoClip", "clips_con_parte", "NOTAS_VALIDAS", "marcar_nota", "guardar_parte", "poner_nota", "info_parte", "notas_efectivas"]

@@ -357,7 +357,8 @@ class _Escritor:
                     self.contador_items += 1
                     numero = primera_a[n] + canal + 1
                     a = self._clipitem(pistas_a[n][canal][0], s, item, f"clipitem-{self.contador_items}",
-                                       activo=pista.audio_activo, premiereChannelType=tipo)
+                                       activo=pista.audio_activo if item.audio_activo is None else item.audio_activo,
+                                       premiereChannelType=tipo)
                     _pista_origen(a, canal + 1)
                     miembros.append((a, "audio", numero, siguiente("audio", numero)))
                 if miembros:

@@ -86,3 +86,102 @@ def test_plantillas_y_prompt(tmp_path):
     assert leer_tabla(tmp_path / "p.csv") and leer_tabla(tmp_path / "p.xlsx")
     for palabra in [";".join(COLUMNAS), "dudoso", "No inventes", "jornada", "↓"]:
         assert palabra in PROMPT
+
+
+# --- Revisión independiente de la Fase 8: tablas como las que devuelve una IA o Excel ---
+import openpyxl  # noqa: E402
+from pathlib import Path  # noqa: E402
+from asistente.cruce_parte import cruzar  # noqa: E402
+from test_cruce_parte import SONIDOS, VIDEOS, ficha  # noqa: E402
+
+
+def test_csv_excel_espanol_cp1252(tmp_path):
+    p = tmp_path / "parte.csv"
+    p.write_bytes("Escena;Plano;Toma;Cámara;Clip;Valoración\n3;24;1;A;C0341;buena\n".encode("cp1252"))
+    f = leer_tabla(p)[0]
+    assert f.valoracion == "buena" and f.camara == "A"
+
+
+def test_cabecera_n_clip(tmp_path):
+    p = tmp_path / "parte.csv"
+    p.write_text("Escena;Nº plano;Nº toma;Nº clip;Valoración\n3;24;1;C0341;buena\n", encoding="utf-8")
+    f = leer_tabla(p)[0]
+    assert f.clip == "C0341" and f.plano == "24"
+
+
+def test_titulo_antes_de_cabecera_xlsx(tmp_path):
+    p = tmp_path / "parte.xlsx"
+    wb = openpyxl.Workbook(); ws = wb.active
+    ws.append(["Parte de script - Faro"]); ws.append([])
+    ws.append(["escena", "plano", "toma", "clip", "valoracion"]); ws.append([3, 24, 1, "C0341", "buena"])
+    wb.save(p)
+    filas = leer_tabla(p)
+    assert filas and filas[0].clip == "C0341"
+
+
+def test_fence_markdown(tmp_path):
+    p = tmp_path / "parte.csv"
+    p.write_text("```csv\nescena;plano;toma;clip;valoracion\n3;24;1;C0341;buena\n```\n", encoding="utf-8")
+    filas = leer_tabla(p)
+    assert filas and filas[0].clip == "C0341"
+
+
+def test_celdas_combinadas_xlsx(tmp_path):
+    p = tmp_path / "parte.xlsx"
+    wb = openpyxl.Workbook(); ws = wb.active
+    ws.append(["escena", "plano", "toma", "clip", "valoracion"])
+    ws.append([3, 24, 1, "C0341", "mala"]); ws.append([None, None, 2, "C0342", "buena"])
+    ws.merge_cells("A2:A3"); ws.merge_cells("B2:B3")
+    wb.save(p)
+    filas = leer_tabla(p)
+    assert filas[1].escena == "3" and filas[1].plano == "24"
+
+
+def test_columna_audio_con_nombre_de_archivo(tmp_path):
+    p = tmp_path / "parte.csv"
+    p.write_text("Escena;Plano;Toma;Video;Audio;Valoración\n3;24;1;C0341;MONO-080101-002;buena\n", encoding="utf-8")
+    f = leer_tabla(p)[0]
+    assert f.sonido
+
+
+def test_numeros_csv_24_0(tmp_path):
+    p = tmp_path / "parte.csv"
+    p.write_text("escena;plano;toma;clip;valoracion\n3.0;24.0;1.0;C0341;buena\n", encoding="utf-8")
+    f = leer_tabla(p)[0]
+    assert f.plano == "24"
+
+
+def test_fecha_y_tc_excel(tmp_path):
+    import datetime
+    p = tmp_path / "parte.xlsx"
+    wb = openpyxl.Workbook(); ws = wb.active
+    ws.append(["fecha", "escena", "plano", "toma", "tc", "valoracion"])
+    ws.append([datetime.datetime(2026, 4, 22), 3, 24, 1, datetime.time(10, 3, 0), "buena"])
+    wb.save(p)
+    f = leer_tabla(p)[0]
+    c = cruzar([f], VIDEOS + SONIDOS)
+    assert c.emparejadas
+
+
+def test_tc_de_otra_jornada_casa(tmp_path):
+    from asistente.parte import Fila
+    # fila de otra jornada (otro día) con tc de hora del día que cae dentro de C0343 de este proyecto
+    f = Fila(numero=2, jornada="2", fecha="23/04/2026", escena="9", plano="1", toma="1", tc="10:03:10:00", valoracion="buena")
+    c = cruzar([f], VIDEOS + SONIDOS)
+    assert not c.emparejadas
+
+
+def test_dos_camaras_mismo_nombre():
+    from asistente.parte import Fila
+    from dataclasses import replace
+    a = ficha("C0001.MP4"); b = replace(ficha("C0001.MP4"), ruta=Path("C:/corto/CamB/C0001.MP4"), camara="B")
+    f = Fila(numero=2, camara="B", clip="C0001", escena="1", plano="1", toma="1", valoracion="buena")
+    c = cruzar([f], [a, b])
+    assert c.emparejadas[0].video.ruta == b.ruta
+
+
+def test_sonido_de_otro_dia_casa_por_ultimo_numero():
+    from asistente.parte import Fila
+    f = Fila(numero=2, clip="C0341", sonido="MONO-080102-002", valoracion="buena")
+    c = cruzar([f], VIDEOS + SONIDOS)
+    assert c.emparejadas[0].sonido is None

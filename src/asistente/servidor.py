@@ -27,9 +27,9 @@ from asistente.pasos import PASOS
 from asistente.pasos import transcribir as voz_proyecto
 from asistente.transcripcion import buscar as buscar_en_transcripciones, leer_glosario
 from asistente.derivados import clave as clave_de_ruta
-from asistente.notas import NOTAS_VALIDAS, poner_nota
+from asistente.notas import NOTAS_VALIDAS, clips_con_parte, poner_nota
 from asistente.plantilla_parte import PROMPT, plantilla_csv, plantilla_xlsx
-from asistente.visionado import escribir_hoja, filas_visionado, importar_hoja, revisar_parte, sincronizados, usar_parte
+from asistente.visionado import exportar_hoja, filas_visionado, importar_hoja, revisar_parte, sincronizados, usar_parte
 from asistente.perfiles import pasos_del_proyecto
 from asistente.preparar import codificador_previsto, preparar
 from asistente.rutas import buscar_herramienta
@@ -107,6 +107,7 @@ class PeticionAbrir(BaseModel):
 
 class PeticionTabla(BaseModel):
     ruta: str = ""
+    sustituir: bool = False
 
 
 class PeticionFormato(BaseModel):
@@ -347,9 +348,14 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         if peticion.formato not in ("xlsx", "csv"):
             raise ErrorParaUsuario("Formato desconocido.", peticion.formato)
         ruta = _documentos(proyecto) / f"Plantilla del parte de script.{peticion.formato}"
-        (plantilla_xlsx if peticion.formato == "xlsx" else plantilla_csv)(ruta)
+        ya_estaba = ruta.exists()          # quizá ya la has rellenado: nunca se pisa
+        if not ya_estaba:
+            try:
+                (plantilla_xlsx if peticion.formato == "xlsx" else plantilla_csv)(ruta)
+            except PermissionError as error:
+                raise ErrorParaUsuario("Cierra la plantilla en Excel y vuelve a pulsar el botón.") from error
         abrir_en_explorador(ruta.parent)
-        return {"ruta": str(ruta)}
+        return {"ruta": str(ruta), "ya_estaba": ya_estaba}
 
     @app.post("/api/partes/revisar", dependencies=[Depends(exigir_clave)])
     def revisar_tabla(peticion: PeticionTabla = PeticionTabla()):
@@ -358,7 +364,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         con = bd.abrir_bd(proyecto)
         try:
             fichas, _ = _fichas_del_proyecto(con, proyecto)
-            r = revisar_parte(ruta, fichas, sincronizados(con, proyecto))
+            r = revisar_parte(ruta, fichas, sincronizados(con, proyecto), clips_con_parte(con, proyecto))
         finally:
             con.close()
         r.pop("_cruce", None)
@@ -373,7 +379,9 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         con = bd.abrir_bd(proyecto)
         try:
             fichas, _ = _fichas_del_proyecto(con, proyecto)
-            return usar_parte(con, proyecto, ruta, fichas, sincronizados(con, proyecto))
+            r = usar_parte(con, proyecto, ruta, fichas, sincronizados(con, proyecto), peticion.sustituir)
+            r.pop("_cruce", None)
+            return r
         finally:
             con.close()
 
@@ -404,16 +412,12 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
             con.close()
 
     @app.post("/api/visionado/hoja", dependencies=[Depends(exigir_clave)])
-    def exportar_hoja():
+    def crear_hoja_visionado():
         proyecto = proyecto_abierto()
         con = bd.abrir_bd(proyecto)
         try:
             fichas, _ = _fichas_del_proyecto(con, proyecto)
-            nombre = bd.leer_dato(con, "nombre") or proyecto.name
-            ruta = escribir_hoja(_documentos(proyecto) / f"Hoja de visionado — {nombre}.xlsx",
-                                 filas_visionado(con, proyecto, fichas))
-        except PermissionError:
-            raise ErrorParaUsuario("Cierra la hoja de visionado en Excel y vuelve a pulsar el botón.")
+            ruta = exportar_hoja(con, proyecto, fichas)
         finally:
             con.close()
         abrir_en_explorador(ruta.parent)

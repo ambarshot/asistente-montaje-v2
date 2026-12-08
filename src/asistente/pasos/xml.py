@@ -34,14 +34,19 @@ def ejecutar(ctx, entorno, ajustes: dict):
     ctx.progreso(0, 1, "Escribiendo el XML…")
     entorno.avance(0, 1)
     stringouts = tuple(s for s in STRINGOUTS if ajustes.get(s, True))
+    avisos: list[str] = []
     xml, fcpxml, cuantos = xml_de_fichas(entorno.fichas, entorno.nombre, destino, entorno.carpetas,
                                          entorno.bins_vacios, stringouts=stringouts, etiqueta=ETIQUETA_PREPARADO,
                                          sobrescribir=True, sincronia=sincronia, beats=entorno.beats,
                                          compactar=entorno.compactar, cancion=entorno.cancion,
-                                         analisis=entorno.analisis, nota_minima=entorno.nota_minima, notas=notas)
+                                         analisis=entorno.analisis, nota_minima=entorno.nota_minima, notas=notas,
+                                         avisos=avisos)
+    for aviso in avisos:
+        ctx.incidencia(aviso)
     entorno.avance(1, 1)
     return ResultadoPaso(hechos=1, datos={"xml": str(xml), "fcpxml": str(fcpxml), "stringouts": cuantos,
-                                          "secuencia": nombre_de_la_secuencia(sincronia) if sincronia else None})
+                                          "secuencia": nombre_de_la_secuencia(sincronia) if sincronia else None,
+                                          "avisos": avisos})
 
 
 PASO_XML = Paso("xml", "Crear XML",

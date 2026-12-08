@@ -431,7 +431,9 @@
         </table>
         <div class="acciones">
           <button type="button" class="boton boton--primario" id="parte-usar">Usar este parte</button>
+          <button type="button" class="boton boton--secundario" id="parte-sustituir" aria-describedby="parte-otro" hidden>Sustituir el parte anterior</button>
         </div>
+        <p class="nota" id="parte-otro" hidden></p>
         <p id="parte-estado" role="status" aria-live="polite"></p>
       </section>
     </div>
@@ -447,7 +449,7 @@
       </div>
       <p class="entrada" id="visionado-datos">Pon tu nota a cada clip. La tuya manda sobre la del parte. Se usa la próxima vez que pulses Empezar en Preparar (Selects, Assembly y marcadores).</p>
       <div class="acciones">
-        <button type="button" class="boton boton--secundario" id="hoja-exportar">Abrir en Excel</button>
+        <button type="button" class="boton boton--secundario" id="hoja-exportar">Crear hoja para Excel</button>
         <button type="button" class="boton boton--secundario" id="hoja-importar">Traer las notas de Excel…</button>
       </div>
       <p id="visionado-estado" role="status" aria-live="polite"></p>

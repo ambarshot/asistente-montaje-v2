@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-08 (Fases 5 y 6 CERRADAS por Claude; faltan tus pruebas en Premiere. Fase 7 casi terminada; Fase 8 empezada)_
+_Última actualización: 2026-12-08 (Fases 5, 6, 7 y 8 CERRADAS por Claude; faltan tus pruebas en Premiere. Siguiente: Fase 11, instalador final)_
 
 ## Plan reorganizado (el autor, 2026-12-08)
 Versión 1 = Fases 5, 6 (voz), 7 (selects), 8 (visionado, «Partes y guion», assembly) y 11 (instalador
@@ -66,7 +66,7 @@ cancelar mientras carga el modelo puede tardar 1–2 minutos.
   - No hecho (decidido): partir los tramos también por los avisos (mejora, no fallo; para la v2) y mover
     los pesos por tipo de trabajo a `perfiles.py` (no cambia nada para el usuario).
 
-## Fase 8 — Visionado, partes y assembly (hecha; falta la revisión independiente)
+## Fase 8 — Visionado, partes y assembly (terminada, instalador 0.8.0)
 - Pestaña **«Partes y guion»** (desde Preparar): «Copiar prompt para tu IA» (la app no usa IA: solo
   copia el texto), plantilla en Excel o CSV (se guarda en `Documentos` del proyecto y se abre su
   carpeta), y «Revisar la tabla»: enseña qué ha entendido (clip, sonido, escena, plano, toma, nota,
@@ -88,6 +88,27 @@ cancelar mientras carga el modelo puede tardar 1–2 minutos.
   malas; aviso «El parte dice que C0347 tiene el sonido MONO-080101-008 y no está en el material».
   La sincronía por sonido da exactamente las mismas parejas que el parte (C0341→002 … C0346→007).
   Assembly: C0342 + 080101-003.wav y C0346 + 080101-007.wav; el plano 26 queda fuera (solo toma mala).
+
+- **Revisión independiente (2026-12-08): arreglado, cada uno con su test:**
+  1. Importar el parte de otra jornada borraba lo de la anterior. Ahora **se añade**; hay un botón
+     aparte «Sustituir el parte anterior», que dice cuántos clips perderían sus datos.
+  2. Dos filas del mismo clip: se avisa («Las filas 2 y 3 son del mismo clip C0341…») y vale la última.
+  3. Tablas que no se leían: con un título encima de la cabecera, con las líneas ``` de la respuesta de
+     la IA, CSV guardado por Excel en español, «Texto Unicode» (.txt), celdas combinadas (escena o
+     plano), cabeceras «Nº clip / Nº plano», columna «Audio» con el nombre del WAV, «24.0», fechas y
+     timecodes que Excel guarda como fecha u hora.
+  4. Cruce más prudente: el timecode solo busca en clips del mismo día; «C0012» ya no casa con
+     IMG_0012; «080102-002» (otro día) ya no casa con 080101-002; C0001 de dos cámaras usa la columna
+     «camara» y, si no la hay, avisa en vez de elegir uno al azar. Si faltan muchos clips en el parte,
+     un solo aviso resumido.
+  5. Assembly: solo se silencia el sonido de cámara de las tomas con su WAV debajo (antes una toma
+     sin WAV quedaba muda). En Final Cut/DaVinci (FCPXML) el sonido silenciado ahora no suena (también
+     arregla la Multicámara de la Fase 5). Los avisos del Assembly («plano 26: todas malas», «no hay
+     Assembly») llegan al informe.
+  6. No se pisa lo que rellenas: la plantilla, si ya existe, se deja; la hoja de visionado, si la has
+     tocado en Excel, se crea otra al lado («(2)»). Botón renombrado a «Crear hoja para Excel».
+  7. Mensajes claros en vez de errores internos: Excel roto o renombrado, plantilla abierta en Excel.
+     Si al traer la hoja se borran notas tuyas, se avisa. Reimportar el mismo parte no crea copias.
 
 ## Fase 5 — Sonido y ritmo: qué hay (instalador 0.5.0)
 - Pasos nuevos en Preparar: **Sincronizar por sonido** (canción en videoclip; grabadora y cámaras

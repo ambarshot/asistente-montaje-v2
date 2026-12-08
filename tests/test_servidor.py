@@ -412,3 +412,17 @@ def test_api_partes_y_visionado(cliente, rodaje, tmp_path, monkeypatch):
     assert r.status_code == 200 and Path(r.json()["ruta"]).suffix == ".xlsx"
     r = cliente.post("/api/visionado/hoja/importar", json={"ruta": r.json()["ruta"]})
     assert r.status_code == 200 and r.json()["cambiadas"] == 0
+
+
+def test_api_partes_no_pisa_y_errores_claros(cliente, tmp_path, monkeypatch):
+    monkeypatch.setattr(modulo_servidor, "abrir_en_explorador", lambda carpeta: None)
+    _abrir_proyecto(cliente, tmp_path / "a", "cortometraje")
+    ruta = Path(cliente.post("/api/partes/plantilla", json={"formato": "csv"}).json()["ruta"])
+    ruta.write_text("mi parte rellenado", encoding="utf-8")
+    r = cliente.post("/api/partes/plantilla", json={"formato": "csv"}).json()
+    assert r["ya_estaba"] and ruta.read_text(encoding="utf-8") == "mi parte rellenado"
+    roto = tmp_path / "roto.xlsx"
+    roto.write_bytes(b"no es un zip")
+    for direccion in ("/api/partes/revisar", "/api/partes/usar", "/api/visionado/hoja/importar"):
+        r = cliente.post(direccion, json={"ruta": str(roto)})
+        assert r.status_code == 422 and "no es un Excel válido" in r.json()["mensaje"], (direccion, r.text)

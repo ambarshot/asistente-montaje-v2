@@ -120,14 +120,17 @@ class _Escritor:
             audioLayout="stereo", audioRate="48k")
         spine = ET.SubElement(secuencia, "spine")
 
-        def colocar(padre, item, **extra):
+        def colocar(padre, item, activo=True, **extra):
             f = item.clip.ficha
             ref = self._asset(item.clip)
             inicio_origen = self.inicio_asset[f.ruta] + item.entrada * paso
-            return ET.SubElement(padre, "asset-clip", ref=ref, name=item.clip.nombre, **extra,
-                                 offset=_t(item.inicio * paso), start=_t(inicio_origen),
-                                 duration=_t((item.salida - item.entrada) * paso),
-                                 tcFormat="DF" if _drop_del_clip(f) else "NDF")
+            e = ET.SubElement(padre, "asset-clip", ref=ref, name=item.clip.nombre, **extra,
+                              offset=_t(item.inicio * paso), start=_t(inicio_origen),
+                              duration=_t((item.salida - item.entrada) * paso),
+                              tcFormat="DF" if _drop_del_clip(f) else "NDF")
+            if (activo if item.audio_activo is None else item.audio_activo) is False and f.canales_audio:
+                ET.SubElement(e, "adjust-volume", amount="-96dB")    # su sonido está, pero no suena
+            return e
 
         if s.pistas:
             # Varias pistas: un hueco que dura toda la secuencia y cada clip conectado a él en su «lane»
@@ -143,7 +146,7 @@ class _Escritor:
                     abajo -= 1
                     lane = abajo
                 for item in pista.items:
-                    e = colocar(hueco, item, lane=str(lane))
+                    e = colocar(hueco, item, pista.audio_activo, lane=str(lane))
                     for m in item.marcadores:
                         largo = (m.salida - m.entrada) if m.salida > m.entrada else 1
                         self._marcador(e, self.inicio_asset[item.clip.ficha.ruta] + (item.entrada + m.entrada) * paso,

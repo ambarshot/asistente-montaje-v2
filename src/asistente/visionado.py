@@ -3,12 +3,14 @@
 
 import io
 import shutil
+import zipfile
 from pathlib import Path
 
 from asistente.cruce_parte import cruzar
 from asistente.derivados import clave
-from asistente.notas import NOTAS_VALIDAS, guardar_parte, info_parte, poner_nota
-from asistente.parte import leer_tabla, normalizar_valoracion, validar
+from asistente.notas import NOTAS_VALIDAS, clips_con_parte, guardar_parte, info_parte, poner_nota
+from asistente.parte import TablaIlegible, leer_tabla, normalizar_valoracion, validar
+from asistente.trabajos import ErrorParaUsuario
 from asistente.salida import guardar_seguro, ruta_libre
 
 COLUMNAS_HOJA = ["Clip", "Duración", "Cámara", "Escena", "Plano", "Toma", "Nota del parte", "Notas del parte",
@@ -46,8 +48,10 @@ def escribir_hoja(ruta: Path, filas: list[dict]) -> Path:
     hoja.append(COLUMNAS_HOJA)
     for celda in hoja[1]:
         celda.font = Font(bold=True)
+    repetidos = {f["nombre"].lower() for f in filas if sum(g["nombre"].lower() == f["nombre"].lower() for g in filas) > 1}
     for f in filas:
-        hoja.append([f["nombre"], f["duracion"], f["camara"], f["escena"], f["plano"], f["toma"], f["nota_parte"],
+        nombre = f["clip"] if f["nombre"].lower() in repetidos else f["nombre"]   # C0001 de dos cámaras
+        hoja.append([nombre, f["duracion"], f["camara"], f["escena"], f["plano"], f["toma"], f["nota_parte"],
                      f["notas_parte"], f["nota_manual"], f["comentario"]])
     lista = DataValidation(type="list", formula1='"buena,mala,dudosa"', allow_blank=True)
     hoja.add_data_validation(lista)
@@ -65,13 +69,21 @@ def importar_hoja(con, proyecto: Path, fichas: list, ruta: Path) -> dict:
     """Solo lee «Mi nota» y «Comentario», por nombre de clip; lo demás de la hoja se ignora."""
     import openpyxl
 
-    por_nombre = {f.ruta.name.lower(): f for f in fichas if f.tipo == "video"}
+    videos = [f for f in fichas if f.tipo == "video"]
+    por_nombre = {clave(f.ruta, proyecto).lower(): f for f in videos}
+    for f in videos:
+        if sum(g.ruta.name.lower() == f.ruta.name.lower() for g in videos) == 1:
+            por_nombre[f.ruta.name.lower()] = f
     actuales = info_parte(con, proyecto)
-    libro = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
     try:
-        filas = list(libro.worksheets[0].iter_rows(values_only=True))
-    finally:
-        libro.close()
+        libro = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+        try:
+            filas = list(libro.worksheets[0].iter_rows(values_only=True))
+        finally:
+            libro.close()
+    except (zipfile.BadZipFile, KeyError, ValueError, OSError) as error:
+        raise ErrorParaUsuario(f"«{Path(ruta).name}» no es un Excel válido: usa la hoja que crea la app "
+                               "(guardada como .xlsx).", str(ruta)) from error
     if not filas:
         return {"cambiadas": 0, "desconocidos": [], "avisos": ["La hoja está vacía."]}
     cabecera = [str(c or "").strip().lower() for c in filas[0]]
@@ -80,7 +92,7 @@ def importar_hoja(con, proyecto: Path, fichas: list, ruta: Path) -> dict:
     except ValueError:
         return {"cambiadas": 0, "desconocidos": [], "avisos": ["No encuentro las columnas «Clip», «Mi nota» y "
                                                                 "«Comentario». Usa la hoja que exporta la app."]}
-    cambiadas, desconocidos, avisos = 0, [], []
+    cambiadas, desconocidos, avisos, quitadas = 0, [], [], 0
     for numero, fila in enumerate(filas[1:], start=2):
         celda = lambda i: str(fila[i]).strip() if i < len(fila) and fila[i] is not None else ""  # noqa: E731
         nombre = celda(i_clip)
@@ -101,7 +113,37 @@ def importar_hoja(con, proyecto: Path, fichas: list, ruta: Path) -> dict:
         if ahora != (nota, comentario):
             poner_nota(con, proyecto, f.ruta, nota, comentario)
             cambiadas += 1
+            quitadas += bool(ahora[0] and not nota)
+    if quitadas:
+        avisos.append(f"He quitado {quitadas} notas tuyas que en la hoja estaban vacías (vuelven a la del parte). "
+                      "Si no querías, ponlas otra vez en Visionado.")
     return {"cambiadas": cambiadas, "desconocidos": desconocidos, "avisos": avisos}
+
+
+def exportar_hoja(con, proyecto: Path, fichas: list) -> Path:
+    """La hoja de visionado en Documentos. Si la de la última vez se ha tocado en Excel (puede tener notas sin
+    traer), no se pisa: se crea otra al lado."""
+    import json
+    from asistente import bd
+    nombre = bd.leer_dato(con, "nombre") or Path(proyecto).name
+    carpeta = Path(proyecto) / "Documentos"
+    ruta = carpeta / f"Hoja de visionado — {nombre}.xlsx"
+    try:
+        anterior = json.loads(bd.leer_dato(con, "hoja_visionado") or "{}")
+    except ValueError:
+        anterior = {}
+    ultima = Path(anterior.get("ruta", ""))
+    if anterior.get("ruta") and ultima.parent == carpeta and ultima.exists()             and anterior.get("mtime") == ultima.stat().st_mtime_ns:
+        ruta = ultima                                 # la de la última vez, sin tocar: se rehace esa
+    elif ruta.exists() and (anterior.get("ruta") != str(ruta) or anterior.get("mtime") != ruta.stat().st_mtime_ns):
+        ruta = ruta_libre(carpeta, ruta.name)
+    try:
+        carpeta.mkdir(parents=True, exist_ok=True)
+        escribir_hoja(ruta, filas_visionado(con, proyecto, fichas))
+    except PermissionError as error:
+        raise ErrorParaUsuario("Cierra la hoja de visionado en Excel y vuelve a pulsar el botón.") from error
+    bd.poner_dato(con, "hoja_visionado", json.dumps({"ruta": str(ruta), "mtime": ruta.stat().st_mtime_ns}))
+    return ruta
 
 
 def sincronizados(con, proyecto: Path) -> dict:
@@ -114,9 +156,15 @@ def sincronizados(con, proyecto: Path) -> dict:
     return salida
 
 
-def revisar_parte(ruta: Path, fichas: list, sincronizados: dict | None = None) -> dict:
-    """Lee, valida y cruza el parte, sin guardar nada: lo que la pantalla enseña antes de «Usar este parte»."""
-    filas = leer_tabla(Path(ruta))
+def revisar_parte(ruta: Path, fichas: list, sincronizados: dict | None = None,
+                  con_parte: set | None = None) -> dict:
+    """Lee, valida y cruza el parte, sin guardar nada: lo que la pantalla enseña antes de «Usar este parte».
+    `con_parte`: clips que ya tienen datos de otro parte (para decir cuántos se quedan o se perderían).
+    Lanza `ErrorParaUsuario` si el archivo no se puede leer."""
+    try:
+        filas = leer_tabla(Path(ruta))
+    except TablaIlegible as error:
+        raise ErrorParaUsuario(str(error), str(ruta)) from error
     avisos = validar(filas)
     graves = [a for a in avisos if a.grave and a.fila == 0]
     cruce = cruzar(filas, fichas, sincronizados) if not graves else None
@@ -131,24 +179,34 @@ def revisar_parte(ruta: Path, fichas: list, sincronizados: dict | None = None) -
                              "dudoso": e.fila.dudoso} for e in (cruce.emparejadas if cruce else [])],
             "ignoradas": cruce.ignoradas if cruce else 0,
             "avisos": [{"fila": a.fila, "texto": a.texto, "grave": a.grave} for a in avisos],
-            "graves": any(a.grave and a.fila == 0 for a in avisos), "_cruce": cruce}
+            "graves": any(a.grave and a.fila == 0 for a in avisos), "_cruce": cruce,
+            "de_otro_parte": len((con_parte or set()) - {e.video.ruta for e in (cruce.emparejadas if cruce else [])})}
 
 
-def usar_parte(con, proyecto: Path, ruta: Path, fichas: list, sincronizados: dict | None = None) -> dict:
-    """Guarda las notas del parte (sin tocar las tuyas) y deja una copia de la tabla en Documentos\\Partes."""
-    revision = revisar_parte(ruta, fichas, sincronizados)
+def usar_parte(con, proyecto: Path, ruta: Path, fichas: list, sincronizados: dict | None = None,
+               sustituir: bool = False) -> dict:
+    """Guarda las notas del parte (sin tocar las tuyas; sin `sustituir`, lo de otras jornadas se queda) y
+    deja una copia de la tabla en Documentos\\Partes."""
+    revision = revisar_parte(ruta, fichas, sincronizados, clips_con_parte(con, proyecto))
     cruce = revision.pop("_cruce")
     if revision["graves"] or cruce is None:
         return {**revision, "guardadas": 0}
-    guardadas = guardar_parte(con, proyecto, cruce)
+    guardadas = guardar_parte(con, proyecto, cruce, sustituir)
     carpeta = Path(proyecto) / "Documentos" / "Partes"
-    carpeta.mkdir(parents=True, exist_ok=True)
     destino = carpeta / Path(ruta).name
-    if Path(ruta).resolve() != destino.resolve():
-        destino = ruta_libre(carpeta, Path(ruta).name) if destino.exists() else destino
-        shutil.copy2(ruta, destino)
-    return {**revision, "guardadas": guardadas, "copia": str(destino)}
+    try:
+        carpeta.mkdir(parents=True, exist_ok=True)
+        datos = Path(ruta).read_bytes()
+        iguales = [x for x in carpeta.glob(f"{Path(ruta).stem}*{Path(ruta).suffix}") if x.read_bytes() == datos]
+        if iguales:
+            destino = iguales[0]                       # el mismo parte otra vez: no se copia de nuevo
+        elif Path(ruta).resolve() != destino.resolve():
+            destino = ruta_libre(carpeta, Path(ruta).name) if destino.exists() else destino
+            shutil.copy2(ruta, destino)
+    except OSError:
+        destino = None                                 # las notas ya están guardadas; la copia es un extra
+    return {**revision, "guardadas": guardadas, "copia": str(destino) if destino else ""}
 
 
 __all__ = ["COLUMNAS_HOJA", "NOTAS_VALIDAS", "filas_visionado", "escribir_hoja", "importar_hoja", "revisar_parte",
-           "usar_parte", "sincronizados"]
+           "usar_parte", "sincronizados", "exportar_hoja"]

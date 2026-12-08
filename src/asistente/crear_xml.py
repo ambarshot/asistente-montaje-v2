@@ -42,7 +42,8 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
                   bins_vacios=(), stringouts=STRINGOUTS, etiqueta: str | None = None,
                   sobrescribir: bool = False, sincronia=None, beats=None, compactar: bool = False,
                   cancion: Path | None = None, analisis: dict | None = None,
-                  nota_minima: int = NOTA_MINIMA, notas: dict | None = None) -> tuple[Path, Path, int]:
+                  nota_minima: int = NOTA_MINIMA, notas: dict | None = None,
+                  avisos: list | None = None) -> tuple[Path, Path, int]:
     """Escribe el XML FCP7 y el FCPXML en `destino` (no sobrescribe: añade « (2)»; con `sobrescribir`,
     reescribe el suyo, p. ej. el «preparado», para que no se acumulen copias que duplicarían clips).
     Con `carpetas` (ruta → partes), los bins siguen las carpetas del proyecto. `etiqueta` va en el
@@ -79,9 +80,13 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
             if selects is not None:
                 proyecto.secuencias.append(selects)
         tomas = {r: InfoToma(i.escena, i.plano, i.toma, i.nota, i.sonido) for r, i in notas.items()}
-        assembly, _avisos = secuencia_assembly(clips, tomas, formato, sincronia)
+        assembly, de_assembly = secuencia_assembly(clips, tomas, formato, sincronia)
         if assembly is not None:
             proyecto.secuencias.append(assembly)
+        elif any(t.escena or t.plano for t in tomas.values()):
+            de_assembly.append("No he creado el «Assembly»: ninguna toma del parte es buena ni dudosa.")
+        if avisos is not None:
+            avisos += de_assembly
     xml, fcpxml = escribir_xmeml(proyecto), escribir_fcpxml(proyecto)
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)

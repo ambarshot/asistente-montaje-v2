@@ -5,8 +5,10 @@ cabeceras parecidas, «;» o «,», BOM, y «lo mismo que arriba» si la IA no l
 """
 
 import csv
+import datetime
 import re
 import unicodedata
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,6 +71,7 @@ def _plano(texto: str) -> str:
 
 def _columna_de(cabecera: str) -> str | None:
     limpio = _plano(cabecera)
+    limpio = re.sub(r"^(?:n|no|num|numero)\s+|\s+(?:n|no|num)$", "", limpio)    # «Nº clip», «Plano n.º»
     for columna, nombres in _SINONIMOS.items():
         if limpio in nombres:
             return columna
@@ -95,36 +98,101 @@ def _marca_tras(texto: str, palabra: str) -> str:
 
 
 def _texto(valor) -> str:
+    """Celda → texto: 24.0 → «24», fechas de Excel → «22/04/2026», horas → «10:03:00»."""
     if valor is None:
         return ""
     if isinstance(valor, float) and valor.is_integer():
         valor = int(valor)
-    return str(valor).strip()
+    if isinstance(valor, datetime.datetime):
+        if (valor.hour, valor.minute, valor.second) == (0, 0, 0):
+            return valor.strftime("%d/%m/%Y")
+        return valor.strftime("%d/%m/%Y %H:%M:%S")
+    if isinstance(valor, datetime.date):
+        return valor.strftime("%d/%m/%Y")
+    if isinstance(valor, datetime.time):
+        return valor.strftime("%H:%M:%S")
+    texto = str(valor).strip()
+    return texto[:-2] if re.fullmatch(r"\d+\.0", texto) else texto
+
+
+class TablaIlegible(Exception):
+    """El archivo no es un Excel o un CSV que se pueda leer; el texto es para el usuario."""
+
+
+def _hojas_xlsx(ruta: Path) -> list[list[list[str]]]:
+    """Cada hoja, con las celdas combinadas rellenas con su valor (escena o plano combinados en vertical)."""
+    import openpyxl
+    try:
+        libro = openpyxl.load_workbook(ruta, data_only=True)
+    except (zipfile.BadZipFile, KeyError, ValueError, OSError) as error:
+        raise TablaIlegible(f"«{ruta.name}» no es un Excel válido: ábrelo y guárdalo como .xlsx o como CSV.") \
+            from error
+    hojas = []
+    try:
+        for hoja in libro.worksheets:
+            for rango in list(hoja.merged_cells.ranges):
+                valor = hoja.cell(rango.min_row, rango.min_col).value
+                hoja.unmerge_cells(str(rango))
+                for fila in range(rango.min_row, rango.max_row + 1):
+                    for col in range(rango.min_col, rango.max_col + 1):
+                        hoja.cell(fila, col).value = valor
+            hojas.append([[_texto(c) for c in fila] for fila in hoja.iter_rows(values_only=True)])
+    finally:
+        libro.close()
+    return hojas
+
+
+def _decodificar(datos: bytes) -> str:
+    """UTF-8 (con o sin BOM), UTF-16 («Texto Unicode» de Excel) o, si no, el de Excel en español."""
+    if datos[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return datos.decode("utf-16")
+    try:
+        return datos.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return datos.decode("cp1252", errors="replace")
+
+
+def _cabecera(crudas: list[list[str]]) -> tuple[int, list]:
+    """(fila de la cabecera, columnas). Se busca en las 10 primeras: a veces hay un título encima."""
+    for i, cruda in enumerate(crudas[:10]):
+        columnas = [_columna_de(c) for c in cruda]
+        if sum(1 for c in columnas if c) >= 2:
+            return i, columnas
+    return 0, ([_columna_de(c) for c in crudas[0]] if crudas else [])
 
 
 def _filas_crudas(ruta: Path) -> list[list[str]]:
     if ruta.suffix.lower() in (".xlsx", ".xlsm"):
-        import openpyxl
-        libro = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-        try:
-            return [[_texto(c) for c in fila] for fila in libro.worksheets[0].iter_rows(values_only=True)]
-        finally:
-            libro.close()
-    texto = ruta.read_bytes().decode("utf-8-sig", errors="replace")
-    primera = texto.splitlines()[0] if texto.strip() else ""
+        hojas = _hojas_xlsx(ruta)
+        entendidas = [h for h in hojas if any(_cabecera(h)[1])]
+        return entendidas[0] if entendidas else (hojas[0] if hojas else [])
+    try:
+        datos = ruta.read_bytes()
+    except OSError as error:
+        raise TablaIlegible(f"No puedo leer «{ruta.name}»: {error.strerror or error}.") from error
+    # Las líneas «```» aparecen al copiar la tabla de la respuesta de una IA
+    lineas = [x for x in _decodificar(datos).splitlines() if not x.strip().startswith("```")]
+    con_datos = [x for x in lineas if x.strip()][:10]
+    primera = max(con_datos, key=lambda x: max(x.count(s) for s in ";,\t")) if con_datos else ""
     separador = max(";,\t", key=primera.count)
-    return [[_texto(c) for c in fila] for fila in csv.reader(texto.splitlines(), delimiter=separador)]
+    return [[_texto(c) for c in fila] for fila in csv.reader(lineas, delimiter=separador)]
 
 
 def leer_tabla(ruta: Path) -> list[Fila]:
     """Las filas con datos (las vacías no cuentan). Sin columnas reconocibles → lista con filas vacías
-    de datos, que `validar` explica."""
+    de datos, que `validar` explica. Lanza `TablaIlegible` si el archivo no se puede leer."""
     crudas = _filas_crudas(Path(ruta))
     if not crudas:
         return []
-    columnas = [_columna_de(c) for c in crudas[0]]
+    inicio, columnas = _cabecera(crudas)
+    if "sonido" not in columnas and "audio" in columnas:
+        # «Audio» con nombres de archivo («MONO-080101-002», «Mono 07») es el sonido, no su valoración
+        i = columnas.index("audio")
+        valores = [c[i] for c in crudas[inicio + 1:] if i < len(c) and c[i].strip()]
+        if valores and sum(bool(re.search(r"\d", v)) for v in valores) * 2 > len(valores):
+            columnas[i] = "sonido"
     filas, anterior = [], None
-    for numero, cruda in enumerate(crudas[1:], start=2):
+    for numero, cruda in enumerate(crudas[inicio + 1:], start=inicio + 2):
         if not any(c.strip() for c in cruda):
             continue
         f = Fila(numero=numero)
@@ -135,6 +203,8 @@ def leer_tabla(ruta: Path) -> list[Fila]:
             valor = getattr(f, columna)
             if valor.strip().lower() in _IGUAL_QUE_ARRIBA:
                 setattr(f, columna, getattr(anterior, columna) if anterior and columna in _SE_COPIAN else "")
+        if re.fullmatch(r"\d{1,2}:\d{2}:\d{2}", f.tc):
+            f.tc += ":00"                     # Excel guarda el timecode como hora, sin fotogramas
         f.valoracion = normalizar_valoracion(f.valoracion)
         f.imagen = normalizar_valoracion(f.imagen) or _marca_tras(f.notas, "v[ií]deo|imagen")
         f.audio = normalizar_valoracion(f.audio) or _marca_tras(f.notas, "audio|sonido")
@@ -170,4 +240,4 @@ def validar(filas: list[Fila]) -> list[Aviso]:
     return avisos
 
 
-__all__ = ["COLUMNAS", "Fila", "Aviso", "leer_tabla", "normalizar_valoracion", "validar"]
+__all__ = ["COLUMNAS", "Fila", "Aviso", "TablaIlegible", "leer_tabla", "normalizar_valoracion", "validar"]
