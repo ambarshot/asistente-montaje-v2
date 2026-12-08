@@ -101,3 +101,35 @@ def test_avisos_del_assembly_llegan_al_informe(tmp_path):
     xml_de_fichas(VIDEOS, "Faro", tmp_path / "b", notas={VIDEOS[6].ruta: InfoClip("3", "26", "1", nota_parte="mala")},
                   avisos=avisos)
     assert any("Assembly" in a for a in avisos)
+
+
+def test_imagen_buena_con_audio_malo_gana_a_dudosa_y_mala_con_aviso():
+    """Tres niveles: buena > imagen buena con audio malo > (dudosa) > mala."""
+    v = [f.ruta for f in VIDEOS]
+    tomas = {v[0]: info("3", "30", "1", "mala"),
+             v[1]: InfoToma("3", "30", "2", "mala", solo_imagen=True),
+             v[2]: info("3", "30", "3", "dudosa"),
+             v[3]: info("3", "31", "1", "buena"),
+             v[4]: InfoToma("3", "31", "2", "mala", solo_imagen=True)}
+    s, avisos = secuencia_assembly(CLIPS, tomas, F25)
+    items = s.todas_las_pistas()[0].items
+    assert [i.clip.nombre for i in items] == ["C0342.MP4", "C0344.MP4"]   # plano 30: la de imagen buena; 31: la buena
+    aviso = items[0].marcadores[-1]
+    assert aviso.nombre == "Audio malo: busca sonido de otra toma o un wild" and aviso.color == "rojo"
+    assert all("Audio malo" not in m.nombre for m in items[1].marcadores)
+    assert avisos == []
+
+
+def test_parte_con_imagen_buena_y_audio_malo_llega_al_assembly(tmp_path):
+    """La nota del parte («vídeo ✓ audio ✗» queda mala en conjunto) entra en el Assembly si no hay nada mejor;
+    si tú le pones nota en Visionado, manda la tuya."""
+    from asistente.crear_xml import xml_de_fichas
+    from asistente.notas import InfoClip
+    notas = {VIDEOS[0].ruta: InfoClip("3", "40", "1", nota_parte="mala", imagen="buena", audio="mala"),
+             VIDEOS[1].ruta: InfoClip("3", "41", "1", nota_parte="mala", imagen="buena", audio="mala",
+                                      nota_manual="mala")}
+    avisos: list[str] = []
+    xml, _f, _n = xml_de_fichas(VIDEOS + SONIDOS, "Faro", tmp_path, notas=notas, avisos=avisos)
+    texto = xml.read_text(encoding="utf-8")
+    assert "<name>Esc 3 · Pl 40 · T 1</name>" in texto and "Audio malo: busca sonido" in texto
+    assert "<name>Esc 3 · Pl 41 · T 1</name>" not in texto and any("plano 41" in a for a in avisos)

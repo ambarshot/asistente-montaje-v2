@@ -19,6 +19,10 @@ class InfoToma:
     toma: str
     nota: str
     sonido: Path | None = None
+    solo_imagen: bool = False     # el parte dice imagen buena y audio malo (y no hay nota tuya que mande)
+
+
+AVISO_AUDIO_MALO = "Audio malo: busca sonido de otra toma o un wild"
 
 
 def _natural(texto: str):
@@ -40,7 +44,8 @@ def _desfases(sincronia) -> dict[Path, tuple[int, float]]:
 
 def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], formato: Formato,
                        sincronia=None) -> tuple[Secuencia | None, list[str]]:
-    """(secuencia o None, avisos). Por plano: las buenas; si no hay, la última que no sea mala, en rojo."""
+    """(secuencia o None, avisos). Por plano gana lo mejor que haya: las buenas; si no, la última de imagen
+    buena con audio malo (con aviso); si no, la última que no sea mala (en rojo)."""
     fps = formato.fps
     por_plano: dict[tuple, list] = {}
     for ruta, t in tomas.items():
@@ -51,11 +56,16 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
         lista.sort(key=lambda x: _natural(x[1].toma))
         buenas = [x for x in lista if x[1].nota == "buena"]
         if buenas:
-            elegidas += [(r, t, False) for r, t in buenas]
+            elegidas += [(r, t, None) for r, t in buenas]
             continue
+        solo_imagen = [x for x in lista if x[1].solo_imagen]
         usables = [x for x in lista if x[1].nota != "mala"]
-        if usables:
-            elegidas.append((*usables[-1], True))
+        if solo_imagen:
+            elegidas.append((*solo_imagen[-1], Marcador(AVISO_AUDIO_MALO, "El parte dice que la imagen es buena "
+                                                        "y el audio malo.", color="rojo")))
+        elif usables:
+            elegidas.append((*usables[-1], Marcador("Sin toma buena en el parte", "Es la última toma que no está "
+                                                    "marcada como mala.", color="rojo")))
         else:
             avisos.append(f"Escena {escena}, plano {plano}: todas las tomas son malas según el parte; no está en el "
                           "Assembly.")
@@ -64,13 +74,12 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
     colocadas = _desfases(sincronia)
     imagen, sonido = Pista("Cámara", []), Pista("Sonido", [])
     inicio = 0
-    for ruta, t, sin_buena in elegidas:
+    for ruta, t, aviso in elegidas:
         clip = clips[ruta]
         largo = _largo(clip.ficha, fps)
         marcadores = [Marcador(f"Esc {t.escena} · Pl {t.plano} · T {t.toma}")]
-        if sin_buena:
-            marcadores.append(Marcador("Sin toma buena en el parte", "Es la última toma que no está marcada como "
-                                       "mala.", color="rojo"))
+        if aviso is not None:
+            marcadores.append(aviso)
         camara = Item(clip, inicio, 0, largo, marcadores)
         imagen.items.append(camara)
         if t.sonido in clips and t.sonido in colocadas and ruta in colocadas:
@@ -91,4 +100,4 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
     return s, avisos
 
 
-__all__ = ["ID_ASSEMBLY", "InfoToma", "secuencia_assembly"]
+__all__ = ["AVISO_AUDIO_MALO", "ID_ASSEMBLY", "InfoToma", "secuencia_assembly"]

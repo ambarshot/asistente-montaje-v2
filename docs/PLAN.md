@@ -2034,3 +2034,42 @@ Pasar la página 5 de SCRIPT_FARO.pdf a tabla siguiendo el prompt (como lo harí
 montador), importarla en `Prueba 7_cortometraje`, comparar con el LEEME (buenas C0342 y C0346;
 C0341 imagen buena/sonido malo; malas C0343, C0344, C0345, C0347; aviso de 080101-008).
 Instalador 0.8.0, revisión independiente, ESTADO, commit, push.
+
+---
+
+# Fase 11 — Instalador final (plan, 2026-12-08)
+
+**Objetivo:** un instalador 1.0.0 que se pueda repartir a los compañeros: con la GPL completa, una
+guía de instalación y uso que entienda alguien no técnico, perfiles afinados con lo aprendido en
+las pruebas reales y un repaso de accesibilidad.
+
+## Tareas
+1. **Código fuente de las bibliotecas de ffmpeg** (decisión de el autor del 2026-11-10).
+   `scripts/fuentes_gpl.py`: lee la receta de BtbN ya fijada (`ffmpeg_scripts` en
+   `empaquetado/herramientas.json`), saca qué bibliotecas entran en `win64-gpl-shared` con la
+   versión 9.0 y su commit o revisión exactos, descarga cada código fuente una vez a
+   `.herramientas/fuentes-gpl/` (git: `fetch --depth 1` del commit; svn: WebDAV en la revisión
+   fijada) y escribe `empaquetado/fuentes-gpl.json` (nombre, origen, versión, archivo, SHA-256).
+   `build.ps1` los copia a `dist\instalador\codigo-fuente-ffmpeg\bibliotecas\` y **falla** si
+   falta alguno. El aviso de ffmpeg dice que están ahí. Tests: lectura de las órdenes de
+   descarga (git-mini-clone, git clone + checkout, varios repos, svn) y la comprobación de que
+   no falta nada.
+2. **Perfiles afinados:** repasar qué pasos vienen encendidos para cada tipo de trabajo con lo
+   visto en el material real (p. ej. analizar en videoclip y evento, partes en corto). Test por
+   perfil.
+3. **Repaso de accesibilidad** de todas las pantallas: teclado, foco, nombres, avisos en
+   `aria-live`, contraste (skill `accesibilidad`, pruebas de interfaz y sloplint).
+4. **Guía de instalación y primeros pasos** para los compañeros: `docs/Guia-de-instalacion.md`,
+   que la build copia junto al instalador como «Cómo instalar y usar.txt». Qué hace falta
+   (Windows 10/11, WebView2, espacio, NVIDIA opcional), SmartScreen («Más información →
+   Ejecutar de todas formas»: el instalador no está firmado), primera transcripción descarga el
+   modelo, el flujo de las pantallas, dónde quedan las cosas, qué hacer si algo falla.
+5. **Versión 1.0.0**, revisión independiente (requesting-code-review), arreglos con su test,
+   instalador, ESTADO, commit y push.
+
+## Review Focus
+- Sin conexión a internet en la build: si las fuentes ya están descargadas, no se baja nada.
+- Una descarga cortada a medias no puede quedar como buena (se escribe a `.tmp` y se renombra).
+- Un servidor que no deja pedir un commit suelto (`fetch --depth 1`): se clona entero y se saca ese commit.
+- Una biblioteca nueva en la receta sin código fuente guardado: la build se para y dice cuál.
+- La guía no promete nada que la app no haga (se contrasta con las pantallas).

@@ -79,7 +79,10 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
                                         del_parte={r for r, i in notas.items() if not i.nota_manual})
             if selects is not None:
                 proyecto.secuencias.append(selects)
-        tomas = {r: InfoToma(i.escena, i.plano, i.toma, i.nota, i.sonido) for r, i in notas.items()}
+        tomas = {r: InfoToma(i.escena, i.plano, i.toma, i.nota, i.sonido,
+                             solo_imagen=not i.nota_manual and i.nota_parte != "buena"
+                             and i.imagen == "buena" and i.audio == "mala")
+                 for r, i in notas.items()}
         assembly, de_assembly = secuencia_assembly(clips, tomas, formato, sincronia)
         if assembly is not None:
             proyecto.secuencias.append(assembly)

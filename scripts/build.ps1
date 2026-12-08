@@ -56,6 +56,17 @@ foreach ($clave in "ffmpeg_fuente", "ffmpeg_scripts") {
     Copy-Item -Force (Join-Path ".herramientas\descargas" $datos.$clave.archivo) $Fuentes
 }
 Copy-Item -Force licencias\ffmpeg-AVISO.txt $Fuentes
+& $Python scripts\fuentes_gpl.py comprobar
+Comprobar $LASTEXITCODE "el código fuente de las bibliotecas de ffmpeg (GPL)"
+$Bibliotecas = Join-Path $Fuentes "bibliotecas"
+New-Item -ItemType Directory -Force $Bibliotecas | Out-Null
+$lista = Get-Content empaquetado\fuentes-gpl.json -Raw -Encoding UTF8 | ConvertFrom-Json
+foreach ($b in $lista.bibliotecas) {
+    $destino = Join-Path $Bibliotecas $b.archivo
+    if (-not (Test-Path $destino)) { Copy-Item (Join-Path ".herramientas\fuentes-gpl" $b.archivo) $destino }
+}
+Copy-Item -Force empaquetado\fuentes-gpl.json (Join-Path $Bibliotecas "lista.json")
+Copy-Item -Force docs\Guia-de-instalacion.md (Join-Path $Raiz "dist\instalador\Cómo instalar y usar.txt")
 
 $Instalador = Join-Path $Raiz "dist\instalador\AsistenteMontaje-$Version-instalador.exe"
 $mb = [math]::Round((Get-Item $Instalador).Length / 1MB, 1)

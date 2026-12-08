@@ -102,8 +102,12 @@ Código fuente correspondiente:
   {scripts['url']}
   (SHA-256 {scripts['sha256']})
 
-Junto a cada instalador que se reparta se guarda una copia de estos dos archivos
-de código fuente. Si la necesitas, pídela a quien te pasó el instalador: se entrega
+- El código fuente de cada biblioteca que lleva esta compilación (x264, x265 y las
+  demás), en la versión exacta que fija la receta de BtbN: carpeta «bibliotecas», con
+  su lista (origen, versión y huella SHA-256 de cada una) en «bibliotecas\\lista.json».
+
+Junto a cada instalador que se reparta se guarda la carpeta «codigo-fuente-ffmpeg»
+con todo este código fuente. Si la necesitas, pídela a quien te pasó el instalador: se entrega
 sin coste durante al menos tres años.
 """
 

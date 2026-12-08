@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-08 (Fases 5, 6, 7 y 8 CERRADAS por Claude; faltan tus pruebas en Premiere. Siguiente: Fase 11, instalador final)_
+_Última actualización: 2026-12-08 (Fases 5–8 y 11 CERRADAS por Claude: instalador 1.0.0. Faltan tus pruebas en Premiere. Fases 9 y 10, para la v2)_
 
 ## Plan reorganizado (el autor, 2026-12-08)
 Versión 1 = Fases 5, 6 (voz), 7 (selects), 8 (visionado, «Partes y guion», assembly) y 11 (instalador
@@ -36,6 +36,26 @@ Menores arreglados: término quitado del glosario seguía como «repasado»; «S
 más»; GB con coma; `--comprobar` carga de verdad el filtro de voz. **Aplazados:** deshacer una
 corrección cuya palabra ya no está se olvida sin avisar; filtro «www/youtube» heredado de la v1;
 cancelar mientras carga el modelo puede tardar 1–2 minutos.
+
+## Fase 11 — Instalador final (terminada, instalador 1.0.0)
+- **GPL completa** (lo que decidiste el 2026-11-10): `scripts\fuentes_gpl.py` lee la receta de
+  BtbN que ya estaba fijada, saca las bibliotecas que entran en nuestro ffmpeg (win64,
+  gpl-shared, 9.0) con su commit o revisión exactos y baja cada código fuente una vez a
+  `.herramientas\fuentes-gpl\`. La lista (origen, versión y huella) va en
+  `empaquetado\fuentes-gpl.json`. La build los copia a
+  `dist\instalador\codigo-fuente-ffmpeg\bibliotecas\` y **se para si falta alguno**.
+  Lame y Xvid están en Subversion: se bajan por WebDAV, sin instalar svn.
+- **Guía para tus compañeros:** `docs\Guia-de-instalacion.md`. La build la deja junto al instalador
+  como «Cómo instalar y usar.txt»: requisitos, SmartScreen, primer proyecto, parte de script,
+  dónde queda todo y qué hacer si algo falla.
+- **Para repartir el instalador**, pasa la carpeta `dist\instalador\` entera: el .exe, la guía y
+  `codigo-fuente-ffmpeg` (o guárdala tú y entrégala a quien la pida, durante 3 años).
+- **Perfiles:** repasados con lo visto en el material real; sin cambios. Encajan: transcribir
+  donde se habla (corto, entrevista, reel), ritmo en videoclip y reel, proxies salvo en
+  entrevista, y analizar en todos (nunca bloquea el XML).
+- **Accesibilidad:** repaso de todas las pantallas. Todos los controles tienen nombre, el foco
+  se ve, los avisos se leen en voz alta, las tablas tienen cabeceras y cada pantalla tiene su
+  título. Las 40 pruebas de teclado están en verde y sloplint da 0 fallos.
 
 ## Fase 7 — Análisis y selects (terminada, instalador 0.7.0)
 - Paso **Analizar y Selects** (encendido en todos): mide cada clip (imagen a 5 muestras/s y sonido),
@@ -78,8 +98,11 @@ cancelar mientras carga el modelo puede tardar 1–2 minutos.
 - En el XML: marcadores «Buena (parte)» / «Mala (tuya)»… en cada clip; **«Assembly»** con las tomas
   buenas por escena y plano (si un plano no tiene buena, la última que no sea mala, en rojo) y su WAV
   sincronizado debajo con el sonido de cámara silenciado; «Selects» respeta tus notas.
-- Decisiones: 1) «vídeo ✓ audio ✗» cuenta como **mala** en conjunto (en el Assembly gana otra toma del
-  plano), pero el marcador dice «Imagen buena · Audio mala». 2) Los «dudosos» de filas de clips que no
+- Decisiones: 1) **Tres niveles** (cambiado por el autor, 2026-12-08): buena > imagen buena con audio
+  malo > mala. En el Assembly gana en cada plano la mejor que haya; si es una de imagen buena con
+  audio malo, entra con el marcador rojo «Audio malo: busca sonido de otra toma o un wild» (en
+  rodajes reales pasa mucho). Si un plano solo tiene dudosas, gana la de imagen buena: es imagen
+  segura. Una nota tuya en Visionado manda sobre esto. 2) Los «dudosos» de filas de clips que no
   están en el proyecto no se avisan (ruido de otras jornadas). 3) El nombre del sonido se casa por sus
   números: «Mono 07» → 080101-007.wav; si hay varios iguales, desempata con la sincronía.
 - **Prueba con el parte real** (página 5 de SCRIPT_FARO.pdf, pasada a tabla como lo haría tu IA):
@@ -171,35 +194,45 @@ timecode del candidato recortado a 0 si empieza antes que la canción; FCPXML no
 cámara; «Añadir canción» sin progreso ni cancelar; se puede analizar otra pista que la que ve el
 editor; las pistas por micro de la grabadora suenan todas a la vez.
 
-## Pendiente de probar por el autor en Premiere (Fase 5)
-Instalador `dist\instalador\AsistenteMontaje-0.5.0-instalador.exe`. Para cada proyecto de
-`C:\prueba\pruebas-app\`:
-1. Abre Premiere 27.0 → Archivo → Importar → `XML\…preparado….xml` del proyecto.
-2. Abre la secuencia del bin «Secuencias» («Videoclip — …», «Multicámara» o «Sincronizado»).
-3. Reproduce 3 o 4 sitios: ¿la imagen cuadra con el sonido (labios, golpes)? Apunta los que no.
-4. Videoclip: ¿los marcadores verdes caen en el golpe? Si van a la mitad o al doble, dilo.
-5. Videoclip, en la secuencia «Sin sincronizar»:
-   a. Busca **MVI_4553** (la dudosa, 45 %). Escúchala: ¿suena la canción (toma en playback) o
-      no (recurso)? Si es una toma, dime en qué minuto de la canción va, si lo sabes.
-   b. Escucha 3 o 4 de las que coinciden poco (24–49 %): **MVI_4551** (49 %), **MVI_4552** (48 %),
-      **MVI_4561** (42 %) y **MVI_4549** (24 %). ¿Suena la canción en alguna? Si en alguna sí suena,
-      la app se ha pasado de prudente y lo ajusto.
-6. Evento: selecciona la secuencia Multicámara → anídala → clic derecho → Multicámara → Habilitar.
-7. Dime para cada caso del 1 al 7 si lo que ha decidido la app (arriba) es lo correcto.
+## Pendiente de probar por el autor en Premiere (Fases 5, 7 y 8, todo junto)
+Los proyectos de prueba están en `C:\prueba\pruebas-app\` («Prueba 1_videoclip» … «Prueba 7_cortometraje»).
+Lo que la app decidió en cada caso está en «Prueba con material real» y «Comparación con el LEEME».
 
-## Pendiente de probar por el autor en Premiere (Fases 7 y 8, instalador 0.8.0)
-1. Corto: en la app, Preparar → «Partes y guion» → «Elegir tabla…» → elige
-   `C:\prueba\pruebas-app\Prueba 7_cortometraje\Documentos\Partes\parte_faro_p5.csv` → «Revisar la
-   tabla» → «Usar este parte» → vuelve a Preparar → Empezar.
-2. Importa en Premiere el `XML\…preparado….xml` del corto y abre **«Assembly»**: deben salir C0342 y
-   C0346, cada una con su WAV debajo (el sonido de cámara apagado). ¿Cuadran labios y claqueta?
-3. Abre **«Selects»** del videoclip: el marcador «Nota N» de cada trozo debe verse **dentro** del trozo
-   (antes caía al principio del archivo). Los rojos («Desenfocado», «Imagen movida»…) ¿están donde de
-   verdad pasa eso? Apunta 2 o 3 que estén mal.
-4. Visionado: cambia la nota de un clip a «mala», vuelve a Preparar → Empezar: ya no debe salir en
-   Selects ni en el Assembly.
-5. «Copiar prompt para tu IA»: pégalo en ChatGPT o Claude con una foto de otra página del parte. ¿La
-   tabla que devuelve se importa sin errores? ¿Marca bien lo dudoso?
+Antes de empezar
+1. Instala `C:\dev\asistente-montaje-v2\dist\instalador\AsistenteMontaje-0.8.0-instalador.exe`.
+2. Corto: en la app, «Abrir otro proyecto…» → `C:\prueba\pruebas-app\Prueba 7_cortometraje` →
+   Preparar → «Partes y guion» → «Elegir tabla…» →
+   `C:\prueba\pruebas-app\Prueba 7_cortometraje\Documentos\Partes\parte_faro_p5.csv` → «Revisar
+   la tabla» (18 filas, 7 con su clip, aviso de 080101-008) → «Usar este parte».
+3. Para Prueba 1, 2, 3, 5 y 7: ábrelo en la app → Preparar → Empezar, y espera a «Preparación
+   terminada». Así el XML sale con la última versión.
+
+Sincronía y ritmo (Fase 5) — en Premiere 27.0, un proyecto nuevo por caso
+4. Archivo → Importar → `XML\Prueba N_… — preparado — Premiere y DaVinci.xml` (en la 4, «rápido para
+   empezar»). Abre las secuencias del bin «Secuencias».
+5. En cada secuencia «Sincronizado» o «Multicámara», reproduce 3 o 4 sitios: ¿labios y golpes
+   cuadran? Apunta los que no.
+6. Videoclip, secuencia «Videoclip — …»: ¿los marcadores verdes caen en el golpe? (Si van a la mitad
+   o al doble, dilo.)
+7. Videoclip, secuencia «Sin sincronizar»: escucha **MVI_4553** (la dudosa, 45 %): ¿suena la canción
+   (toma en playback) o no (recurso)? Si suena, ¿en qué minuto de la canción va?
+8. Escucha también **MVI_4551**, **MVI_4552**, **MVI_4561** y **MVI_4549**: ¿suena la canción en
+   alguna? Si sí, la app se ha pasado de prudente y lo ajusto.
+9. Evento: selecciona la secuencia «Multicámara» → anídala → clic derecho → Multicámara → Habilitar.
+   ¿Cambias de cámara y siguen en sincronía?
+10. Móvil: ¿los clips verticales salen de pie?
+
+Selects y Assembly (Fases 7 y 8)
+11. Corto: abre **«Assembly»**: deben salir C0342 y C0346, cada una con su WAV debajo y el sonido de
+    cámara apagado. ¿Cuadran labios y claqueta?
+12. Videoclip: abre **«Selects»**: el marcador «Nota N» de cada trozo debe verse **dentro** del trozo.
+    Los rojos («Desenfocado», «Imagen movida»…), ¿están donde de verdad pasa? Apunta 2 o 3 mal.
+13. Corto, en la app: Visionado → pon «mala» a C0346 → Preparar → Empezar → reimporta el XML en
+    Premiere: C0346 ya no debe salir en «Assembly» ni en «Selects». (Después vuelve a dejarla vacía.)
+14. «Partes y guion» → «Copiar prompt para tu IA» → pégalo en ChatGPT o Claude con una foto de
+    **otra** página del parte → guarda la tabla → «Elegir tabla…» → «Revisar la tabla». ¿Se lee sin
+    errores? ¿Marca bien lo dudoso?
+15. Dime para los casos 1 al 7 si lo que decidió la app es correcto.
 
 ## Fase 4 — Preparar: qué hay (instalador 0.4.0)
 - **XML con stringouts:** además de «Todo el material», una secuencia por día y otra por
