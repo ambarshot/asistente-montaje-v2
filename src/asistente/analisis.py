@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-VERSION = 1
+VERSION = 2
 NOMBRES = {"desenfoque": "Desenfocado", "borroso_barrido": "Borroso o barrido", "movida": "Imagen movida",
            "sobreexpuesto": "Sobreexpuesto", "subexpuesto": "Subexpuesto", "saturado": "Audio saturado",
            "silencio": "Silencio", "barrido": "Barrido intencionado", "corte": "Cambio de plano"}
@@ -20,6 +20,8 @@ PESOS = {"desenfoque": 40, "borroso_barrido": 25, "movida": 30, "sobreexpuesto":
          "saturado": 20, "silencio": 0, "barrido": 0}
 BONUS_NITIDEZ = 10
 TRAMO_MINIMO, TRAMO_MAXIMO = 2.0, 8.0
+VETAN = {"desenfoque", "borroso_barrido", "movida", "sobreexpuesto", "subexpuesto"}   # si cubren el tramo
+NOTA_VETADA = 40
 
 
 @dataclass
@@ -149,8 +151,10 @@ def eventos(m: Medidas, u: Umbrales | None = None) -> list[Evento]:
             i = int(round(t / m.paso))
             cerca_de_corte[max(0, i - 2):i + 3] = True
         # Movimiento: tirón (cambio del desplazamiento) y desplazamiento sostenido.
-        fiable = m.movimiento[:, 2] >= u.confianza if len(m.movimiento) == n else np.zeros(n, bool)
-        dx, dy = (m.movimiento[:, 0], m.movimiento[:, 1]) if len(m.movimiento) == n else (np.zeros(n), np.zeros(n))
+        # Con menos de 2 muestras por segundo (clips muy largos) pasa demasiado entre una y otra: no se juzga.
+        medible = len(m.movimiento) == n and m.paso <= 0.5
+        fiable = m.movimiento[:, 2] >= u.confianza if medible else np.zeros(n, bool)
+        dx, dy = (m.movimiento[:, 0], m.movimiento[:, 1]) if medible else (np.zeros(n), np.zeros(n))
         tiron = np.zeros(n, np.float32)
         tiron[1:] = np.hypot(np.diff(dx), np.diff(dy)) / max(1, m.ancho)
         tiron[1:] *= fiable[1:] & fiable[:-1]
@@ -218,7 +222,7 @@ def tramos(m: Medidas, evs: list[Evento], duracion: float, pesos: dict | None = 
         piezas.pop(0)
     salida = []
     for a, b in [t for pieza in piezas for t in _trozos(*pieza)]:
-        nota, razones = 100, []
+        nota, razones, vetado = 100, [], False
         for e in evs:
             if e.tipo in ("corte",) or pesos.get(e.tipo, 0) <= 0:
                 if e.tipo == "barrido" and e.inicio < b and a < e.fin:
@@ -228,6 +232,7 @@ def tramos(m: Medidas, evs: list[Evento], duracion: float, pesos: dict | None = 
             if comun >= min(0.5, 0.3 * (b - a)):
                 nota -= pesos[e.tipo]
                 razones.append(f"−{pesos[e.tipo]}: {texto_evento(e)}")
+                vetado = vetado or (e.tipo in VETAN and comun >= 0.5 * (b - a))
         if nitidez_proyecto and len(m.nitidez):
             i, j = int(a / m.paso), max(int(a / m.paso) + 1, int(b / m.paso))
             propia = float(np.median(m.nitidez[i:j])) if len(m.nitidez[i:j]) else 0.0
@@ -235,5 +240,8 @@ def tramos(m: Medidas, evs: list[Evento], duracion: float, pesos: dict | None = 
             if extra:
                 nota += extra
                 razones.append(f"+{extra}: más nítido que la media del proyecto")
+        if vetado and nota > NOTA_VETADA:
+            nota = NOTA_VETADA
+            razones.append(f"Como mucho {NOTA_VETADA}: el defecto ocupa casi todo el tramo")
         salida.append(Tramo(round(a, 3), round(b, 3), max(0, min(100, nota)), razones))
     return salida

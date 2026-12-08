@@ -51,3 +51,11 @@ def test_revisar_y_usar_el_parte(tmp_path):
     assert u["guardadas"] == 2 and (tmp_path / "Documentos" / "Partes" / "parte.csv").is_file()
     assert info_parte(con, tmp_path)[VIDEOS[1].ruta].nota == "buena"
     con.close()
+
+
+def test_dudosos_de_otros_clips_no_se_avisan(tmp_path):
+    tabla = tmp_path / "parte.csv"
+    tabla.write_text("clip;valoracion;dudoso\nC0342;buena;toma corregida\nC0999;mala;no se lee el sonido\n",
+                     encoding="utf-8")
+    textos = [a["texto"] for a in revisar_parte(tabla, VIDEOS + SONIDOS)["avisos"]]
+    assert any("toma corregida" in t for t in textos) and not any("no se lee el sonido" in t for t in textos)

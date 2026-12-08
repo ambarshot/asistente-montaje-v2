@@ -49,7 +49,7 @@ def _medidas_de_imagen(f: np.ndarray, anterior: np.ndarray | None, hann: np.ndar
     return media, quemados, nitidez, (2.0 * dx, 2.0 * dy, confianza), cambio, hist
 
 
-def medir_imagen(ctx, ffmpeg: Path, ficha, tmp: Path, m: Medidas) -> None:
+def medir_imagen(ctx, ffmpeg: Path, ficha, tmp: Path, m: Medidas, al_avanzar=None) -> None:
     ancho_visto, alto_visto = max(1, ficha.ancho), max(1, ficha.alto)
     ancho = 320 if ancho_visto >= alto_visto else 180
     alto = max(2, int(round(ancho * alto_visto / ancho_visto / 2)) * 2)
@@ -60,7 +60,8 @@ def medir_imagen(ctx, ffmpeg: Path, ficha, tmp: Path, m: Medidas) -> None:
         try:
             ejecutar_ffmpeg(ctx, [str(ffmpeg), "-y", "-v", "error", "-i", str(ficha.ruta), "-map", "0:v:0", "-an",
                                   "-sn", "-dn", "-vf", f"fps={por_segundo:g},scale={ancho}:{alto},format=gray",
-                                  "-f", "rawvideo", "-pix_fmt", "gray", str(parte)], float(ficha.duracion))
+                                  "-f", "rawvideo", "-pix_fmt", "gray", str(parte)], float(ficha.duracion),
+                            al_avanzar=al_avanzar)
         except FfmpegFallido as error:
             raise NoMedible("No he podido leer su imagen.") from error
         tamano = ancho * alto
@@ -88,32 +89,48 @@ def medir_imagen(ctx, ffmpeg: Path, ficha, tmp: Path, m: Medidas) -> None:
         parte.unlink(missing_ok=True)
 
 
-def medir_sonido(ctx, ffmpeg: Path, ficha, tmp: Path, m: Medidas) -> None:
-    """Nivel cada 50 ms (RMS y «sostenido»: lo que alcanzan 3 muestras seguidas, para no contar picos sueltos)."""
+def _formas_de_leer(canales: int) -> list[list[str]]:
+    """Cada canal por separado (como mucho los dos primeros): mezclar a mono suma los canales y se equivoca."""
+    formas = [["-af", "pan=stereo|c0=c0|c1=c1"]] if canales >= 2 else []
+    return formas + [["-ac", "1"]]
+
+
+def medir_sonido(ctx, ffmpeg: Path, ficha, tmp: Path, m: Medidas, al_avanzar=None) -> None:
+    """Nivel cada 50 ms por canal: RMS (potencia media de los canales) y «sostenido» (lo que alcanzan 3 muestras
+    seguidas en el canal más alto, para no contar picos sueltos)."""
     if not ficha.canales_audio:
         return
     parte = Path(tmp) / f"nivel-{uuid.uuid4().hex}.parte"
     Path(tmp).mkdir(parents=True, exist_ok=True)
     try:
+        canales = 0
         for pista in range(3):
-            try:
-                ejecutar_ffmpeg(ctx, [str(ffmpeg), "-y", "-v", "error", "-i", str(ficha.ruta), "-map", f"0:a:{pista}",
-                                      "-vn", "-sn", "-dn", "-ac", "1", "-ar", str(HZ_AUDIO), "-f", "f32le", str(parte)],
-                                float(ficha.duracion))
+            for forma in _formas_de_leer(ficha.canales_audio):
+                try:
+                    ejecutar_ffmpeg(ctx, [str(ffmpeg), "-y", "-v", "error", "-i", str(ficha.ruta), "-map",
+                                          f"0:a:{pista}", "-vn", "-sn", "-dn", *forma, "-ar", str(HZ_AUDIO),
+                                          "-f", "s16le", "-acodec", "pcm_s16le", str(parte)], float(ficha.duracion),
+                                    al_avanzar=al_avanzar)
+                    canales = 2 if forma[0] == "-af" else 1
+                    break
+                except FfmpegFallido:
+                    continue
+            if canales:
                 break
-            except FfmpegFallido:
-                continue
         else:
             return
-        sonido = np.memmap(parte, dtype="<f4", mode="r") if parte.stat().st_size >= 4 else np.zeros(0, np.float32)
-        ventanas = len(sonido) // VENTANA_AUDIO
+        cuantas = parte.stat().st_size // (2 * canales)
+        sonido = (np.memmap(parte, dtype="<i2", mode="r", shape=(cuantas, canales)) if cuantas
+                  else np.zeros((0, canales), np.int16))
+        ventanas = cuantas // VENTANA_AUDIO
         rms, sostenido = np.empty(ventanas, np.float32), np.empty(ventanas, np.float32)
         for desde in range(0, ventanas, 20000):
             ctx.comprobar_cancelado()
             hasta = min(ventanas, desde + 20000)
-            bloque = np.abs(np.array(sonido[desde * VENTANA_AUDIO:hasta * VENTANA_AUDIO])).reshape(-1, VENTANA_AUDIO)
-            rms[desde:hasta] = 20 * np.log10(np.sqrt((bloque ** 2).mean(axis=1)) + 1e-10)
-            tres = np.minimum(np.minimum(bloque[:, :-2], bloque[:, 1:-1]), bloque[:, 2:]).max(axis=1)
+            bloque = np.array(sonido[desde * VENTANA_AUDIO:hasta * VENTANA_AUDIO], dtype=np.float32) / 32768.0
+            bloque = np.abs(bloque).reshape(hasta - desde, VENTANA_AUDIO, canales)
+            rms[desde:hasta] = 20 * np.log10(np.sqrt((bloque ** 2).mean(axis=(1, 2))) + 1e-10)
+            tres = np.minimum(np.minimum(bloque[:, :-2], bloque[:, 1:-1]), bloque[:, 2:]).max(axis=(1, 2))
             sostenido[desde:hasta] = 20 * np.log10(tres + 1e-10)
         del sonido
         m.paso_audio, m.rms_db, m.sostenido_db = VENTANA_AUDIO / HZ_AUDIO, rms, sostenido
@@ -121,10 +138,17 @@ def medir_sonido(ctx, ffmpeg: Path, ficha, tmp: Path, m: Medidas) -> None:
         parte.unlink(missing_ok=True)
 
 
-def medir(ctx, ffmpeg: Path, ficha, tmp: Path) -> Medidas:
-    """Imagen (si es vídeo) y sonido. Lanza `NoMedible` si un vídeo no tiene imagen legible."""
+def medir(ctx, ffmpeg: Path, ficha, tmp: Path, al_avanzar=None) -> Medidas:
+    """Imagen (si es vídeo) y sonido. Lanza `NoMedible` si un vídeo no tiene imagen legible.
+    `al_avanzar(fraccion)`: cuánto del clip va medido (0–1), para la barra de progreso."""
     m = Medidas()
+    duracion = max(float(ficha.duracion or 0), 1e-6)
+    partes = 2 if ficha.tipo == "video" else 1
+
+    def avance(desde):
+        return (lambda s: al_avanzar(min(1.0, (desde + s / duracion) / partes))) if al_avanzar else None
+
     if ficha.tipo == "video":
-        medir_imagen(ctx, ffmpeg, ficha, tmp, m)
-    medir_sonido(ctx, ffmpeg, ficha, tmp, m)
+        medir_imagen(ctx, ffmpeg, ficha, tmp, m, avance(0))
+    medir_sonido(ctx, ffmpeg, ficha, tmp, m, avance(partes - 1))
     return m

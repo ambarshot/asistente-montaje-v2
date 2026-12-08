@@ -99,7 +99,7 @@ class _Escritor:
     def _clip_de_bin(self, evento, clip: Clip):
         f = clip.ficha
         ref = self._asset(clip)
-        fps = f.fps or Fraction(25)
+        fps = f.fps or (self.p.secuencias[0].fps if self.p.secuencias else Fraction(25))   # como xmeml
         inicio = self.inicio_asset[f.ruta]
         duracion = Fraction(f.fotogramas) / f.fps if f.fps else f.duracion
         if clip.subclip:

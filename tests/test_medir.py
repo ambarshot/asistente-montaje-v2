@@ -71,3 +71,26 @@ def test_cancelar_sin_temporales(tmp_path, herramientas):
 
 def test_clips_largos_menos_muestras():
     assert muestras_por_segundo(60) == 5.0 and muestras_por_segundo(3600) == 1.0 and muestras_por_segundo(4 * 3600) == 0.5
+
+
+def _wav(herramientas, ruta, izquierda, derecha):
+    ffmpeg, ffprobe = herramientas
+    subprocess.run([str(ffmpeg), "-v", "error", "-y", "-f", "lavfi", "-i",
+                    f"aevalsrc={izquierda}|{derecha}:s=48000:d=4", "-c:a", "pcm_s16le", str(ruta)], check=True)
+    return ficha_desde_ffprobe(sondear(ruta, ffprobe), ruta, ruta.stat().st_mtime)
+
+
+@pytest.mark.parametrize("izquierda, derecha, saturado", [
+    ("0.79*sin(2*PI*220*t)", "0.79*sin(2*PI*220*t)", False),     # estéreo limpio y alto: no está saturado
+    ("1.6*sin(2*PI*220*t)", "0.01*sin(2*PI*220*t)", True),       # un solo canal recortado: sí
+])
+def test_saturacion_por_canal(tmp_path, herramientas, izquierda, derecha, saturado):
+    ficha = _wav(herramientas, tmp_path / "s.wav", izquierda, derecha)
+    m = medir(Ctx(), herramientas[0], ficha, tmp_path / "tmp")
+    assert any(e.tipo == "saturado" for e in eventos(m)) == saturado
+
+
+def test_fase_opuesta_no_es_silencio(tmp_path, herramientas):
+    ficha = _wav(herramientas, tmp_path / "s.wav", "0.5*sin(2*PI*220*t)", "-0.5*sin(2*PI*220*t)")
+    m = medir(Ctx(), herramientas[0], ficha, tmp_path / "tmp")
+    assert not any(e.tipo == "silencio" for e in eventos(m))

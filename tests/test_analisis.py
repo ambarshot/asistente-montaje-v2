@@ -134,3 +134,29 @@ def test_medidas_danadas_se_vuelven_a_medir(tmp_path):
     assert Medidas.cargar(ruta) is None
     ruta.write_bytes(b"")
     assert Medidas.cargar(ruta) is None
+
+
+def test_clip_negro_entero_no_llega_a_selects():
+    m = medidas(media=3.0)
+    t = tramos(m, eventos(m), 10.0)
+    assert t and all(x.nota < 70 for x in t)
+    assert any("casi todo el tramo" in r for r in t[0].razones)
+
+
+def test_un_defecto_pequeno_no_veta():
+    from asistente.analisis import Evento
+    t = tramos(medidas(), [Evento("subexpuesto", 0.0, 1.0)], 8.0)
+    assert t[0].nota == 75
+
+
+def test_clip_largo_con_pocas_muestras_no_juzga_el_movimiento():
+    """A 1 muestra/s entre fotogramas pasa demasiado: ni «movida» ni «barrido» serían de fiar."""
+    m = medidas(segundos=120.0)
+    m.paso = 1.0
+    n = len(m.nitidez)
+    m.medias, m.quemados, m.nitidez, m.cambio = (np.resize(x, 120) for x in (m.medias, m.quemados, m.nitidez,
+                                                                              m.cambio))
+    m.movimiento = np.zeros((120, 3), np.float32)
+    m.movimiento[:, 2] = 0.5
+    m.movimiento[::2, 0] = 40.0                           # vaivén enorme entre muestras
+    assert n and not {e.tipo for e in eventos(m)} & {"movida", "barrido"}

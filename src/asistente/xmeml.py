@@ -61,12 +61,13 @@ def _timecode(padre, fps: Fraction, tc: str | None):
     _sub(t, "displayformat", "DF" if tc_es_drop(tc, fps) else "NDF")
 
 
-def _marcador(padre, m: Marcador):
+def _marcador(padre, m: Marcador, desde: int = 0):
+    """`desde`: la entrada del trozo (los marcadores de un <clipitem> van en tiempo del archivo)."""
     e = _sub(padre, "marker")
     _sub(e, "comment", m.comentario)
     _sub(e, "name", m.nombre)
-    _sub(e, "in", m.entrada)
-    _sub(e, "out", m.salida)
+    _sub(e, "in", desde + m.entrada)
+    _sub(e, "out", m.salida if m.salida < 0 else desde + m.salida)
     if m.color in COLORES_PPRO:
         _sub(e, "pproColor", COLORES_PPRO[m.color])
 
@@ -361,7 +362,7 @@ class _Escritor:
                     miembros.append((a, "audio", numero, siguiente("audio", numero)))
                 if miembros:
                     for m in item.marcadores:
-                        _marcador(miembros[0][0], m)
+                        _marcador(miembros[0][0], m, item.entrada)
                 if len(miembros) > 1:
                     for destino, *_ in miembros:
                         for elemento, tipo, numero, indice in miembros:

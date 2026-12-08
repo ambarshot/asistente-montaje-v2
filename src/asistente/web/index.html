@@ -198,6 +198,8 @@
         <div class="acciones">
           <button type="button" class="boton boton--texto" data-ir="importar">Importar más material</button>
           <button type="button" class="boton boton--texto" data-ir="voz">Transcripción</button>
+          <button type="button" class="boton boton--texto" data-ir="partes">Partes y guion</button>
+          <button type="button" class="boton boton--texto" data-ir="visionado">Visionado</button>
           <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
         </div>
       </div>
@@ -372,6 +374,91 @@
         <p id="glosario-estado" role="status" aria-live="polite"></p>
       </section>
     </div>
+
+    <div class="vista" id="vista-partes" data-vista="partes" hidden>
+      <div class="cabecera">
+        <h1 id="partes-titulo" tabindex="-1">Partes y guion</h1>
+        <div class="acciones">
+          <button type="button" class="boton boton--texto" data-ir="preparar">Preparar</button>
+          <button type="button" class="boton boton--texto" data-ir="visionado">Visionado</button>
+          <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
+        </div>
+      </div>
+      <p class="entrada">Pasa el parte de script de papel a una tabla y la app marcará las tomas buenas y malas, emparejará cada clip con su sonido y montará la secuencia «Assembly».</p>
+
+      <section class="bloque" aria-labelledby="partes-paso1">
+        <h2 id="partes-paso1">1. Pasa el parte a la tabla</h2>
+        <p>Rellena la plantilla a mano, o haz fotos del parte y pídeselo a tu IA (ChatGPT, Claude…) con el texto de abajo. La app no usa ninguna IA: el texto solo se copia.</p>
+        <div class="acciones">
+          <button type="button" class="boton boton--primario" id="partes-copiar">Copiar prompt para tu IA</button>
+          <button type="button" class="boton boton--secundario" data-plantilla="xlsx">Plantilla en Excel</button>
+          <button type="button" class="boton boton--secundario" data-plantilla="csv">Plantilla en CSV</button>
+        </div>
+        <p id="partes-copiado" role="status" aria-live="polite"></p>
+        <details class="plegable formulario">
+          <summary>Ver el texto para tu IA</summary>
+          <label class="visually-hidden" for="partes-prompt">Texto para tu IA</label>
+          <textarea id="partes-prompt" rows="14" readonly spellcheck="false"></textarea>
+        </details>
+      </section>
+
+      <section class="bloque" aria-labelledby="partes-paso2">
+        <h2 id="partes-paso2">2. Revisa la tabla</h2>
+        <form class="formulario" id="form-parte" novalidate>
+          <div class="campo">
+            <label for="parte-ruta">Tabla del parte (Excel o CSV)</label>
+            <div class="campo__fila">
+              <input type="text" id="parte-ruta" autocomplete="off" spellcheck="false" placeholder="D:\Faro\parte.xlsx" aria-describedby="parte-ayuda">
+              <button type="button" class="boton boton--secundario" id="parte-elegir">Elegir tabla…</button>
+            </div>
+            <p class="nota" id="parte-ayuda">Antes de usarla te enseño qué he entendido y lo que no cuadra. No se guarda nada hasta que pulses «Usar este parte».</p>
+          </div>
+          <div class="acciones">
+            <button type="submit" class="boton boton--primario" id="parte-revisar">Revisar la tabla</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="resultado" id="parte-revision" aria-labelledby="parte-revision-titulo" hidden>
+        <h2 id="parte-revision-titulo" tabindex="-1">Esto es lo que he entendido</h2>
+        <p id="parte-resumen"></p>
+        <h3 id="parte-avisos-titulo" hidden>Lo que no cuadra</h3>
+        <ul class="aviso__lista" id="parte-avisos" aria-labelledby="parte-avisos-titulo" hidden></ul>
+        <table class="tabla" id="parte-tabla" hidden>
+          <caption class="visually-hidden">Clips del parte</caption>
+          <thead><tr><th scope="col">Fila</th><th scope="col">Clip</th><th scope="col">Sonido</th><th scope="col">Escena</th><th scope="col">Plano</th><th scope="col">Toma</th><th scope="col">Nota</th><th scope="col">Dudoso</th></tr></thead>
+          <tbody id="parte-filas"></tbody>
+        </table>
+        <div class="acciones">
+          <button type="button" class="boton boton--primario" id="parte-usar">Usar este parte</button>
+        </div>
+        <p id="parte-estado" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+
+    <div class="vista" id="vista-visionado" data-vista="visionado" hidden>
+      <div class="cabecera">
+        <h1 id="visionado-titulo" tabindex="-1">Visionado</h1>
+        <div class="acciones">
+          <button type="button" class="boton boton--texto" data-ir="preparar">Preparar</button>
+          <button type="button" class="boton boton--texto" data-ir="partes">Partes y guion</button>
+          <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
+        </div>
+      </div>
+      <p class="entrada" id="visionado-datos">Pon tu nota a cada clip. La tuya manda sobre la del parte. Se usa la próxima vez que pulses Empezar en Preparar (Selects, Assembly y marcadores).</p>
+      <div class="acciones">
+        <button type="button" class="boton boton--secundario" id="hoja-exportar">Abrir en Excel</button>
+        <button type="button" class="boton boton--secundario" id="hoja-importar">Traer las notas de Excel…</button>
+      </div>
+      <p id="visionado-estado" role="status" aria-live="polite"></p>
+      <form class="formulario" id="form-visionado" novalidate>
+        <table class="tabla tabla--editable" id="visionado-tabla" hidden>
+          <caption class="visually-hidden">Clips del proyecto con sus notas</caption>
+          <thead><tr><th scope="col">Clip</th><th scope="col" class="num">Duración</th><th scope="col">Escena, plano y toma</th><th scope="col">Parte</th><th scope="col">Mi nota</th><th scope="col">Comentario</th></tr></thead>
+          <tbody id="visionado-filas"></tbody>
+        </table>
+      </form>
+    </div>
   </main>
 
   <dialog class="dialogo dialogo--ancho" id="plantillas" aria-labelledby="plantillas-titulo">
@@ -434,5 +521,6 @@
   <script src="/web/proyecto.js"></script>
   <script src="/web/preparar.js"></script>
   <script src="/web/voz.js"></script>
+  <script src="/web/partes.js"></script>
 </body>
 </html>

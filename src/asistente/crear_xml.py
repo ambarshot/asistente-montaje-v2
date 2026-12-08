@@ -68,13 +68,14 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
         manuales = {r: i.nota for r, i in notas.items() if i.nota in ("buena", "mala")}
         for ruta, (_tramos, evs) in (analisis or {}).items():
             if ruta in clips:
-                marcar_avisos(clips[ruta], evs)
+                marcar_avisos(clips[ruta], evs, todo.fps)
         for ruta, info in notas.items():
             if ruta in clips:
                 marcar_nota(clips[ruta], info)
         if analisis:
             selects = secuencia_selects(list(clips.values()), {r: t for r, (t, _e) in analisis.items()}, formato,
-                                        nota_minima, notas_manuales=manuales)
+                                        nota_minima, notas_manuales=manuales,
+                                        del_parte={r for r, i in notas.items() if not i.nota_manual})
             if selects is not None:
                 proyecto.secuencias.append(selects)
         tomas = {r: InfoToma(i.escena, i.plano, i.toma, i.nota, i.sonido) for r, i in notas.items()}

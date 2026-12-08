@@ -74,7 +74,7 @@ def test_mide_avisa_y_sigue_con_un_clip_roto(tmp_path, clips):
 def test_segunda_vez_no_vuelve_a_leer_los_videos(tmp_path, clips, monkeypatch):
     ejecutar_pasos(Ctx(), _entorno(tmp_path, clips), SOLO_ANALISIS)
 
-    def prohibido(ctx, ffmpeg, ficha, tmp):
+    def prohibido(ctx, ffmpeg, ficha, tmp, al_avanzar=None):
         if ficha.ruta.name == "roto.mp4":          # lo roto se reintenta: puede que lo hayan arreglado
             raise medir.NoMedible("roto")
         raise AssertionError("ha vuelto a leer un vídeo")
@@ -106,8 +106,30 @@ def test_la_cancion_no_se_avisa_como_saturada():
     from asistente.analisis import Evento
     from asistente.pasos.analizar import avisos_utiles
     evs = [Evento("saturado", 1.0, 2.0), Evento("silencio", 5.0, 10.0)]
-    assert [e.tipo for e in avisos_utiles(evs, es_cancion=True)] == ["silencio"]
-    assert [e.tipo for e in avisos_utiles(evs, es_cancion=False)] == ["saturado", "silencio"]
+    assert [e.tipo for e in avisos_utiles(evs, es_cancion=True, con_voz=True)] == ["silencio"]
+    assert [e.tipo for e in avisos_utiles(evs, es_cancion=False, con_voz=True)] == ["saturado", "silencio"]
+    # Un silencio solo es un aviso en un clip con voz (en un recurso o en la grabadora es normal)
+    assert [e.tipo for e in avisos_utiles(evs, es_cancion=False, con_voz=False)] == ["saturado"]
+
+
+def test_no_poder_guardar_las_medidas_no_para_el_paso(tmp_path, clips, monkeypatch):
+    from asistente.analisis import Medidas
+
+    def sin_sitio(self, ruta):
+        raise OSError("disco lleno")
+
+    monkeypatch.setattr(Medidas, "guardar", sin_sitio)
+    r = ejecutar_pasos(Ctx(), _entorno(tmp_path, clips), SOLO_ANALISIS)["analizar"]
+    assert r.datos["videos"] == 2
+
+
+def test_restos_de_un_cierre_brusco_se_borran(tmp_path, clips):
+    entorno = _entorno(tmp_path, clips)
+    carpeta = entorno.proyecto / "_asistente" / "analisis"
+    carpeta.mkdir(parents=True)
+    (carpeta / "viejo.npz.tmp").write_bytes(b"x")
+    ejecutar_pasos(Ctx(), entorno, SOLO_ANALISIS)
+    assert not (carpeta / "viejo.npz.tmp").exists()
 
 
 def test_informe_resume_los_avisos_repetidos():
@@ -119,3 +141,10 @@ def test_informe_resume_los_avisos_repetidos():
     html = "".join(apartado_analisis(r))
     assert "Barrido intencionado: 10 veces" in html and "Desenfocado del 0:50 al 0:52" in html
     assert "0:04 al 0:05" not in html
+
+
+def test_progreso_dentro_de_un_clip(tmp_path, clips):
+    """Con un vídeo de 2 h la barra no puede quedarse quieta: se ve el % del clip que se está midiendo."""
+    ctx = Ctx()
+    ejecutar_pasos(ctx, _entorno(tmp_path, clips), SOLO_ANALISIS)
+    assert any("Analizando A001.mp4" in m and "%" in m for m in ctx.textos)

@@ -144,3 +144,19 @@ def test_fcpxml_asset_con_todos_sus_canales():
     raiz = _multipista()
     asset = next(a for a in raiz.iter("asset") if a.get("name") == "B001.MP4")
     assert asset.get("audioChannels") == "4"
+
+
+def test_marcador_de_un_wav_al_ritmo_de_la_secuencia():
+    """Igual que en el XML de Premiere: en un archivo de solo sonido, los fotogramas son los de la secuencia."""
+    p = proyecto_base()
+    p.secuencias[0].fps = Fraction(50)
+    wav = next(c for b in p.bins for c in _todos(b) if c.ficha.tipo == "audio")
+    wav.marcadores.append(Marcador("Saturado", entrada=100))
+    raiz = ET.fromstring(escribir_fcpxml(p))
+    clip = next(c for c in raiz.iter("asset-clip") if c.get("name") == "ZOOM0001.WAV")
+    assert segundos(clip.find("marker").get("start")) - segundos(clip.get("start")) == 2
+
+
+def _todos(carpeta):
+    for h in carpeta.hijos:
+        yield from (_todos(h) if hasattr(h, "hijos") else [h])

@@ -5,6 +5,7 @@ mínima o los pesos recalcula sin volver a leer el vídeo. Un clip que no se pue
 """
 
 import hashlib
+import json
 from fractions import Fraction
 from pathlib import Path
 
@@ -49,14 +50,29 @@ def _que_se_analiza(entorno):
 
 def _limpiar_viejas(carpeta: Path, vigentes: set[Path]) -> None:
     if carpeta.is_dir():
-        for resto in carpeta.glob("*.npz"):
+        for resto in [*carpeta.glob("*.npz"), *carpeta.glob("*.npz.tmp")]:
             if resto not in vigentes:
                 resto.unlink(missing_ok=True)
 
 
-def avisos_utiles(evs: list, es_cancion: bool) -> list:
-    """La canción del proyecto viene masterizada: llega al tope a propósito y no se avisa como saturada."""
-    return [e for e in evs if not (es_cancion and e.tipo == "saturado")]
+def avisos_utiles(evs: list, es_cancion: bool, con_voz: bool) -> list:
+    """La canción del proyecto viene masterizada: llega al tope a propósito y no se avisa como saturada.
+    Un silencio solo es aviso en un clip con voz: en un recurso o en la grabadora es lo normal."""
+    return [e for e in evs if not (es_cancion and e.tipo == "saturado") and not (e.tipo == "silencio" and not con_voz)]
+
+
+def _con_voz(con, proyecto: Path) -> set[str]:
+    """Claves de los clips en los que Transcribir encontró voz."""
+    if con is None:
+        return set()
+    salida = set()
+    for fila in con.execute("SELECT clip, firma FROM transcripciones"):
+        try:
+            if "sin_voz" not in json.loads(fila["firma"]):
+                salida.add(fila["clip"])
+        except ValueError:
+            continue
+    return salida
 
 
 def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
@@ -78,7 +94,10 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
             else:
                 ctx.progreso(n, len(lista), f"Analizando {ficha.ruta.name}…")
                 try:
-                    m = medidor.medir(ctx, entorno.ffmpeg, ficha, tmp)
+                    def al_avanzar(fraccion, n=n, nombre=ficha.ruta.name):
+                        ctx.progreso(n, len(lista), f"Analizando {nombre}… ({int(fraccion * 100)} %)")
+
+                    m = medidor.medir(ctx, entorno.ffmpeg, ficha, tmp, al_avanzar)
                 except (medidor.NoMedible, FfmpegFallido, OSError) as error:
                     motivo = str(error) or "no se ha podido leer"
                     texto = f"«{ficha.ruta.name}»: no lo he podido analizar ({motivo}). Los demás siguen."
@@ -86,7 +105,11 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                     no_medibles.append(ficha.ruta.name)
                     errores.append(texto)
                     continue
-                m.guardar(ruta)
+                try:
+                    m.guardar(ruta)
+                except OSError as error:      # sin sitio, sin permiso…: se usa igual y se mide otra vez la próxima
+                    ctx.incidencia(f"No he podido guardar el análisis de «{ficha.ruta.name}» ({error}); "
+                                   "lo repetiré la próxima vez.")
                 hechos += 1
             medidas[origen] = (ficha, m, ruta)
     finally:
@@ -99,8 +122,11 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     nitidez_proyecto = float(np.median(nitideces)) if nitideces else None
     minima = nota_minima(ajustes)
     analisis, avisos, selects = {}, [], 0
+    con_voz = _con_voz(entorno.con, proyecto)
     for origen, (ficha, m, _r) in medidas.items():
-        evs = avisos_utiles(eventos(m), es_cancion=origen == entorno.cancion or ficha.ruta == entorno.cancion)
+        voz = bool({clave(origen, proyecto), clave(ficha.ruta, proyecto)} & con_voz)
+        evs = avisos_utiles(eventos(m), es_cancion=origen == entorno.cancion or ficha.ruta == entorno.cancion,
+                            con_voz=voz)
         t = tramos(m, evs, float(ficha.duracion or Fraction(0)), pesos, nitidez_proyecto)
         analisis[origen] = (t, evs)
         if ficha.ruta != origen:

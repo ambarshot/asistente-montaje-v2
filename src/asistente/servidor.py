@@ -26,7 +26,7 @@ from asistente.codificadores import detectar
 from asistente.pasos import PASOS
 from asistente.pasos import transcribir as voz_proyecto
 from asistente.transcripcion import buscar as buscar_en_transcripciones, leer_glosario
-from asistente.derivados import clave
+from asistente.derivados import clave as clave_de_ruta
 from asistente.notas import NOTAS_VALIDAS, poner_nota
 from asistente.plantilla_parte import PROMPT, plantilla_csv, plantilla_xlsx
 from asistente.visionado import escribir_hoja, filas_visionado, importar_hoja, revisar_parte, sincronizados, usar_parte
@@ -395,7 +395,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         con = bd.abrir_bd(proyecto)
         try:
             fichas, _ = _fichas_del_proyecto(con, proyecto)
-            ficha = next((f for f in fichas if f.tipo == "video" and clave(f.ruta, proyecto) == peticion.clip), None)
+            ficha = next((f for f in fichas if f.tipo == "video" and clave_de_ruta(f.ruta, proyecto) == peticion.clip), None)
             if ficha is None:
                 raise ErrorParaUsuario("No encuentro ese clip en el proyecto.", peticion.clip)
             poner_nota(con, proyecto, ficha.ruta, peticion.nota, peticion.comentario)

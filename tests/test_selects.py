@@ -70,3 +70,24 @@ def test_avisos_como_marcadores_rojos_en_el_clip():
     marcar_avisos(a, [Evento("desenfoque", 4.0, 7.0), Evento("corte", 9.0, 9.0), Evento("barrido", 1.0, 3.0)])
     assert [(m.nombre, m.entrada, m.salida, m.color) for m in a.marcadores] == \
         [("Desenfocado", 200, 350, "rojo"), ("Barrido intencionado", 50, 150, "azul")]
+
+
+def test_avisos_de_un_wav_al_ritmo_de_la_secuencia_y_dentro_del_clip():
+    """Un WAV no tiene fotogramas: sus marcadores van al ritmo de la secuencia (como los escribe el XML)."""
+    import dataclasses
+    wav = clip("080101-002.wav", 2, segundos=12.0)
+    wav.ficha = dataclasses.replace(wav.ficha, tipo="audio", fps=None, fotogramas=0)
+    marcar_avisos(wav, [Evento("saturado", 10.0, 11.0), Evento("silencio", 11.5, 13.0)], fps_sin_video=Fraction(50))
+    assert [(m.entrada, m.salida) for m in wav.marcadores] == [(500, 550), (575, 600)]
+
+
+def test_tramos_de_menos_de_2_s_no_entran():
+    from asistente.selects import elegidos
+    assert elegidos([Tramo(0, 1.5, 100, [])], 70, 3) == []
+    assert len(elegidos([Tramo(0, 2.0, 100, [])], 70, 3)) == 1
+
+
+def test_buena_del_parte_dice_que_es_del_parte():
+    a = clip("A.mp4", 1)
+    s = secuencia_selects([a], {}, F25, notas_manuales={a.ficha.ruta: "buena"}, del_parte={a.ficha.ruta})
+    assert s.items[0].marcadores[0].nombre == "Buena (parte)"

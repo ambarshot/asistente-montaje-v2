@@ -37,7 +37,7 @@ más»; GB con coma; `--comprobar` carga de verdad el filtro de voz. **Aplazados
 corrección cuya palabra ya no está se olvida sin avisar; filtro «www/youtube» heredado de la v1;
 cancelar mientras carga el modelo puede tardar 1–2 minutos.
 
-## Fase 7 — Análisis y selects (casi terminada)
+## Fase 7 — Análisis y selects (terminada, instalador 0.7.0)
 - Paso **Analizar y Selects** (encendido en todos): mide cada clip (imagen a 5 muestras/s y sonido),
   avisos como marcadores (rojo: desenfocado, borroso, movida, sub/sobreexpuesto, saturado, silencio;
   azul: barrido) y una nota 0–100 por tramo con su porqué. Secuencia **«Selects»**: los mejores tramos
@@ -47,25 +47,47 @@ cancelar mientras carga el modelo puede tardar 1–2 minutos.
   principio a fin (ya no se avisa en la canción); la cámara en mano daba decenas de «barridos» (ahora
   exige un movimiento más claro y de 1,5 s, y junta los seguidos); el informe cuenta los repetidos
   («Barrido intencionado: 9 veces») en vez de listarlos.
-- **Revisión independiente hecha (2026-12-08). PENDIENTE DE ARREGLAR (siguiente sesión, cada uno con su test):**
-  1. CRÍTICO: «Audio saturado» se mide mezclando a mono (ffmpeg suma canales): estéreo limpio y alto sale
-     saturado y un solo canal recortado no se avisa. Medir por canal (2 como mucho, 16 kHz, s16).
-  2. Hecho: medidas guardadas dañadas ya se vuelven a medir. Falta meter `m.guardar` dentro del try del clip.
-  3. Un clip negro, quemado o movido entero entra en Selects (nota 70–75): vetar si el defecto cubre >50 %.
-  4. El marcador «Nota N» del select en el XML de Premiere apunta al fotograma 0: xmeml debe sumar
-     `item.entrada` (FCPXML ya lo hace). Añadir a las pruebas de Premiere.
-  5. Avisos en WAV: `marcar_avisos` usa 25 fps y xmeml el fps de la secuencia; pasar el de la secuencia.
-  6. «Silencio» sale como aviso rojo en todo; solo en clips con voz (lo sabe Transcribir) o no rojo.
-  Menores: progreso dentro de clips largos; tramos <2 s en Selects; movida/barrido a <2 muestras/s;
-  restos .npz.tmp; recortar marcadores a la duración del clip; tests de vertical con giro y clip negro.
+- **Revisión independiente (2026-12-08): arreglado, cada uno con su test:**
+  - «Audio saturado» se medía mezclando a mono (ffmpeg suma los canales): ahora se mide cada canal
+    (los dos primeros). Un estéreo limpio y alto ya no sale saturado; un solo canal recortado sí se avisa;
+    dos canales en fase opuesta ya no salen como «Silencio». La caché del análisis pasa a la versión 2
+    (se vuelve a medir una vez).
+  - Medidas guardadas dañadas o imposibles de guardar (disco lleno) ya no paran el paso.
+  - Un clip negro, quemado, movido o desenfocado casi entero se queda en 40 como mucho: no entra en
+    Selects. Por qué: un solo defecto restaba 25–30 y el tramo seguía llegando a 70.
+  - El marcador «Nota N» de cada select caía en el fotograma 0 en Premiere: ahora va en su sitio.
+  - Avisos en los WAV de la grabadora (y los beats en la canción, en FCPXML) al ritmo de la secuencia,
+    igual en los dos XML; los marcadores no pasan del final del clip.
+  - «Silencio» solo se avisa en clips en los que Transcribir encontró voz. Por qué: en recursos y en la
+    grabadora el silencio es normal y llenaba Premiere de marcadores rojos.
+  - Tramos de menos de 2 s no entran en Selects; con menos de 2 muestras/s (clips de más de 20 min) no se
+    juzga «movida» ni «barrido»; la barra avanza dentro de cada clip («Analizando X… (40 %)»); se borran
+    los restos `.npz.tmp`.
+  - No hecho (decidido): partir los tramos también por los avisos (mejora, no fallo; para la v2) y mover
+    los pesos por tipo de trabajo a `perfiles.py` (no cambia nada para el usuario).
 
-## Fase 8 — en marcha (sin cerrar)
-Hecho con tests: formato y lectura del parte (`parte.py`), plantilla CSV/XLSX y prompt
-(`plantilla_parte.py`), cruce con clips y sonidos (`cruce_parte.py`), notas (tabla `notas`, esquema v5;
-las tuyas mandan), secuencia «Assembly», marcadores buena/mala en el XML, hoja de visionado de ida y
-vuelta y rutas del servidor (`/api/partes/*`, `/api/visionado*`). **Falta:** pantallas «Partes y guion»
-y «Visionado» (`partes.js`, `visionado.js`, con teclado), prueba con la página 5 del parte real de
-«Faro», instalador 0.8.0, revisión independiente y cierre.
+## Fase 8 — Visionado, partes y assembly (hecha; falta la revisión independiente)
+- Pestaña **«Partes y guion»** (desde Preparar): «Copiar prompt para tu IA» (la app no usa IA: solo
+  copia el texto), plantilla en Excel o CSV (se guarda en `Documentos` del proyecto y se abre su
+  carpeta), y «Revisar la tabla»: enseña qué ha entendido (clip, sonido, escena, plano, toma, nota,
+  dudoso) y lo que no cuadra **antes** de guardar nada; «Usar este parte» lo guarda y deja una copia en
+  `Documentos\Partes`.
+- Pestaña **«Visionado»**: cada vídeo con lo que dice el parte y tu nota (buena, mala, dudosa) y tu
+  comentario, que se guardan al momento. La tuya manda y el parte nunca la pisa. «Abrir en Excel» y
+  «Traer las notas de Excel…» para hacerlo en la hoja.
+- En el XML: marcadores «Buena (parte)» / «Mala (tuya)»… en cada clip; **«Assembly»** con las tomas
+  buenas por escena y plano (si un plano no tiene buena, la última que no sea mala, en rojo) y su WAV
+  sincronizado debajo con el sonido de cámara silenciado; «Selects» respeta tus notas.
+- Decisiones: 1) «vídeo ✓ audio ✗» cuenta como **mala** en conjunto (en el Assembly gana otra toma del
+  plano), pero el marcador dice «Imagen buena · Audio mala». 2) Los «dudosos» de filas de clips que no
+  están en el proyecto no se avisan (ruido de otras jornadas). 3) El nombre del sonido se casa por sus
+  números: «Mono 07» → 080101-007.wav; si hay varios iguales, desempata con la sincronía.
+- **Prueba con el parte real** (página 5 de SCRIPT_FARO.pdf, pasada a tabla como lo haría tu IA):
+  18 filas; 7 con su clip; 11 de otros clips ignoradas sin error. Cuadra con el LEEME: buenas C0342
+  (pl. 24 t. 2) y C0346 (pl. 25 t. 4); C0341 imagen buena y sonido malo; C0343, C0344, C0345 y C0347
+  malas; aviso «El parte dice que C0347 tiene el sonido MONO-080101-008 y no está en el material».
+  La sincronía por sonido da exactamente las mismas parejas que el parte (C0341→002 … C0346→007).
+  Assembly: C0342 + 080101-003.wav y C0346 + 080101-007.wav; el plano 26 queda fuera (solo toma mala).
 
 ## Fase 5 — Sonido y ritmo: qué hay (instalador 0.5.0)
 - Pasos nuevos en Preparar: **Sincronizar por sonido** (canción en videoclip; grabadora y cámaras
@@ -143,6 +165,20 @@ Instalador `dist\instalador\AsistenteMontaje-0.5.0-instalador.exe`. Para cada pr
       la app se ha pasado de prudente y lo ajusto.
 6. Evento: selecciona la secuencia Multicámara → anídala → clic derecho → Multicámara → Habilitar.
 7. Dime para cada caso del 1 al 7 si lo que ha decidido la app (arriba) es lo correcto.
+
+## Pendiente de probar por el autor en Premiere (Fases 7 y 8, instalador 0.8.0)
+1. Corto: en la app, Preparar → «Partes y guion» → «Elegir tabla…» → elige
+   `C:\prueba\pruebas-app\Prueba 7_cortometraje\Documentos\Partes\parte_faro_p5.csv` → «Revisar la
+   tabla» → «Usar este parte» → vuelve a Preparar → Empezar.
+2. Importa en Premiere el `XML\…preparado….xml` del corto y abre **«Assembly»**: deben salir C0342 y
+   C0346, cada una con su WAV debajo (el sonido de cámara apagado). ¿Cuadran labios y claqueta?
+3. Abre **«Selects»** del videoclip: el marcador «Nota N» de cada trozo debe verse **dentro** del trozo
+   (antes caía al principio del archivo). Los rojos («Desenfocado», «Imagen movida»…) ¿están donde de
+   verdad pasa eso? Apunta 2 o 3 que estén mal.
+4. Visionado: cambia la nota de un clip a «mala», vuelve a Preparar → Empezar: ya no debe salir en
+   Selects ni en el Assembly.
+5. «Copiar prompt para tu IA»: pégalo en ChatGPT o Claude con una foto de otra página del parte. ¿La
+   tabla que devuelve se importa sin errores? ¿Marca bien lo dudoso?
 
 ## Fase 4 — Preparar: qué hay (instalador 0.4.0)
 - **XML con stringouts:** además de «Todo el material», una secuencia por día y otra por

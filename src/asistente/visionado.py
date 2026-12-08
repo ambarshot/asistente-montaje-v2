@@ -121,6 +121,8 @@ def revisar_parte(ruta: Path, fichas: list, sincronizados: dict | None = None) -
     graves = [a for a in avisos if a.grave and a.fila == 0]
     cruce = cruzar(filas, fichas, sincronizados) if not graves else None
     if cruce:
+        usadas = {e.fila.numero for e in cruce.emparejadas}
+        avisos = [a for a in avisos if a.fila == 0 or a.fila in usadas]   # lo de otras jornadas no importa
         avisos += cruce.avisos
     return {"filas": len(filas) if not graves else 0,
             "emparejadas": [{"fila": e.fila.numero, "clip": e.video.ruta.name,

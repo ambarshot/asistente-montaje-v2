@@ -7,7 +7,7 @@ Las notas manuales (Fase 8) mandan: «buena» entra siempre (el clip entero), «
 from fractions import Fraction
 from pathlib import Path
 
-from asistente.analisis import NOMBRES, Evento, Tramo
+from asistente.analisis import NOMBRES, TRAMO_MINIMO, Evento, Tramo
 from asistente.montaje import Clip, Formato, Item, Marcador, Secuencia, _clave_rodaje
 from asistente.tiempo import fotogramas_completos, segundos_a_fotogramas
 
@@ -19,19 +19,23 @@ def _fotogramas(segundos: float, fps: Fraction) -> int:
     return segundos_a_fotogramas(Fraction(segundos).limit_denominator(1000), fps)
 
 
-def marcar_avisos(clip: Clip, eventos: list[Evento]) -> None:
-    """Un marcador por aviso, en fotogramas del propio clip. Los cortes de plano no se marcan."""
-    fps = clip.ficha.fps or Fraction(25)
+def marcar_avisos(clip: Clip, eventos: list[Evento], fps_sin_video: Fraction = Fraction(25)) -> None:
+    """Un marcador por aviso, en fotogramas del propio clip (los de solo sonido, al ritmo de la secuencia, que
+    es como los escriben los XML). Recortados a la duración del clip. Los cortes de plano no se marcan."""
+    fps = clip.ficha.fps or fps_sin_video
+    largo = clip.ficha.fotogramas if clip.ficha.fps else fotogramas_completos(clip.ficha.duracion, fps)
     for e in eventos:
         if e.tipo == "corte":
             continue
-        clip.marcadores.append(Marcador(NOMBRES[e.tipo], "Aviso del análisis", _fotogramas(e.inicio, fps),
-                                        _fotogramas(e.fin, fps), "azul" if e.tipo == "barrido" else "rojo"))
+        entrada = min(_fotogramas(e.inicio, fps), max(0, largo - 1))
+        salida = min(_fotogramas(e.fin, fps), largo)
+        clip.marcadores.append(Marcador(NOMBRES[e.tipo], "Aviso del análisis", entrada, max(entrada, salida),
+                                        "azul" if e.tipo == "barrido" else "rojo"))
 
 
 def elegidos(tramos: list[Tramo], nota_minima: int, max_por_clip: int) -> list[tuple[float, float, int, list[str]]]:
     """Los mejores tramos (como mucho `max_por_clip`), en el orden del clip; los seguidos se juntan."""
-    buenos = sorted((t for t in tramos if t.nota >= nota_minima), key=lambda t: (-t.nota, t.inicio))[:max_por_clip]
+    buenos = sorted((t for t in tramos if t.nota >= nota_minima and t.fin - t.inicio >= TRAMO_MINIMO - 1e-6), key=lambda t: (-t.nota, t.inicio))[:max_por_clip]
     juntos: list[list] = []
     for t in sorted(buenos, key=lambda t: t.inicio):
         if juntos and abs(juntos[-1][1] - t.inicio) < 1e-6:
@@ -45,7 +49,8 @@ def elegidos(tramos: list[Tramo], nota_minima: int, max_por_clip: int) -> list[t
 
 def secuencia_selects(clips: list[Clip], analisis: dict[Path, list[Tramo]], formato: Formato,
                       nota_minima: int = NOTA_MINIMA, max_por_clip: int = MAX_POR_CLIP,
-                      notas_manuales: dict[Path, str] | None = None) -> Secuencia | None:
+                      notas_manuales: dict[Path, str] | None = None,
+                      del_parte: set[Path] | None = None) -> Secuencia | None:
     """None si ningún tramo llega a la nota (el informe explica por qué)."""
     notas_manuales = notas_manuales or {}
     fps = formato.fps
@@ -60,7 +65,8 @@ def secuencia_selects(clips: list[Clip], analisis: dict[Path, list[Tramo]], form
             continue
         largo = f.fotogramas if f.fps == fps else fotogramas_completos(f.duracion, fps)
         if manual == "buena":
-            trozos = [(0, largo, Marcador("Buena (tu nota)"))]
+            de = "parte" if f.ruta in (del_parte or set()) else "tu nota"
+            trozos = [(0, largo, Marcador(f"Buena ({de})"))]
         else:
             trozos = []
             for desde, hasta, nota, razones in elegidos(analisis.get(f.ruta) or [], nota_minima, max_por_clip):

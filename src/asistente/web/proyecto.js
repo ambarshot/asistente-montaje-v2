@@ -57,6 +57,8 @@
       window.preparar.entrar(estado.proyecto && { ...estado.proyecto, tipoNombre: tipo ? tipo.nombre : "" });
     }
     if (vista === "voz" && window.voz) window.voz.entrar(estado.proyecto);
+    if (vista === "partes" && window.partes) window.partes.entrarPartes(estado.proyecto);
+    if (vista === "visionado" && window.partes) window.partes.entrarVisionado(estado.proyecto);
     if (enfocar) {
       const h1 = document.querySelector(`[data-vista="${vista}"] h1`);
       if (h1) h1.focus();

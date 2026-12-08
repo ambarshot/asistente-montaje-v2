@@ -288,3 +288,16 @@ def test_uuid_de_secuencias_distintos():
     uuids = [s.findtext("uuid") for s in raiz.iter("sequence")]
     ids = [s.get("id") for s in raiz.iter("sequence")]
     assert len(uuids) == len(set(uuids)) == 5 and len(set(ids)) == 5
+
+
+def test_marcador_de_un_trozo_va_en_tiempo_del_material():
+    """En un <clipitem> los marcadores cuentan desde el principio del archivo, no desde el trozo usado."""
+    p = proyecto_base()
+    item = p.secuencias[0].items[0]
+    item.entrada = 20
+    item.marcadores.append(Marcador("Punto", entrada=3))
+    item.marcadores.append(Marcador("Tramo", entrada=0, salida=10))
+    raiz = ET.fromstring(escribir_xmeml(p))
+    punto, tramo = raiz.find(".//sequence//clipitem").findall("marker")
+    assert (punto.findtext("in"), punto.findtext("out")) == ("23", "-1")
+    assert (tramo.findtext("in"), tramo.findtext("out")) == ("20", "30")

@@ -376,3 +376,39 @@ def test_api_glosario_y_buscar(cliente, tmp_path):
     assert r.status_code == 200 and r.json()["glosario"] == ["José", "Castellarri"]
     assert cliente.get("/api/proyectos/glosario").json()["texto"] == "José\nCastellarri"
     assert cliente.get("/api/proyectos/buscar", params={"q": "José"}).json() == []
+
+
+def test_api_partes_y_visionado(cliente, rodaje, tmp_path, monkeypatch):
+    """Fase 8: prompt, plantilla, revisar (sin guardar), usar, visionado, nota y hoja."""
+    monkeypatch.setattr(modulo_servidor, "abrir_en_explorador", lambda carpeta: None)
+    assert cliente.get("/api/visionado").status_code == 422                     # sin proyecto
+    cliente.post("/api/proyectos", json={"padre": str(tmp_path), "nombre": "Corto", "tipo": "cortometraje",
+                                         "plantilla": "dia_camara"})
+    r = cliente.post("/api/trabajos", json={"tipo": "analizar", "origenes": [str(rodaje / "Tarjeta A")],
+                                            "modo": "copiar"})
+    plan = esperar_fin(cliente, r.json()["id"])["resultado"]
+    esperar_fin(cliente, cliente.post("/api/trabajos", json={"tipo": "importar",
+                                                             "importacion": plan["importacion"]}).json()["id"])
+    assert "dudoso" in cliente.get("/api/partes/prompt").json()["texto"]
+    r = cliente.post("/api/partes/plantilla", json={"formato": "xlsx"})
+    assert r.status_code == 200 and Path(r.json()["ruta"]).is_file()
+    filas = cliente.get("/api/visionado").json()
+    assert len(filas) == 1
+    nombre = filas[0]["nombre"]
+    tabla = tmp_path / "parte.csv"
+    tabla.write_text(f"escena;plano;toma;clip;valoracion\n3;24;1;{Path(nombre).stem};buena\n", encoding="utf-8")
+    r = cliente.post("/api/partes/revisar", json={"ruta": str(tabla)})
+    assert r.status_code == 200, r.text
+    assert r.json()["emparejadas"][0]["clip"] == nombre and "_cruce" not in r.json()
+    assert cliente.get("/api/visionado").json()[0]["nota"] == ""                 # revisar no guarda
+    assert cliente.post("/api/partes/usar", json={"ruta": str(tabla)}).json()["guardadas"] == 1
+    assert cliente.get("/api/visionado").json()[0]["nota"] == "buena"
+    r = cliente.post("/api/visionado/nota", json={"clip": filas[0]["clip"], "nota": "mala", "comentario": "no"})
+    assert r.status_code == 200, r.text
+    assert r.json()["nota"] == "mala" and r.json()["de"] == "tuya"
+    assert cliente.post("/api/visionado/nota", json={"clip": filas[0]["clip"], "nota": "quizá"}).status_code == 422
+    assert cliente.post("/api/partes/revisar", json={"ruta": str(tmp_path / "no.csv")}).status_code == 422
+    r = cliente.post("/api/visionado/hoja")
+    assert r.status_code == 200 and Path(r.json()["ruta"]).suffix == ".xlsx"
+    r = cliente.post("/api/visionado/hoja/importar", json={"ruta": r.json()["ruta"]})
+    assert r.status_code == 200 and r.json()["cambiadas"] == 0
