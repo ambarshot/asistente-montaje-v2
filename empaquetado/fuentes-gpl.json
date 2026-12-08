@@ -1,5 +1,5 @@
 {
- "_nota": "Código fuente de cada biblioteca de ffmpeg, según la receta de BtbN de herramientas.json (win64-gpl-shared, 9.0). Lo genera scripts/fuentes_gpl.py descargar.",
+ "_nota": "Código fuente de cada biblioteca de ffmpeg, según la receta de BtbN de herramientas.json (win64-gpl-shared, 9.0). Lo genera scripts/fuentes_gpl.py descargar. «incluye»: lo que la receta baja además dentro de ese repositorio (submódulos, crates de Rust del Cargo.lock en vendor/, subproyectos de meson, el modelo de libopus). Nota: al compilar rav1e la receta actualiza el crate «cc», que solo sirve para compilar y no va dentro de ffmpeg. Los archivos que un repositorio marca como export-ignore (suelen ser pruebas y ajustes del propio repositorio) no van en su archivo; el commit exacto permite recuperarlos.",
  "receta": "c9fe5114060e507409f7ee07edfd82efaf25d767",
  "bibliotecas": [
   {
@@ -7,6 +7,7 @@
    "tipo": "git",
    "origen": "https://github.com/meganz/mingw-std-threads.git",
    "version": "c931bac289dd431f1dd30fc4a5d1a7be36668073",
+   "incluye": [],
    "archivo": "10-mingw-std-threads__mingw-std-threads-c931bac289dd.tar.gz",
    "sha256": "bba362a5fd537ecd223239efa1f7e7c570018e6d5ea7b26cc0515d3ede9da5ad"
   },
@@ -15,6 +16,7 @@
    "tipo": "git",
    "origen": "https://git.code.sf.net/p/mingw-w64/mingw-w64.git",
    "version": "7213d719fe344553aa24fef7cc7dedee4940d594",
+   "incluye": [],
    "archivo": "10-mingw__mingw-w64-7213d719fe34.tar.gz",
    "sha256": "96a6ea933b8d62ecbd73edc6dfdb2cca480f477dd6d2225ff8ba40bc9be0e971"
   },
@@ -23,6 +25,7 @@
    "tipo": "git",
    "origen": "git://git.git.savannah.gnu.org/libiconv.git",
    "version": "b5a1735e02bf43ee6e490fcf9395e8abc8d32432",
+   "incluye": [],
    "archivo": "20-libiconv__libiconv-b5a1735e02bf.tar.gz",
    "sha256": "1a70d42a7aa4b7435f218413f86dafce937beb1bdc7c0a317532d74f7547e8ae"
   },
@@ -31,6 +34,7 @@
    "tipo": "git",
    "origen": "https://github.com/coreutils/gnulib.git",
    "version": "5df606bbd0ef54a8f150c3303c870b9381a661f0",
+   "incluye": [],
    "archivo": "20-libiconv__gnulib-5df606bbd0ef.tar.gz",
    "sha256": "0c27d0d9459e131dcc143f0b074b0940f63cb394b2a281c608fc6fbdd515d3f6"
   },
@@ -39,6 +43,7 @@
    "tipo": "git",
    "origen": "https://github.com/madler/zlib.git",
    "version": "9d314c341b2ce16e01ae44e27ec3dd2f32aa58fd",
+   "incluye": [],
    "archivo": "20-zlib__zlib-9d314c341b2c.tar.gz",
    "sha256": "bb27c6019ed72ea6d3ceb574cd8074083a7391afa08404ddf945bcd24f01742b"
   },
@@ -47,6 +52,7 @@
    "tipo": "git",
    "origen": "https://github.com/FFTW/fftw3.git",
    "version": "a7b679c528330cf6258253d6dcf5ec90552e6c93",
+   "incluye": [],
    "archivo": "25-fftw3__fftw3-a7b679c52833.tar.gz",
    "sha256": "cb4c579c7d67b933b91eb37c0c18e929734ac8cbe7154f742a4a3dde139e18d7"
   },
@@ -55,6 +61,7 @@
    "tipo": "git",
    "origen": "https://github.com/fribidi/fribidi.git",
    "version": "d2f3e1f4946e7cef9789e1c3ebdb4a60d4314c7f",
+   "incluye": [],
    "archivo": "25-fribidi__fribidi-d2f3e1f4946e.tar.gz",
    "sha256": "0a666e0f5a42e9e938e38f6c2859fe39eda37ca9852e8afd1c2d226be163a529"
   },
@@ -63,6 +70,7 @@
    "tipo": "git",
    "origen": "https://github.com/BtbN/gmplib.git",
    "version": "5c3e9a9d52b697cab7b7d26a53972a3bf922d59a",
+   "incluye": [],
    "archivo": "25-gmp__gmplib-5c3e9a9d52b6.tar.gz",
    "sha256": "2c495cfe0d82f176fb3f787e33763968dbffe2d727603c3a428862cade84a63e"
   },
@@ -71,6 +79,7 @@
    "tipo": "git",
    "origen": "https://github.com/xiph/ogg.git",
    "version": "06a5e0262cdc28aa4ae6797627a783b5010440f0",
+   "incluye": [],
    "archivo": "25-libogg__ogg-06a5e0262cdc.tar.gz",
    "sha256": "fd7ab06f9fe9ace6b75d4223cf9034c9648cbe9f16120a344ec82f27c605ca11"
   },
@@ -79,6 +88,7 @@
    "tipo": "git",
    "origen": "https://github.com/glennrp/libpng.git",
    "version": "0b0876829d77db0827a8cc2c4326f63be22b2aa1",
+   "incluye": [],
    "archivo": "25-libpng__libpng-0b0876829d77.tar.gz",
    "sha256": "e8a842d274db0a7399288294522232bb323b4fc4911e86b9702b2db9f826318a"
   },
@@ -87,6 +97,7 @@
    "tipo": "git",
    "origen": "https://github.com/GNOME/libxml2.git",
    "version": "c79c9612fcc77b06b0d16f35fd363d938bdbbf5e",
+   "incluye": [],
    "archivo": "25-libxml2__libxml2-c79c9612fcc7.tar.gz",
    "sha256": "13bda7af58a59bddc052ddb34b3472eb1ee18fdc72465f626daa3e2dd530b269"
   },
@@ -95,14 +106,18 @@
    "tipo": "git",
    "origen": "https://github.com/openssl/openssl.git",
    "version": "openssl-3.6.5",
-   "archivo": "25-openssl__openssl-openssl-3.6.5.tar.gz",
-   "sha256": "04a631a595a3473517a7643690f695783e53378dadb02f74092524a5e31c686c"
+   "incluye": [
+    "submodulos"
+   ],
+   "archivo": "25-openssl__openssl-openssl-3.6.5-completo.tar.gz",
+   "sha256": "54de5024c1435937e5fdf788ac8ccd52508df8b5726122591df32dab133bedd0"
   },
   {
    "etapa": "25-xz",
    "tipo": "git",
    "origen": "https://github.com/tukaani-project/xz.git",
    "version": "299eb5c3f597f107fd6019bf156885ac8bfaa5ea",
+   "incluye": [],
    "archivo": "25-xz__xz-299eb5c3f597.tar.gz",
    "sha256": "c1f497513e85cbc2f3760990a6ed9cbebe6386f273481b87251d0d6eb481c51a"
   },
@@ -111,6 +126,7 @@
    "tipo": "git",
    "origen": "https://github.com/google/brotli.git",
    "version": "2e2bcf17ae7115d84ef6588d9a3651cc987d73e7",
+   "incluye": [],
    "archivo": "45-brotli__brotli-2e2bcf17ae71.tar.gz",
    "sha256": "347a89614fdd147fd47ab1035dac67d50faf0a071fd26ca49dcf1ee513851125"
   },
@@ -119,6 +135,7 @@
    "tipo": "git",
    "origen": "https://github.com/mm2/Little-CMS.git",
    "version": "1112313b3784ced9297d8c0ee076aba17499827a",
+   "incluye": [],
    "archivo": "45-lcms2__Little-CMS-1112313b3784.tar.gz",
    "sha256": "bf8f3ac2d0a291f74225e2447f3703a75530c8be7019c6ea5fab3084be18b474"
   },
@@ -127,6 +144,7 @@
    "tipo": "git",
    "origen": "https://github.com/libffi/libffi.git",
    "version": "bc553867367246d140cd156f060bd0409f57f157",
+   "incluye": [],
    "archivo": "45-libffi__libffi-bc5538673672.tar.gz",
    "sha256": "93e39e60c6a2486f50661a57a95b8d70587c3e9d05e15aae27ccce04c4fe33ac"
   },
@@ -135,6 +153,7 @@
    "tipo": "git",
    "origen": "https://github.com/libsndfile/libsamplerate.git",
    "version": "0844c208f683527c08ea8a80acc13b398aa9c8bf",
+   "incluye": [],
    "archivo": "45-libsamplerate__libsamplerate-0844c208f683.tar.gz",
    "sha256": "c5b976c99196df8247dd429fcaa05f44e281ec15b48f185c9b60c979c468d4c6"
   },
@@ -143,6 +162,7 @@
    "tipo": "git",
    "origen": "https://code.videolan.org/videolan/libudfread.git",
    "version": "b0bc6957e7e07d5f35391f210596d9eb71cffdd9",
+   "incluye": [],
    "archivo": "45-libudfread__libudfread-b0bc6957e7e0.tar.gz",
    "sha256": "4935e39a176e836dedd1a3753a70a633c4a26a53784b0d9bf36098e0b2f83de8"
   },
@@ -151,6 +171,7 @@
    "tipo": "git",
    "origen": "https://github.com/adah1972/libunibreak.git",
    "version": "f8172fe771ef620112247cadfb876aecaa4f769e",
+   "incluye": [],
    "archivo": "45-libunibreak__libunibreak-f8172fe771ef.tar.gz",
    "sha256": "6b4fbe4836f6b1be34a5ba86961b13347169cbefaedaf08fc0b2ddfb718c0193"
   },
@@ -159,6 +180,7 @@
    "tipo": "git",
    "origen": "https://github.com/xiph/vorbis.git",
    "version": "1b75110b5a2754ba1931d82dd83cb822b266a21d",
+   "incluye": [],
    "archivo": "45-libvorbis__vorbis-1b75110b5a27.tar.gz",
    "sha256": "bd0f08c8a63debdce27dd71de7d953f9c92e410d1cfe263220bcb49fff2ab749"
   },
@@ -167,6 +189,7 @@
    "tipo": "git",
    "origen": "https://github.com/KhronosGroup/OpenCL-Headers.git",
    "version": "82f60316cc142e7b21dc1d8983b26de18858fbd9",
+   "incluye": [],
    "archivo": "45-opencl__OpenCL-Headers-82f60316cc14.tar.gz",
    "sha256": "7576bc8ba67af73ef30ae28096b4d19b953e7767960f24fba0e14d97e732f62d"
   },
@@ -175,6 +198,7 @@
    "tipo": "git",
    "origen": "https://github.com/KhronosGroup/OpenCL-ICD-Loader.git",
    "version": "5192c84f8059e5f703e5452929b613f9487f6e4c",
+   "incluye": [],
    "archivo": "45-opencl__OpenCL-ICD-Loader-5192c84f8059.tar.gz",
    "sha256": "c4ac098692a8b23827050cc10169aaae7b5d7578c4da6e2a9cd532964ef25583"
   },
@@ -183,6 +207,7 @@
    "tipo": "git",
    "origen": "https://github.com/PCRE2Project/pcre2.git",
    "version": "be940c4eaec0bc4117e06e8f14e56bf82089be6b",
+   "incluye": [],
    "archivo": "45-pcre2__pcre2-be940c4eaec0.tar.gz",
    "sha256": "e239983e09c9387d69935e3f50771af68d023ea314582f9ae3efe8c67e3d9e87"
   },
@@ -191,6 +216,7 @@
    "tipo": "git",
    "origen": "https://gitlab.freedesktop.org/pixman/pixman.git",
    "version": "e7fd44140fe6edef507d54bdbc25c09543ffc936",
+   "incluye": [],
    "archivo": "45-pixman__pixman-e7fd44140fe6.tar.gz",
    "sha256": "25ac45af9428ff081e9a851690c2a9431876faf222fc7fa4798265438fa71fbd"
   },
@@ -199,6 +225,7 @@
    "tipo": "git",
    "origen": "https://github.com/Netflix/vmaf.git",
    "version": "f712fa7564fe49b12991d83920b83573af2ae063",
+   "incluye": [],
    "archivo": "45-vmaf__vmaf-f712fa7564fe.tar.gz",
    "sha256": "18e7e34c4165d4fd9781beb4aac11866c3b7d5ad4e1149b201417e7b7e379b54"
   },
@@ -207,6 +234,7 @@
    "tipo": "git",
    "origen": "https://github.com/Cyan4973/xxHash.git",
    "version": "61fd0fece2ebafc5bd9b573050e0c046c4e48d28",
+   "incluye": [],
    "archivo": "45-xxhash__xxHash-61fd0fece2eb.tar.gz",
    "sha256": "3151a710abc691e32670a57d5a7458db4581e4b205fc64f588bf882cf77075ce"
   },
@@ -215,6 +243,7 @@
    "tipo": "git",
    "origen": "https://github.com/facebook/zstd.git",
    "version": "49cf51799ea051457f57243527aa2058f999f005",
+   "incluye": [],
    "archivo": "45-zstd__zstd-49cf51799ea0.tar.gz",
    "sha256": "20b3aa4295de44d8ea74c0bedbd036364c9d82609325b660a4900becbd56383a"
   },
@@ -223,6 +252,7 @@
    "tipo": "git",
    "origen": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git",
    "version": "57ee0cfb0e1a08d9041f77435653794c1b012be0",
+   "incluye": [],
    "archivo": "50-amf__AMF-57ee0cfb0e1a.tar.gz",
    "sha256": "4255b6cbf2637c778da77ce77ccbb89e92870b3047af5fd56bb680b043ea60b5"
   },
@@ -231,6 +261,7 @@
    "tipo": "git",
    "origen": "https://aomedia.googlesource.com/aom",
    "version": "9ace39e02a34992b83fc7f7f2bfbbd2e79348c74",
+   "incluye": [],
    "archivo": "50-aom__aom-9ace39e02a34.tar.gz",
    "sha256": "69d3e711a664bdef6c32a1af056eea3572712c5e8179eb1477387abf82967278"
   },
@@ -239,6 +270,7 @@
    "tipo": "git",
    "origen": "https://github.com/AviSynth/AviSynthPlus.git",
    "version": "523370a39933e2f9c208a5d74c1d35d43d177a76",
+   "incluye": [],
    "archivo": "50-avisynth__AviSynthPlus-523370a39933.tar.gz",
    "sha256": "de25f5cba57ead531d718a86379e4500d5061dfe42380070b9f3bd2eac0ba300"
   },
@@ -247,6 +279,7 @@
    "tipo": "git",
    "origen": "https://github.com/acoustid/chromaprint.git",
    "version": "3b38c100022bdfb49be7797c4828a476f1621d55",
+   "incluye": [],
    "archivo": "50-chromaprint__chromaprint-3b38c100022b.tar.gz",
    "sha256": "c68c77e11c9afe905117e3af24eb1bd802342d19b6d4629bae3bebc912df1dc6"
   },
@@ -255,6 +288,7 @@
    "tipo": "git",
    "origen": "https://code.videolan.org/videolan/dav1d.git",
    "version": "b8b2d726b4b78a2fb174cb45baff441b5969672c",
+   "incluye": [],
    "archivo": "50-dav1d__dav1d-b8b2d726b4b7.tar.gz",
    "sha256": "a482884e5095a56224061962228b5b9436330dc971b1e13b6f979073ab91bb71"
   },
@@ -263,6 +297,7 @@
    "tipo": "git",
    "origen": "https://github.com/pkuvcl/davs2.git",
    "version": "b41cf117452e2d73d827f02d3e30aa20f1c721ac",
+   "incluye": [],
    "archivo": "50-davs2__davs2-b41cf117452e.tar.gz",
    "sha256": "efa1d5080a42c6fe4a74177111bc20c82dd1cef7adfc5ed2ca997f4b03c8dd9c"
   },
@@ -271,6 +306,7 @@
    "tipo": "git",
    "origen": "https://github.com/FFmpeg/nv-codec-headers.git",
    "version": "f2053071ea93137255b6dcf42e9b4c9e0965a44e",
+   "incluye": [],
    "archivo": "50-ffnvcodec__nv-codec-headers-f2053071ea93.tar.gz",
    "sha256": "84cefa55265740888a269625474eda5bd018955c2302b72cfe7473ddc82f741f"
   },
@@ -279,6 +315,7 @@
    "tipo": "git",
    "origen": "https://github.com/FFmpeg/nv-codec-headers.git",
    "version": "ced4f8eba3ba5dd431932cba17928f0dffdaeb2b",
+   "incluye": [],
    "archivo": "50-ffnvcodec__nv-codec-headers-ced4f8eba3ba.tar.gz",
    "sha256": "625ddd8f2a603699fdba101bebcde0e7a97bcc7b8a82ec7f45a7d06d61336597"
   },
@@ -287,6 +324,7 @@
    "tipo": "git",
    "origen": "https://github.com/FFmpeg/nv-codec-headers.git",
    "version": "833faee5f7b8d3f56444347c587f4aed11ee213f",
+   "incluye": [],
    "archivo": "50-ffnvcodec__nv-codec-headers-833faee5f7b8.tar.gz",
    "sha256": "1d1d8c3518b48fd11333895ce670f9f53c7f67c716e465547152ae455dd59f11"
   },
@@ -295,6 +333,7 @@
    "tipo": "git",
    "origen": "https://github.com/dyne/frei0r.git",
    "version": "618dde79716fab4e428a05e6476325b9e6f5b063",
+   "incluye": [],
    "archivo": "50-frei0r__frei0r-618dde79716f.tar.gz",
    "sha256": "4f9c724d9f7f6881361adec0711cd971a0253968f156454871722d2c21e0128e"
   },
@@ -303,6 +342,7 @@
    "tipo": "git",
    "origen": "https://github.com/libgme/game-music-emu.git",
    "version": "f68963b1de0633149b05732113d3c3113c6f63a1",
+   "incluye": [],
    "archivo": "50-gme__game-music-emu-f68963b1de06.tar.gz",
    "sha256": "c4c47251e12b2b147eabb54499c94cf3b607b68f830e231a396f541f4897e74e"
   },
@@ -311,6 +351,7 @@
    "tipo": "git",
    "origen": "https://github.com/ultravideo/kvazaar.git",
    "version": "1f11f9ae33ef0cbe48a7d335b7144af1ecfe8092",
+   "incluye": [],
    "archivo": "50-kvazaar__kvazaar-1f11f9ae33ef.tar.gz",
    "sha256": "3d21b434af303e2dab208db123b1734936e5bda419768c6ac0237b0973512faa"
   },
@@ -319,6 +360,7 @@
    "tipo": "git",
    "origen": "https://github.com/v-novaltd/LCEVCdec.git",
    "version": "741fb7c869cf61012f7dcebfcd9e56981198c78b",
+   "incluye": [],
    "archivo": "50-lcevcdec__LCEVCdec-741fb7c869cf.tar.gz",
    "sha256": "3e6c324d7f0612169ef9968fecb6b48b48cb10701edf1853d684210e85f97e8f"
   },
@@ -327,6 +369,7 @@
    "tipo": "git",
    "origen": "https://github.com/nkoriyama/aribb24.git",
    "version": "5e9be272f96e00f15a2f3c5f8ba7e124862aec38",
+   "incluye": [],
    "archivo": "50-libaribb24__aribb24-5e9be272f96e.tar.gz",
    "sha256": "651e88af3c8189d4faed538bee3affde360eb4698a70505765fc7e5653f5eb23"
   },
@@ -335,6 +378,7 @@
    "tipo": "git",
    "origen": "https://github.com/xqq/libaribcaption.git",
    "version": "37dde0f32652c32aa98bf92278944d1cfb2e7354",
+   "incluye": [],
    "archivo": "50-libaribcaption__libaribcaption-37dde0f32652.tar.gz",
    "sha256": "ace54ae69e1b38481917d36161a8960ed93f51f7fd343575fab36dfe3ea072f6"
   },
@@ -343,6 +387,7 @@
    "tipo": "git",
    "origen": "https://github.com/libass/libass.git",
    "version": "f61db567e6593df3470e91594bcd4ad2d0473aff",
+   "incluye": [],
    "archivo": "50-libass__libass-f61db567e659.tar.gz",
    "sha256": "edb3e866ca9394152484bc9a83b68a395f5c9052ae0dc502e4100035c250330b"
   },
@@ -351,6 +396,7 @@
    "tipo": "git",
    "origen": "https://code.videolan.org/videolan/libbluray.git",
    "version": "f33a738fd7bb8b5e1148b0a5424778db7342450b",
+   "incluye": [],
    "archivo": "50-libbluray__libbluray-f33a738fd7bb.tar.gz",
    "sha256": "0da48bcaf687536dad231c997d1cef7b8700adc06fde0cf31bed224d7e355447"
   },
@@ -359,6 +405,7 @@
    "tipo": "svn",
    "origen": "https://svn.code.sf.net/p/lame/svn/trunk/lame",
    "version": "7113",
+   "incluye": [],
    "archivo": "50-libmp3lame__lame-r7113.zip",
    "sha256": "6bb514d69b2db4f848d5a34b76fc5122408a87b130c40f1fced623e381cf1dab"
   },
@@ -367,22 +414,29 @@
    "tipo": "git",
    "origen": "https://github.com/xiph/opus.git",
    "version": "a8b2545eec71e0f53ecead2d583e7b6baa42684d",
-   "archivo": "50-libopus__opus-a8b2545eec71.tar.gz",
-   "sha256": "ebbb3534c688d680c4e79f6bcdb72b4115c1ff565ed4f52a56a55ba87269baa6"
+   "incluye": [
+    "modelo-opus"
+   ],
+   "archivo": "50-libopus__opus-a8b2545eec71-completo.tar.gz",
+   "sha256": "c7b1e43a30a61ba751b979dcefe58d9ee95e2b71fce2c60c45f3e67f5194d1eb"
   },
   {
    "etapa": "50-libplacebo",
    "tipo": "git",
    "origen": "https://code.videolan.org/videolan/libplacebo.git",
    "version": "275f7dea27924cdd34ab2e6c20e448b6bc4fab65",
-   "archivo": "50-libplacebo__libplacebo-275f7dea2792.tar.gz",
-   "sha256": "b7427098924363c3b7bb5f6bb65e45e5383420d258468f46abef37e94d4c3bbf"
+   "incluye": [
+    "submodulos"
+   ],
+   "archivo": "50-libplacebo__libplacebo-275f7dea2792-completo.tar.gz",
+   "sha256": "af7c4622672f80e645fb2f81e27832928e718b6048d1617f4b4d474a49421bea"
   },
   {
    "etapa": "50-libssh",
    "tipo": "git",
    "origen": "https://gitlab.com/libssh/libssh-mirror.git",
    "version": "9de02f3d01ba16d06f46c0c4d27aa08d8deeecee",
+   "incluye": [],
    "archivo": "50-libssh__libssh-mirror-9de02f3d01ba.tar.gz",
    "sha256": "9312f80bbb53991ffa8dd279e384ed5afafa72d0a9920b412064663d86974289"
   },
@@ -391,6 +445,7 @@
    "tipo": "git",
    "origen": "https://github.com/xiph/theora.git",
    "version": "28fd5ec77f0ad0e07a371cef1047828116f6bd8a",
+   "incluye": [],
    "archivo": "50-libtheora__theora-28fd5ec77f0a.tar.gz",
    "sha256": "b92c94380b3c86db5797e8f248373eecfc6230c8a0b374e64b4041645b0d2152"
   },
@@ -399,6 +454,7 @@
    "tipo": "git",
    "origen": "https://chromium.googlesource.com/webm/libvpx",
    "version": "900b2a52b69e9d4ab72eb855c365da1100c50eb1",
+   "incluye": [],
    "archivo": "50-libvpx__libvpx-900b2a52b69e.tar.gz",
    "sha256": "89dd4a48dd9ca6fc0664205480ad2387fe9a9c16e7715f309ef2fb6473666167"
   },
@@ -407,6 +463,7 @@
    "tipo": "git",
    "origen": "https://chromium.googlesource.com/webm/libwebp",
    "version": "1844042d1ca751e62e61df7617dba19c98588339",
+   "incluye": [],
    "archivo": "50-libwebp__libwebp-1844042d1ca7.tar.gz",
    "sha256": "7912594fe74dc0f0bed9ee16f5e91b088a9c01156abc516398a3e000b4784414"
   },
@@ -415,6 +472,7 @@
    "tipo": "git",
    "origen": "https://github.com/zeromq/libzmq.git",
    "version": "46493370217ac135246617fa2f6ac819d8b61bfc",
+   "incluye": [],
    "archivo": "50-libzmq__libzmq-46493370217a.tar.gz",
    "sha256": "a5219efcc1bd863f1e37c170ce05a04f0c11cce497ea52222dd8a1952a78c1b9"
   },
@@ -423,6 +481,7 @@
    "tipo": "git",
    "origen": "https://github.com/intel/libvpl.git",
    "version": "674d015bcb294bc39fa276e99a652ea045423e82",
+   "incluye": [],
    "archivo": "50-onevpl__libvpl-674d015bcb29.tar.gz",
    "sha256": "9d5d3c221b9d41468e04add6855cf5eec6df06dae7be649f84e1f846c98e38fb"
   },
@@ -431,6 +490,7 @@
    "tipo": "git",
    "origen": "https://github.com/kcat/openal-soft.git",
    "version": "4a52288b772d1722713675f71bb30f321e78fd80",
+   "incluye": [],
    "archivo": "50-openal__openal-soft-4a52288b772d.tar.gz",
    "sha256": "e06d35a855df060cf757a9162a4880b531f304cacbc29a6ea9a0be5809f25b56"
   },
@@ -439,6 +499,7 @@
    "tipo": "git",
    "origen": "https://github.com/AcademySoftwareFoundation/openapv.git",
    "version": "b4ff69856b4c3e8849df431ee3db54fd535f9bf3",
+   "incluye": [],
    "archivo": "50-openapv__openapv-b4ff69856b4c.tar.gz",
    "sha256": "56b2a82babc60623cddf24880e03b64b70aa4cfc6548746da6230829d2d965be"
   },
@@ -447,6 +508,7 @@
    "tipo": "git",
    "origen": "https://git.code.sf.net/p/opencore-amr/code",
    "version": "7dba8c32238418ce0b316a852b2224df586ca896",
+   "incluye": [],
    "archivo": "50-opencore-amr__code-7dba8c322384.tar.gz",
    "sha256": "2d61bcf63c066a688f1c3a688ad572def45ad73b758696fd1971510cef387859"
   },
@@ -455,6 +517,7 @@
    "tipo": "git",
    "origen": "https://github.com/cisco/openh264.git",
    "version": "1bca62311e447fd9c39fc93de2c4b96cd5ce971c",
+   "incluye": [],
    "archivo": "50-openh264__openh264-1bca62311e44.tar.gz",
    "sha256": "2238d3e5956ef0d288dd43842a0220015cf72c4327d98684e8bc47ffa7cf5308"
   },
@@ -463,6 +526,7 @@
    "tipo": "git",
    "origen": "https://github.com/uclouvain/openjpeg.git",
    "version": "8314119b067c0fc77834731168daaebd379fdb12",
+   "incluye": [],
    "archivo": "50-openjpeg__openjpeg-8314119b067c.tar.gz",
    "sha256": "e723e8babb2188e8743308842bb1bfc9809f0375cd964cfeac2fb17285094321"
   },
@@ -471,6 +535,7 @@
    "tipo": "git",
    "origen": "https://github.com/OpenMPT/openmpt.git",
    "version": "3ee3c8000b45886703816fd027369ab6ad6fc6cb",
+   "incluye": [],
    "archivo": "50-openmpt__openmpt-3ee3c8000b45.tar.gz",
    "sha256": "bf76cce9e4ae883966ebcdc0cd401533869f3337cf27814561737ea33dd76f7e"
   },
@@ -479,14 +544,18 @@
    "tipo": "git",
    "origen": "https://github.com/xiph/rav1e.git",
    "version": "31435de9d76fddd38f6dcc31d4014574cebb2092",
-   "archivo": "50-rav1e__rav1e-31435de9d76f.tar.gz",
-   "sha256": "ac56fef82e5f41b53d2c6088f4b0693380c389a55665a698ba768908ee17f073"
+   "incluye": [
+    "cargo"
+   ],
+   "archivo": "50-rav1e__rav1e-31435de9d76f-completo.tar.gz",
+   "sha256": "fc3b46000633471e2672db0c158ee64022762fcda8a1d0ca826fa6cfb5b73bbb"
   },
   {
    "etapa": "50-rubberband",
    "tipo": "git",
    "origen": "https://github.com/breakfastquay/rubberband.git",
    "version": "e4296ac80b1170018a110bc326fd0d45a0eb27d6",
+   "incluye": [],
    "archivo": "50-rubberband__rubberband-e4296ac80b11.tar.gz",
    "sha256": "32770ab6a395badb6a5ee3443bf5a0cfd5cac07f332af8e03fd6dcd61f5b3759"
   },
@@ -495,6 +564,7 @@
    "tipo": "git",
    "origen": "https://github.com/libsdl-org/SDL.git",
    "version": "8acf7cfc0f88717e5c036f60f0314bfcafe39189",
+   "incluye": [],
    "archivo": "50-sdl__SDL-8acf7cfc0f88.tar.gz",
    "sha256": "48c1e74847e0508938a7e8a92f78e85c2908de1f3d3c87c5fc355a5f9506a30d"
   },
@@ -503,6 +573,7 @@
    "tipo": "git",
    "origen": "https://github.com/google/snappy.git",
    "version": "946606459314e55d029c85f9a8c46f8809467f0f",
+   "incluye": [],
    "archivo": "50-snappy__snappy-946606459314.tar.gz",
    "sha256": "78767c8f8d9ac0eb26a7ab04ed33ed9b33b9de7f80434bc66d4792fb55c83cb8"
   },
@@ -511,6 +582,7 @@
    "tipo": "git",
    "origen": "https://git.code.sf.net/p/soxr/code",
    "version": "945b592b70470e29f917f4de89b4281fbbd540c0",
+   "incluye": [],
    "archivo": "50-soxr__code-945b592b7047.tar.gz",
    "sha256": "3e8e88c91bd89727b4e17cba3944902a93b9598e209627a6daf9575de4233b25"
   },
@@ -519,6 +591,7 @@
    "tipo": "git",
    "origen": "https://github.com/Haivision/srt.git",
    "version": "9f2390232a8256ed4c72a5418c2b2777c49ad737",
+   "incluye": [],
    "archivo": "50-srt__srt-9f2390232a82.tar.gz",
    "sha256": "4946189b19692b40d2872b16410f5b58b8023888e93275fc9e76415614ce941c"
   },
@@ -527,6 +600,7 @@
    "tipo": "git",
    "origen": "https://github.com/AOMediaCodec/SVT-AV1.git",
    "version": "ad11d76a6c9cb05ec49d166cf20ec5d286715dc1",
+   "incluye": [],
    "archivo": "50-svtav1__SVT-AV1-ad11d76a6c9c.tar.gz",
    "sha256": "a27ef1d03167efd516682bf740d76c0bce70770c59ecc6d1cbb639daa5b3f2f2"
   },
@@ -535,6 +609,7 @@
    "tipo": "git",
    "origen": "https://github.com/njh/twolame.git",
    "version": "6fced852d4d5cfad58cf9dbe3ea619b08e87d398",
+   "incluye": [],
    "archivo": "50-twolame__twolame-6fced852d4d5.tar.gz",
    "sha256": "6fd32a3d16a57ceacd5a64c4b6c54d6118b213fe8c63bc2900045200e2012000"
   },
@@ -543,6 +618,7 @@
    "tipo": "git",
    "origen": "https://github.com/uavs3/uavs3d.git",
    "version": "0e20d2c291853f196c68922a264bcd8471d75b68",
+   "incluye": [],
    "archivo": "50-uavs3d__uavs3d-0e20d2c29185.tar.gz",
    "sha256": "1c1eb778b6080bc01493180ea7ae671c6444ce3aa760b5d021ba882eb0f9e3a0"
   },
@@ -551,6 +627,7 @@
    "tipo": "git",
    "origen": "https://github.com/vapoursynth/vapoursynth.git",
    "version": "R81",
+   "incluye": [],
    "archivo": "50-vapoursynth__vapoursynth-R81.tar.gz",
    "sha256": "44fd8c212541565fad462ef6365e10d2e8b2f8b0194c612af3158c76863faef3"
   },
@@ -559,6 +636,7 @@
    "tipo": "git",
    "origen": "https://github.com/georgmartius/vid.stab.git",
    "version": "e2445c4081658318223762a696eb1c645c2d7168",
+   "incluye": [],
    "archivo": "50-vidstab__vid.stab-e2445c408165.tar.gz",
    "sha256": "39506541c073b2be1e376b59fc90e6a79ba4d16cbf4a4a2a58a6badc3a4ce1c3"
   },
@@ -567,6 +645,7 @@
    "tipo": "git",
    "origen": "https://github.com/fraunhoferhhi/vvenc.git",
    "version": "0e7508b811bbea3cd510956ddb3193f3a4c93684",
+   "incluye": [],
    "archivo": "50-vvenc__vvenc-0e7508b811bb.tar.gz",
    "sha256": "3771b472b4a491cb3979dc858e6a8bb23552b7dd864e0a3f68c7d0ca0e0394b7"
   },
@@ -575,6 +654,7 @@
    "tipo": "git",
    "origen": "https://code.videolan.org/videolan/x264.git",
    "version": "0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee",
+   "incluye": [],
    "archivo": "50-x264__x264-0480cb05fa18.tar.gz",
    "sha256": "7c8ffc4e50ca8ebe2d4a0bff64a9dca7d2449db3bed79f8201d1cc8b61d521ed"
   },
@@ -583,6 +663,7 @@
    "tipo": "git",
    "origen": "https://github.com/Multicorewareinc/x265.git",
    "version": "5143a2a00ad0cc600831654a248b96ec7307eb4a",
+   "incluye": [],
    "archivo": "50-x265__x265-5143a2a00ad0.tar.gz",
    "sha256": "709e37c5d397c80b39d2810b4051b12b2d4f11b3e5ef5af9477a7580dc38f6d1"
   },
@@ -591,6 +672,7 @@
    "tipo": "git",
    "origen": "https://github.com/pkuvcl/xavs2.git",
    "version": "eae1e8b9d12468059bdd7dee893508e470fa83d8",
+   "incluye": [],
    "archivo": "50-xavs2__xavs2-eae1e8b9d124.tar.gz",
    "sha256": "48d69abb070e6326b8894fd88f61d696eb6d4626cd052fecfeb36b4d528c270c"
   },
@@ -599,6 +681,7 @@
    "tipo": "svn",
    "origen": "https://svn.xvid.org/trunk/xvidcore",
    "version": "2204",
+   "incluye": [],
    "archivo": "50-xvid__xvidcore-r2204.zip",
    "sha256": "6e323040bc9d2708c674450558dc959aee71cc103bacd1051f45874ce077c9af"
   },
@@ -607,14 +690,18 @@
    "tipo": "git",
    "origen": "https://github.com/sekrit-twc/zimg.git",
    "version": "67e0603271c080e22c8429856dd4a8a56587e61e",
-   "archivo": "50-zimg__zimg-67e0603271c0.tar.gz",
-   "sha256": "539495d51fcd8c7ef9b89a611454e0c1173d18e8d4e743efdef67c4aa7e40d4f"
+   "incluye": [
+    "submodulos"
+   ],
+   "archivo": "50-zimg__zimg-67e0603271c0-completo.tar.gz",
+   "sha256": "878647ea5045e91af341c9638b9c8745f058c669e0e4e45d05bdd4ec9b5ae1b5"
   },
   {
    "etapa": "45-fonts/25-freetype",
    "tipo": "git",
    "origen": "https://gitlab.freedesktop.org/freetype/freetype.git",
    "version": "4ba7c3d82ab8b3cc80b869337d2c2b1913c5e415",
+   "incluye": [],
    "archivo": "45-fonts-25-freetype__freetype-4ba7c3d82ab8.tar.gz",
    "sha256": "cc2edcd4af50280f80e5d96b5a2063a2f547c66092053659d6b0ac821daab615"
   },
@@ -623,6 +710,7 @@
    "tipo": "git",
    "origen": "https://gitlab.freedesktop.org/fontconfig/fontconfig.git",
    "version": "b25ffeabd15b76f86c0c6736f6df2f1b89858010",
+   "incluye": [],
    "archivo": "45-fonts-35-fontconfig__fontconfig-b25ffeabd15b.tar.gz",
    "sha256": "63911764e6637ac2be47546f3cc86f2f1dc069fa3db08838b6f958729ff2ba32"
   },
@@ -631,6 +719,7 @@
    "tipo": "git",
    "origen": "https://github.com/harfbuzz/harfbuzz.git",
    "version": "75d8ac5d2313842550174eaab0cbaf653c8f2f77",
+   "incluye": [],
    "archivo": "45-fonts-45-harfbuzz__harfbuzz-75d8ac5d2313.tar.gz",
    "sha256": "c4b5dfbde9a212ec480eb289f06be6ebffa1b2af5d38061c9a2f78bade609f82"
   },
@@ -639,6 +728,7 @@
    "tipo": "git",
    "origen": "https://gitlab.freedesktop.org/freetype/freetype.git",
    "version": "4ba7c3d82ab8b3cc80b869337d2c2b1913c5e415",
+   "incluye": [],
    "archivo": "45-fonts-50-freetype__freetype-4ba7c3d82ab8.tar.gz",
    "sha256": "cc2edcd4af50280f80e5d96b5a2063a2f547c66092053659d6b0ac821daab615"
   },
@@ -647,6 +737,7 @@
    "tipo": "git",
    "origen": "https://github.com/KhronosGroup/Vulkan-Headers.git",
    "version": "v1.4.366",
+   "incluye": [],
    "archivo": "47-vulkan-40-vulkan-headers__Vulkan-Headers-v1.4.366.tar.gz",
    "sha256": "b0064e4992251b0fba2e2cb20ba03df928d88c748fb341f9df2e8dddc1f70ffc"
   },
@@ -655,6 +746,7 @@
    "tipo": "git",
    "origen": "https://github.com/BtbN/Vulkan-Shim-Loader.git",
    "version": "65b3936528cd92eb4ea3de485d03f858a3850484",
+   "incluye": [],
    "archivo": "47-vulkan-45-vulkan-loader__Vulkan-Shim-Loader-65b3936528cd.tar.gz",
    "sha256": "1cea0208588bd9d30379e7b83800dd7a32ca68d43c118642693be57782f8633d"
   },
@@ -663,6 +755,7 @@
    "tipo": "git",
    "origen": "https://github.com/KhronosGroup/Vulkan-Headers.git",
    "version": "v1.4.366",
+   "incluye": [],
    "archivo": "47-vulkan-45-vulkan-loader__Vulkan-Headers-v1.4.366.tar.gz",
    "sha256": "b0064e4992251b0fba2e2cb20ba03df928d88c748fb341f9df2e8dddc1f70ffc"
   },
@@ -671,14 +764,18 @@
    "tipo": "git",
    "origen": "https://github.com/google/shaderc.git",
    "version": "2737994b552137a85545f956e303d620e6ff232c",
-   "archivo": "47-vulkan-50-shaderc__shaderc-2737994b5521.tar.gz",
-   "sha256": "b8d8e28562357194cbcc036e6e2481a0d1563182d0387579c853d92e0febf04e"
+   "incluye": [
+    "git-sync-deps"
+   ],
+   "archivo": "47-vulkan-50-shaderc__shaderc-2737994b5521-completo.tar.gz",
+   "sha256": "0732fafa9d09a2beeedbc8d047d362b433df349627b5ba2e667d3eafa70ec6fb"
   },
   {
    "etapa": "47-vulkan/55-spirv-cross",
    "tipo": "git",
    "origen": "https://github.com/KhronosGroup/SPIRV-Cross.git",
    "version": "300681bbcb8365a8d1eacdacdbdd0249bbf1d6b1",
+   "incluye": [],
    "archivo": "47-vulkan-55-spirv-cross__SPIRV-Cross-300681bbcb83.tar.gz",
    "sha256": "ca390d0cfb115504b97af1120c3a9479fb7b8f9e1a590fc80dca52ec1dd1c489"
   },
@@ -687,6 +784,7 @@
    "tipo": "git",
    "origen": "https://github.com/KhronosGroup/SPIRV-Headers.git",
    "version": "fbf86836a9b1966586faf7be7bb8a6440e156d62",
+   "incluye": [],
    "archivo": "47-vulkan-60-spirv-headers__SPIRV-Headers-fbf86836a9b1.tar.gz",
    "sha256": "25198fd01717ec1d9b2b260f144fecba1265c51dcc8531ef98008e7b4dbb7e44"
   },
@@ -695,6 +793,7 @@
    "tipo": "git",
    "origen": "https://code.videolan.org/videolan/libdvdcss.git",
    "version": "811ce97a1d4d1c9d936f4b2707f533a9ef768251",
+   "incluye": [],
    "archivo": "50-dvd-30-libdvdcss__libdvdcss-811ce97a1d4d.tar.gz",
    "sha256": "3df95449f2ed656e03e5dc5ca11edd1519b7c2792d659531b8606769bceac94b"
   },
@@ -703,6 +802,7 @@
    "tipo": "git",
    "origen": "https://code.videolan.org/videolan/libdvdread.git",
    "version": "0f30df53125b564ef45903714403ce0a1e6c5e9e",
+   "incluye": [],
    "archivo": "50-dvd-40-libdvdread__libdvdread-0f30df53125b.tar.gz",
    "sha256": "c102fb71e033e4327aeaee453dc0028531693e82c6dd3d76548322c7fea81013"
   },
@@ -711,6 +811,7 @@
    "tipo": "git",
    "origen": "https://code.videolan.org/videolan/libdvdnav.git",
    "version": "8147ccd35e5aae4afdd21171cf7b6b4d8f179d28",
+   "incluye": [],
    "archivo": "50-dvd-50-libdvdnav__libdvdnav-8147ccd35e5a.tar.gz",
    "sha256": "8dd2d0ab186a983c7b237b7399a5263a6ad3bfcea75e8f291059c4da24b20f0f"
   },
@@ -719,6 +820,7 @@
    "tipo": "git",
    "origen": "https://github.com/rockdaboot/libpsl.git",
    "version": "620d51d13351e8f3cb724471032246592c9bbd69",
+   "incluye": [],
    "archivo": "50-libcurl-40-libpsl__libpsl-620d51d13351.tar.gz",
    "sha256": "0a9173d464615e1bc5614b7c5789f2f013cb587d239e80cb2145916bdf19f976"
   },
@@ -727,6 +829,7 @@
    "tipo": "git",
    "origen": "https://github.com/publicsuffix/list.git",
    "version": "8437e5262f13305f94087abe699b4fe2be1d1de8",
+   "incluye": [],
    "archivo": "50-libcurl-40-libpsl__list-8437e5262f13.tar.gz",
    "sha256": "4b475ba68bc51e2e9c45ebd861749dfd14fe27357f68b7cf3b031ab4100396bf"
   },
@@ -735,6 +838,7 @@
    "tipo": "git",
    "origen": "https://github.com/nghttp2/nghttp2.git",
    "version": "3baf9561e09f7ac8b0dce6e84132ce3909309ef0",
+   "incluye": [],
    "archivo": "50-libcurl-40-nghttp2__nghttp2-3baf9561e09f.tar.gz",
    "sha256": "5c455314bcc0b910d4418d70c294b04bddda9cd1006661c1c658aaa481020c2f"
   },
@@ -743,14 +847,18 @@
    "tipo": "git",
    "origen": "https://github.com/ngtcp2/nghttp3.git",
    "version": "ac11a456eb9d76e55fd6c1626727111cd29d5459",
-   "archivo": "50-libcurl-40-nghttp3__nghttp3-ac11a456eb9d.tar.gz",
-   "sha256": "b4a14281d819db98c2725591ef2e5754bbe73823be1768a1fcc93f9944be1e37"
+   "incluye": [
+    "submodulos"
+   ],
+   "archivo": "50-libcurl-40-nghttp3__nghttp3-ac11a456eb9d-completo.tar.gz",
+   "sha256": "abb22e42a98c54b178e2fa2515114ea988795311dd5e521b0fcd3cb8d8b29327"
   },
   {
    "etapa": "50-libcurl/40-ngtcp2",
    "tipo": "git",
    "origen": "https://github.com/ngtcp2/ngtcp2.git",
    "version": "20da63db12a3e7fd2a3ae1a9f15be3cadd3f2695",
+   "incluye": [],
    "archivo": "50-libcurl-40-ngtcp2__ngtcp2-20da63db12a3.tar.gz",
    "sha256": "532a1113f7eda54a3e8087195f4e9731eed4be964c3bb23e02c22cd093a042c1"
   },
@@ -759,22 +867,29 @@
    "tipo": "git",
    "origen": "https://github.com/libjxl/libjxl.git",
    "version": "e47d2a2b5bb418f2947ce07f36cb048861db3820",
-   "archivo": "50-libjxl-50-libjxl__libjxl-e47d2a2b5bb4.tar.gz",
-   "sha256": "487268a592413cb8ae7b94773a6c6b4b955db09b79ab69d6b9dd1c82e073af69"
+   "incluye": [
+    "submodulos"
+   ],
+   "archivo": "50-libjxl-50-libjxl__libjxl-e47d2a2b5bb4-completo.tar.gz",
+   "sha256": "bac43cef4afa15d17aaec5e3bf1c7867b2694403e9eb55779be248891c8c3318"
   },
   {
    "etapa": "50-librist/40-mbedtls",
    "tipo": "git",
    "origen": "https://github.com/ARMmbed/mbedtls.git",
    "version": "v4.2.0",
-   "archivo": "50-librist-40-mbedtls__mbedtls-v4.2.0.tar.gz",
-   "sha256": "c4d2d5479ede620a84c02bbbaf9015a5a16d609b6adc2d8435d0c17f0a68e4e3"
+   "incluye": [
+    "submodulos"
+   ],
+   "archivo": "50-librist-40-mbedtls__mbedtls-v4.2.0-completo.tar.gz",
+   "sha256": "6fa5d7dba09176beaa52b95536e372988236fb0bdf16f8c715d188f9b41bd356"
   },
   {
    "etapa": "50-librist/50-librist",
    "tipo": "git",
    "origen": "https://code.videolan.org/rist/librist.git",
    "version": "47ad5513d1aa0adb692d78f635512e7fa123f06e",
+   "incluye": [],
    "archivo": "50-librist-50-librist__librist-47ad5513d1aa.tar.gz",
    "sha256": "6e7b8e334e7795c7319cea7e239d5618f470b83311c17e23f67377688a6f3029"
   },
@@ -783,14 +898,19 @@
    "tipo": "git",
    "origen": "https://github.com/GNOME/glib.git",
    "version": "50b938a3e8f5154a25b5af3dd8b9dd8b2ccba7c3",
-   "archivo": "50-librsvg-10-glib__glib-50b938a3e8f5.tar.gz",
-   "sha256": "74fac520b197c74e865df01cd8ff1c9d900e8af30e6cf31165a81b2eefa2842d"
+   "incluye": [
+    "submodulos",
+    "meson:proxy-libintl"
+   ],
+   "archivo": "50-librsvg-10-glib__glib-50b938a3e8f5-completo.tar.gz",
+   "sha256": "bac7ae9fe84134af3d8f6060ccbdbe40f4855458b651c1f64b070b608f235ac8"
   },
   {
    "etapa": "50-librsvg/20-cairo",
    "tipo": "git",
    "origen": "https://gitlab.freedesktop.org/cairo/cairo.git",
    "version": "74755964edef651691d5cd36ff140108298e4e6e",
+   "incluye": [],
    "archivo": "50-librsvg-20-cairo__cairo-74755964edef.tar.gz",
    "sha256": "49cac89037422b9c50ff3413c14aa38dea1566706f811e9f7d8bd35af4849cb3"
   },
@@ -799,6 +919,7 @@
    "tipo": "git",
    "origen": "https://github.com/GNOME/pango.git",
    "version": "68e981d243d50e03f3df12fb400f31647ef570d2",
+   "incluye": [],
    "archivo": "50-librsvg-30-pango__pango-68e981d243d5.tar.gz",
    "sha256": "26039d1800a91f6b185f9533f5754e17a994170d154b406fdbd16fa2de9c97c4"
   },
@@ -807,14 +928,18 @@
    "tipo": "git",
    "origen": "https://github.com/GNOME/librsvg.git",
    "version": "0c074d0a25adefd65843067306f9bc1fb609f68f",
-   "archivo": "50-librsvg-99-librsvg__librsvg-0c074d0a25ad.tar.gz",
-   "sha256": "35038fa3521bca4bfb7004f01ebfb496890e782c6d9c7839b6b82aa061ddc1bf"
+   "incluye": [
+    "cargo"
+   ],
+   "archivo": "50-librsvg-99-librsvg__librsvg-0c074d0a25ad-completo.tar.gz",
+   "sha256": "7e0fc6029bddddb8c491f1767d1bea865742c92a78a94284c5c8df6578c61c79"
   },
   {
    "etapa": "50-lilv/96-lv2",
    "tipo": "git",
    "origen": "https://github.com/lv2/lv2.git",
    "version": "3c57dae600a5ad8d05acd53ee3490f7d91cb7be6",
+   "incluye": [],
    "archivo": "50-lilv-96-lv2__lv2-3c57dae600a5.tar.gz",
    "sha256": "4769e649aabf1774aaf2cb4dede19ae2463ded0e94cd3cc3af81403992398457"
   },
@@ -823,6 +948,7 @@
    "tipo": "git",
    "origen": "https://github.com/drobilla/serd.git",
    "version": "b621b0bc790d1e8102d3138ead16b974ddda8432",
+   "incluye": [],
    "archivo": "50-lilv-96-serd__serd-b621b0bc790d.tar.gz",
    "sha256": "67575636d233332ae137ac086e6dd193f1f8a10fd7ede8ef4dff539c8e784cbc"
   },
@@ -831,6 +957,7 @@
    "tipo": "git",
    "origen": "https://github.com/drobilla/zix.git",
    "version": "17d632393f5addb6fa24dda2927b96515407cca7",
+   "incluye": [],
    "archivo": "50-lilv-96-zix__zix-17d632393f5a.tar.gz",
    "sha256": "a1b95d6eb32a00f881f620edcab9d27335250e37c6ad879feb0c29a7fc2c02e5"
   },
@@ -839,6 +966,7 @@
    "tipo": "git",
    "origen": "https://github.com/drobilla/sord.git",
    "version": "4b5232bb91e7f2f1b84df384494d073fabbcd312",
+   "incluye": [],
    "archivo": "50-lilv-97-sord__sord-4b5232bb91e7.tar.gz",
    "sha256": "b5a1d3a34d7b177fd33f4ac7f96c3904861b2c6cf9b3039cb6856f6cb9abb995"
   },
@@ -847,6 +975,7 @@
    "tipo": "git",
    "origen": "https://github.com/lv2/sratom.git",
    "version": "9e8ee84eed502e6030ce8bb49694fd28542b08fc",
+   "incluye": [],
    "archivo": "50-lilv-98-sratom__sratom-9e8ee84eed50.tar.gz",
    "sha256": "7a1785d825e6d1d60f11c7371a0a5fc8a6d66f407eddf9d37eb50dd87afe274f"
   },
@@ -855,6 +984,7 @@
    "tipo": "git",
    "origen": "https://github.com/lv2/lilv.git",
    "version": "4b8f30055fa5cb4134a2eb45fc1555bc04289314",
+   "incluye": [],
    "archivo": "50-lilv-99-lilv__lilv-4b8f30055fa5.tar.gz",
    "sha256": "37c5df93860082273ab02104556b45625303a04a299d2914f5dd215f39a29409"
   },
@@ -863,6 +993,7 @@
    "tipo": "git",
    "origen": "https://github.com/intel/libva.git",
    "version": "f052e984e0c8bf10784198cc311b23c567b1367f",
+   "incluye": [],
    "archivo": "50-vaapi-50-libva__libva-f052e984e0c8.tar.gz",
    "sha256": "549d8b3984e7221572db3d4a9d45561d88197e553e067e09bc37352629278682"
   }

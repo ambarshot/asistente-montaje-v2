@@ -66,7 +66,7 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
         formato = Formato(todo.ancho, todo.alto, todo.fps)
         clips = _clips_por_ruta(proyecto.bins)
         notas = notas or {}
-        manuales = {r: i.nota for r, i in notas.items() if i.nota in ("buena", "mala")}
+        manuales = {r: i.nota_para_montar for r, i in notas.items() if i.nota_para_montar in ("buena", "mala")}
         for ruta, (_tramos, evs) in (analisis or {}).items():
             if ruta in clips:
                 marcar_avisos(clips[ruta], evs, todo.fps)
@@ -79,9 +79,8 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
                                         del_parte={r for r, i in notas.items() if not i.nota_manual})
             if selects is not None:
                 proyecto.secuencias.append(selects)
-        tomas = {r: InfoToma(i.escena, i.plano, i.toma, i.nota, i.sonido,
-                             solo_imagen=not i.nota_manual and i.nota_parte != "buena"
-                             and i.imagen == "buena" and i.audio == "mala")
+        tomas = {r: InfoToma(i.escena, i.plano, i.toma, i.nota, i.sonido, solo_imagen=i.solo_imagen,
+                             audio_malo=not i.nota_manual and i.audio == "mala")
                  for r, i in notas.items()}
         assembly, de_assembly = secuencia_assembly(clips, tomas, formato, sincronia)
         if assembly is not None:

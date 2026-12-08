@@ -30,7 +30,7 @@ def filas_visionado(con, proyecto: Path, fichas: list) -> list[dict]:
         i = info.get(f.ruta)
         filas.append({"clip": clave(f.ruta, proyecto), "nombre": f.ruta.name, "duracion": _duracion(float(f.duracion)),
                       "camara": f.camara or "", "escena": i.escena if i else "", "plano": i.plano if i else "",
-                      "toma": i.toma if i else "", "nota_parte": i.nota_parte if i else "",
+                      "toma": i.toma if i else "", "nota_parte": ("imagen buena, audio malo" if i.solo_imagen else i.nota_parte) if i else "",
                       "notas_parte": i.notas_parte if i else "", "nota": i.nota if i else "",
                       "de": ("tuya" if i.nota_manual else "parte") if i and i.nota else "",
                       "nota_manual": i.nota_manual if i else "", "comentario": i.comentario if i else ""})

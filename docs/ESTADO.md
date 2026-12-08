@@ -45,6 +45,21 @@ cancelar mientras carga el modelo puede tardar 1–2 minutos.
   `empaquetado\fuentes-gpl.json`. La build los copia a
   `dist\instalador\codigo-fuente-ffmpeg\bibliotecas\` y **se para si falta alguno**.
   Lame y Xvid están en Subversion: se bajan por WebDAV, sin instalar svn.
+- **Revisión independiente (2026-12-08), arreglado con su test:**
+  1. **Grave:** faltaba código dentro de algunas bibliotecas: submódulos (openssl, zimg, libjxl,
+     libplacebo, mbedtls, glib), las dependencias de shaderc, el subproyecto de glib, las de
+     Rust de librsvg y rav1e, y el modelo de voz de libopus. Ahora se bajan y quedan dentro (11
+     archivos «-completo»), 108 en total, 1,7 GB. La lectura de la receta es estricta: si BtbN
+     añade un paso que no entiendo, se para en vez de callarse.
+  2. Si cambia la receta de ffmpeg y no se vuelve a bajar el código fuente, la build se para.
+  3. «Imagen buena, audio malo» ya no cuenta como mala en ningún sitio:
+     - en el bin sale en azul como «Imagen buena, audio malo (parte)»;
+     - entra en «Selects» según su análisis;
+     - Visionado la muestra así.
+     Una toma buena con audio malo lleva el aviso en el Assembly.
+  4. La copia junto al instalador se comprueba (una copia cortada se repite) y se quitan las viejas.
+  5. Guía: el Assembly lleva las tomas buenas de cada plano, con su sonido si se sincronizó; «la
+     app no manda nada a ninguna IA» (Whisper funciona en tu equipo).
 - **Guía para tus compañeros:** `docs\Guia-de-instalacion.md`. La build la deja junto al instalador
   como «Cómo instalar y usar.txt»: requisitos, SmartScreen, primer proyecto, parte de script,
   dónde queda todo y qué hacer si algo falla.
@@ -199,7 +214,7 @@ Los proyectos de prueba están en `C:\prueba\pruebas-app\` («Prueba 1_videoclip
 Lo que la app decidió en cada caso está en «Prueba con material real» y «Comparación con el LEEME».
 
 Antes de empezar
-1. Instala `C:\dev\asistente-montaje-v2\dist\instalador\AsistenteMontaje-0.8.0-instalador.exe`.
+1. Instala `C:\dev\asistente-montaje-v2\dist\instalador\AsistenteMontaje-1.0.0-instalador.exe`.
 2. Corto: en la app, «Abrir otro proyecto…» → `C:\prueba\pruebas-app\Prueba 7_cortometraje` →
    Preparar → «Partes y guion» → «Elegir tabla…» →
    `C:\prueba\pruebas-app\Prueba 7_cortometraje\Documentos\Partes\parte_faro_p5.csv` → «Revisar

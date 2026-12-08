@@ -61,9 +61,15 @@ Comprobar $LASTEXITCODE "el código fuente de las bibliotecas de ffmpeg (GPL)"
 $Bibliotecas = Join-Path $Fuentes "bibliotecas"
 New-Item -ItemType Directory -Force $Bibliotecas | Out-Null
 $lista = Get-Content empaquetado\fuentes-gpl.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$nombres = @($lista.bibliotecas | ForEach-Object { $_.archivo }) + "lista.json"
+Get-ChildItem $Bibliotecas -File | Where-Object { $nombres -notcontains $_.Name } | Remove-Item -Force
 foreach ($b in $lista.bibliotecas) {
+    $origen = Get-Item (Join-Path ".herramientas\fuentes-gpl" $b.archivo)
     $destino = Join-Path $Bibliotecas $b.archivo
-    if (-not (Test-Path $destino)) { Copy-Item (Join-Path ".herramientas\fuentes-gpl" $b.archivo) $destino }
+    # Una copia cortada a medias tiene otro tamaño: se repite.
+    if (-not (Test-Path $destino) -or (Get-Item $destino).Length -ne $origen.Length) {
+        Copy-Item -Force $origen.FullName $destino
+    }
 }
 Copy-Item -Force empaquetado\fuentes-gpl.json (Join-Path $Bibliotecas "lista.json")
 Copy-Item -Force docs\Guia-de-instalacion.md (Join-Path $Raiz "dist\instalador\Cómo instalar y usar.txt")

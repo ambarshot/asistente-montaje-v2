@@ -20,6 +20,7 @@ class InfoToma:
     nota: str
     sonido: Path | None = None
     solo_imagen: bool = False     # el parte dice imagen buena y audio malo (y no hay nota tuya que mande)
+    audio_malo: bool = False      # el parte dice audio malo: aviso aunque la toma sea buena
 
 
 AVISO_AUDIO_MALO = "Audio malo: busca sonido de otra toma o un wild"
@@ -56,7 +57,8 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
         lista.sort(key=lambda x: _natural(x[1].toma))
         buenas = [x for x in lista if x[1].nota == "buena"]
         if buenas:
-            elegidas += [(r, t, None) for r, t in buenas]
+            elegidas += [(r, t, Marcador(AVISO_AUDIO_MALO, "El parte dice que el audio es malo.", color="rojo")
+                          if t.audio_malo else None) for r, t in buenas]
             continue
         solo_imagen = [x for x in lista if x[1].solo_imagen]
         usables = [x for x in lista if x[1].nota != "mala"]

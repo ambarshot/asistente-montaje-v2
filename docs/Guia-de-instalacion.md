@@ -69,12 +69,14 @@ tarjeta). Son unos cuantos GB y solo se baja una vez. Después ya funciona sin c
 -----------------------------
 1. En «Partes y guion», pulsa «Copiar prompt para tu IA».
 2. Pégalo en ChatGPT, Claude o la que uses, junto con la foto o el PDF del parte. La app no
-   usa ninguna IA: solo te da el texto.
+   manda nada a ninguna IA: solo te da el texto.
 3. Guarda la tabla que te devuelva (o rellena a mano la plantilla de Excel o CSV de la app).
 4. «Elegir tabla…» → «Revisar la tabla». Mira lo que ha entendido y los avisos; si está bien,
    «Usar este parte».
 5. Vuelve a Preparar → Empezar. El XML trae las notas del parte en cada clip y la secuencia
-   «Assembly» con la mejor toma de cada plano y su sonido debajo.
+   «Assembly»: las tomas buenas de cada plano (o la mejor que haya), con su sonido debajo si
+   se ha sincronizado. Una toma con imagen buena y audio malo entra con un aviso para que
+   busques sonido de otra toma.
 
 Si el rodaje tiene varias jornadas, importa un parte por jornada: se van sumando.
 

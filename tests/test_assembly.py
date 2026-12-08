@@ -133,3 +133,26 @@ def test_parte_con_imagen_buena_y_audio_malo_llega_al_assembly(tmp_path):
     texto = xml.read_text(encoding="utf-8")
     assert "<name>Esc 3 · Pl 40 · T 1</name>" in texto and "Audio malo: busca sonido" in texto
     assert "<name>Esc 3 · Pl 41 · T 1</name>" not in texto and any("plano 41" in a for a in avisos)
+
+
+def test_imagen_buena_audio_malo_no_cuenta_como_mala_en_ningun_sitio(tmp_path):
+    """«No cuenta como mala»: entra en Selects por su análisis y el bin no la marca como «Mala»."""
+    from asistente.analisis import Tramo
+    from asistente.crear_xml import xml_de_fichas
+    from asistente.notas import InfoClip
+    v = VIDEOS[0]
+    notas = {v.ruta: InfoClip("3", "40", "1", nota_parte="mala", imagen="buena", audio="mala")}
+    analisis = {v.ruta: ([Tramo(0, 4, 90, [])], [])}
+    xml, _f, _n = xml_de_fichas(VIDEOS, "Faro", tmp_path, notas=notas, analisis=analisis)
+    texto = xml.read_text(encoding="utf-8")
+    selects = texto[texto.index("<name>Selects</name>"):]
+    selects = selects[:selects.index("</sequence>")]
+    assert "C0341" in selects
+    assert "Mala (parte)" not in texto and "Imagen buena, audio malo (parte)" in texto
+
+
+def test_buena_con_audio_malo_lleva_el_aviso_en_el_assembly():
+    v = [f.ruta for f in VIDEOS]
+    tomas = {v[0]: InfoToma("3", "50", "1", "buena", audio_malo=True)}
+    s, _ = secuencia_assembly(CLIPS, tomas, F25)
+    assert s.todas_las_pistas()[0].items[0].marcadores[-1].nombre.startswith("Audio malo")

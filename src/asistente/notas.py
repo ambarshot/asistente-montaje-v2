@@ -28,12 +28,30 @@ class InfoClip:
     def nota(self) -> str:
         return self.nota_manual or self.nota_parte
 
+    @property
+    def solo_imagen(self) -> bool:
+        """El parte dice imagen buena y audio malo: no cuenta como mala (decisión de el autor, 2026-12-08).
+        Si el parte la da por buena en conjunto, es buena; tu nota de Visionado manda siempre."""
+        return (not self.nota_manual and self.nota_parte != "buena" and self.imagen == "buena"
+                and self.audio == "mala")
+
+    @property
+    def nota_para_montar(self) -> str:
+        """La nota que usan Selects y el bin: «» (sin nota) en vez de «mala» si solo vale la imagen."""
+        return "" if self.solo_imagen else self.nota
+
 
 def marcar_nota(clip, info: InfoClip) -> None:
     """Marcador en el clip con la nota (verde buena, rojo mala, azul dudosa), de quién es y el porqué."""
     if not info.nota:
         return
     de = "tuya" if info.nota_manual else "parte"
+    if info.solo_imagen:
+        clip.marcadores.append(Marcador("Imagen buena, audio malo (parte)", " · ".join(
+            x for x in (f"Esc {info.escena} · Pl {info.plano} · T {info.toma}" if info.plano else "",
+                        "Busca sonido de otra toma o un wild", info.notas_parte, info.comentario) if x),
+            0, -1, "azul"))
+        return
     detalle = [f"Esc {info.escena} · Pl {info.plano} · T {info.toma}" if info.plano else "",
                f"Imagen {info.imagen}" if info.imagen else "", f"Audio {info.audio}" if info.audio else "",
                info.notas_parte, info.comentario]

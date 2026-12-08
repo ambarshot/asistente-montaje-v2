@@ -11,7 +11,7 @@ spec.loader.exec_module(fg)
 def test_git_mini_clone_uno_y_varios():
     assert fg.fuentes_de('git-mini-clone "https://github.com/a/x264.git" "abc1234" .') == [
         fg.Fuente("git", "https://github.com/a/x264.git", "abc1234")]
-    orden = ('git-mini-clone "https://github.com/K/OpenCL-Headers.git" "82f6" "headers" '
+    orden = ('git-mini-clone "https://github.com/K/OpenCL-Headers.git" "82f6" "headers" ;; '
              'git-mini-clone "https://github.com/K/OpenCL-ICD-Loader.git" "5192" loader')
     assert [f.origen.rsplit("/", 1)[1] for f in fg.fuentes_de(orden)] == ["OpenCL-Headers.git",
                                                                        "OpenCL-ICD-Loader.git"]
@@ -19,7 +19,7 @@ def test_git_mini_clone_uno_y_varios():
 
 def test_git_clone_y_checkout_emparejados_en_orden():
     orden = ('retry-tool sh -c "rm -rf iconv && git clone \'git://git.savannah.gnu.org/libiconv.git\' iconv" && '
-             'git -C iconv checkout "b5a1735e" cd iconv && retry-tool sh -c "rm -rf gnulib && git clone '
+             'git -C iconv checkout "b5a1735e" ;; cd iconv && retry-tool sh -c "rm -rf gnulib && git clone '
              '--filter=blob:none \'https://github.com/coreutils/gnulib.git\' gnulib" && git -C gnulib checkout '
              '"5df606bb" && rm -rf gnulib/.git')
     assert fg.fuentes_de(orden) == [fg.Fuente("git", "git://git.savannah.gnu.org/libiconv.git", "b5a1735e"),
@@ -97,3 +97,85 @@ def test_version_por_etiqueta_nombre_completo_y_se_archiva_lo_bajado(tmp_path, m
     fg._descargar_git(f, tmp_path / "x.tar.gz")
     archivar = next(a for a in ordenes if a[0] == "archive")
     assert archivar[-1] == "FETCH_HEAD"       # una etiqueta bajada con --depth 1 no queda como referencia local
+
+
+def test_pasos_que_bajan_algo_mas_se_apuntan_en_su_fuente():
+    orden = ('git-mini-clone "https://github.com/openssl/openssl.git" "openssl-3.6.5" . ;; '
+             'git submodule update --init --recursive --depth=1')
+    assert fg.fuentes_de(orden) == [fg.Fuente("git", "https://github.com/openssl/openssl.git", "openssl-3.6.5",
+                                              ("submodulos",))]
+    orden = ('git-mini-clone "https://gitlab.gnome.org/GNOME/glib.git" "abc" . ;; git submodule update --init '
+             '--recursive --depth=1 ;; meson subprojects download proxy-libintl')
+    assert fg.fuentes_de(orden)[0].extras == ("submodulos", "meson:proxy-libintl")
+    orden = ('git-mini-clone "https://gitlab.gnome.org/GNOME/librsvg.git" "abc" . ;; mkdir .cargo && '
+             'CARGO_HOME="$(mktemp -d)" cargo vendor --versioned-dirs > .cargo/config.toml')
+    assert fg.fuentes_de(orden)[0].extras == ("cargo",)
+    assert fg.fuentes_de('git-mini-clone "https://g/opus.git" "abc" . ;; ./autogen.sh')[0].extras == ("modelo-opus",)
+    assert fg.fuentes_de('git-mini-clone "https://g/shaderc.git" "abc" . ;; ./utils/git-sync-deps || exit 1'
+                         )[0].extras == ("git-sync-deps",)
+
+
+def test_pasos_inofensivos_no_cambian_nada():
+    for paso in ("autoreconf -i", "git fetch --unshallow", "git fetch --unshallow --filter=blob:none",
+                 "rm -rf .git Thirdparty", "true"):
+        assert fg.fuentes_de(f'git-mini-clone "https://g/x.git" "abc" . ;; {paso}')[0].extras == ()
+
+
+def test_un_paso_desconocido_para_en_vez_de_callarse():
+    """Si BtbN añade una descarga que no entendemos, no se puede dar el código fuente por completo."""
+    import pytest
+    for paso in ("git submodule foreach git pull", "curl -LO https://x/y.tar.gz", "./otro-script.sh",
+                 "pip download algo"):
+        with pytest.raises(fg.OrdenDesconocida):
+            fg.fuentes_de(f'git-mini-clone "https://g/x.git" "abc" . ;; {paso}')
+
+
+def test_rav1e_baja_sus_crates_al_compilar():
+    assert fg.fuentes_de('git-mini-clone "https://github.com/xiph/rav1e.git" "abc" .',
+                         etapa="50-rav1e")[0].extras == ("cargo",)
+
+
+def test_con_extras_el_archivo_se_llama_completo():
+    f = fg.Fuente("git", "https://github.com/sekrit-twc/zimg.git", "e5b0de6bebbcbc66732ed5afaafef6b2c7dfef87",
+                  ("submodulos",))
+    assert fg.nombre_archivo("50-zimg", f) == "50-zimg__zimg-e5b0de6bebbc-completo.tar.gz"
+
+
+def test_crates_del_cargo_lock(tmp_path):
+    (tmp_path / "Cargo.lock").write_text('''version = 3
+[[package]]
+name = "libc"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa"
+
+[[package]]
+name = "rsvg"
+version = "2.60.0"
+''', encoding="utf-8")
+    assert fg.crates_de(tmp_path / "Cargo.lock") == [
+        ("libc", "0.2.1", "aa", "https://static.crates.io/crates/libc/libc-0.2.1.crate")]
+
+
+def test_comprobar_para_si_la_receta_ha_cambiado(tmp_path, monkeypatch):
+    manifiesto = tmp_path / "m.json"
+    manifiesto.write_text(json.dumps({"receta": "viejo", "bibliotecas": []}), encoding="utf-8")
+    herramientas = tmp_path / "h.json"
+    herramientas.write_text(json.dumps({"ffmpeg_scripts": {"commit": "nuevo"}}), encoding="utf-8")
+    monkeypatch.setattr(fg, "MANIFIESTO", manifiesto)
+    monkeypatch.setattr(fg, "HERRAMIENTAS", herramientas)
+    assert fg.comprobar() == 1
+
+
+def test_el_codigo_guardado_trae_sus_submodulos():
+    """El fallo que encontró la revisión: zimg, mbedtls y libjxl sin el código de sus submódulos."""
+    import tarfile
+    import pytest
+    carpeta = fg.CARPETA
+    if not carpeta.is_dir():
+        pytest.skip("sin las fuentes descargadas en este equipo")
+    for etapa, dentro in (("50-zimg", "/graphengine/"), ("50-librist-40-mbedtls", "/tf-psa-crypto/"),
+                          ("50-libjxl-50-libjxl", "/third_party/highway/")):
+        archivo = next(carpeta.glob(f"{etapa}__*-completo.tar.gz"))
+        with tarfile.open(archivo) as t:
+            assert any(dentro in n and n.endswith((".c", ".h", ".cpp")) for n in t.getnames()), etapa
