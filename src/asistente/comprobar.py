@@ -24,6 +24,20 @@ def _pedir(url: str, clave: str | None = None) -> str:
         return respuesta.read().decode("utf-8")
 
 
+def _sonido_ok() -> bool:
+    """numpy está dentro y encaja dos sonidos de prueba (el segundo empieza 1,5 s después)."""
+    try:
+        import numpy as np
+
+        from asistente.sincronia import encajar
+        from asistente.sonido import HZ, huella
+        ruido = (np.random.default_rng(7).standard_normal(HZ * 20) * 3000).astype(np.int16)
+        e = encajar(huella(ruido), huella(ruido[int(HZ * 1.5):int(HZ * 12)]))
+        return e.estado == "seguro" and abs(e.desfase - 1.5) < 0.05
+    except Exception:
+        return False
+
+
 def comprobar(destino: Path) -> bool:
     clave = secrets.token_urlsafe(16)
     puerto = puerto_libre()
@@ -52,7 +66,8 @@ def comprobar(destino: Path) -> bool:
         "ffprobe": acerca.version_herramienta("ffprobe"),
         "servidor_ok": servidor_ok,
         "interfaz_ok": interfaz_ok,
+        "sonido_ok": _sonido_ok(),
     }
-    resultado["ok"] = bool(servidor_ok and interfaz_ok and resultado["ffmpeg"] and resultado["ffprobe"])
+    resultado["ok"] = bool(servidor_ok and interfaz_ok and resultado["sonido_ok"] and resultado["ffmpeg"] and resultado["ffprobe"])
     Path(destino).write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
     return resultado["ok"]

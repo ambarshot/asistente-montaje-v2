@@ -15,6 +15,7 @@ def test_comprobar_escribe_json(tmp_path, monkeypatch):
         "ffprobe": "ffprobe version 9.0",
         "servidor_ok": True,
         "interfaz_ok": True,
+        "sonido_ok": True,
         "ok": True,
     }
 
