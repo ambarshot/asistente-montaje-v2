@@ -7,6 +7,7 @@ tenga abierto sin necesidad.
 
 import hashlib
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -54,10 +55,23 @@ def _docx(nombre_proyecto: str, filas: list[FilaClip], ruta: Path) -> None:
     doc.save(str(ruta))
 
 
+_reemplazar = os.replace
+
+
+class DocumentoAbierto(Exception):
+    """El documento está abierto en otro programa (Word): no se puede sustituir ahora."""
+
+
 def _escribir_atomico(ruta: Path, escribir) -> None:
     temporal = ruta.with_name(ruta.name + ".tmp")
-    escribir(temporal)
-    temporal.replace(ruta)
+    try:
+        escribir(temporal)
+        _reemplazar(temporal, ruta)
+    except PermissionError as error:
+        raise DocumentoAbierto(f"Cierra «{ruta.name}» (está abierto en otro programa): lo pondré al día la "
+                               "próxima vez.") from error
+    finally:
+        temporal.unlink(missing_ok=True)
 
 
 def escribir_transcripcion(proyecto: Path, nombre_proyecto: str, filas: list[FilaClip]) -> list[Path]:
@@ -75,8 +89,15 @@ def escribir_transcripcion(proyecto: Path, nombre_proyecto: str, filas: list[Fil
         anterior = None
     if anterior == huella and txt.is_file() and docx.is_file():
         return [txt, docx]
-    _escribir_atomico(txt, lambda r: r.write_text(texto, encoding="utf-8-sig"))
-    _escribir_atomico(docx, lambda r: _docx(nombre_proyecto, filas, r))
+    abiertos = []
+    for ruta, escribir in ((txt, lambda r: r.write_text(texto, encoding="utf-8-sig")),
+                           (docx, lambda r: _docx(nombre_proyecto, filas, r))):
+        try:
+            _escribir_atomico(ruta, escribir)
+        except DocumentoAbierto as aviso:
+            abiertos.append(str(aviso))
+    if abiertos:
+        raise DocumentoAbierto(" ".join(abiertos))
     registro.parent.mkdir(parents=True, exist_ok=True)
     registro.write_text(json.dumps({"transcripcion": huella}), encoding="utf-8")
     return [txt, docx]

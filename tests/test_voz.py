@@ -76,3 +76,40 @@ def test_leer_audio_de_clip_generado(tmp_path):
     assert not list((tmp_path / "tmp").iterdir())
     with pytest.raises(SinVoz):
         voz.leer_audio(Ctx(), ffmpeg, dataclasses.replace(ficha, canales_audio=0), tmp_path / "tmp")
+
+
+def test_ffmpeg_que_falla_no_es_sin_voz(tmp_path, monkeypatch):
+    from asistente.procesos import FfmpegFallido
+
+    def falla(*a, **k):
+        raise FfmpegFallido("disco lleno")
+
+    monkeypatch.setattr(voz, "ejecutar_ffmpeg", falla)
+    ficha = type("F", (), {"canales_audio": 2, "duracion": 10, "ruta": tmp_path / "x.mp4"})()
+    with pytest.raises(voz.LecturaFallida):
+        voz.leer_audio(Ctx(), tmp_path / "ffmpeg.exe", ficha, tmp_path / "tmp")
+    assert not issubclass(voz.LecturaFallida, SinVoz)
+
+
+def test_modelo_a_medias_no_esta_listo(tmp_path):
+    carpeta = tmp_path / "large-v3"
+    carpeta.mkdir()
+    for nombre in ("model.bin", "config.json", "tokenizer.json"):
+        (carpeta / nombre).write_text("x")
+    assert not voz.carpeta_lista(carpeta)                    # falta el vocabulario (se baja el último)
+    (carpeta / "vocabulary.json").write_text("x")
+    assert voz.carpeta_lista(carpeta)
+    vacia = tmp_path / "otra"
+    vacia.mkdir()
+    (vacia / voz.MARCA_COMPLETO).write_text("{}")
+    assert voz.carpeta_lista(vacia)
+
+
+def test_cuda_a_medias_no_esta_lista(tmp_path, monkeypatch):
+    monkeypatch.setattr(voz, "carpeta_cuda", lambda: tmp_path)
+    for dll in voz.DLLS_CUDA:
+        if dll != "cudnn64_9.dll":
+            (tmp_path / dll).write_text("x")
+    assert not voz.cuda_lista()
+    (tmp_path / "cudnn64_9.dll").write_text("x")
+    assert voz.cuda_lista()

@@ -16,8 +16,9 @@ from pathlib import Path
 from asistente import bd, voz
 from asistente.derivados import clave, limpiar_partes
 from asistente.descargas import ErrorDescarga
-from asistente.documentos import FilaClip, escribir_transcripcion
+from asistente.documentos import DocumentoAbierto, FilaClip, escribir_transcripcion
 from asistente.pasos.base import Paso, ResultadoPaso
+from asistente.trabajos import Cancelado, ErrorParaUsuario
 from asistente.transcripcion import Correccion, Transcripcion, aplicar_glosario, tc_de
 from asistente.voz import Resultado, SinVoz, normalizar
 
@@ -125,13 +126,13 @@ def _preparar_motor(ctx, entorno, ajustes: dict):
 
     def avance_descarga(texto):
         def avance(hecho, total):
-            ctx.progreso(hecho, total, f"{texto}: {hecho / 1e9:.1f} de {total / 1e9:.1f} GB")
+            ctx.progreso(hecho, total, f"{texto}: {hecho / 1e9:.1f} de {total / 1e9:.1f} GB".replace(".", ","))
         return avance
 
     if gpu and not voz.cuda_lista():
         try:
             voz.descargar_cuda(ctx, avance_descarga("Descargando las librerías de NVIDIA (solo la primera vez)"))
-        except (ErrorDescarga, voz.ErrorVoz) as error:
+        except (ErrorDescarga, voz.ErrorVoz, OSError) as error:
             ctx.incidencia(f"No he podido preparar la gráfica NVIDIA para transcribir ({error}). Uso el procesador, "
                            "que es más lento.")
             gpu = False
@@ -149,11 +150,20 @@ def _preparar_motor(ctx, entorno, ajustes: dict):
         if not gpu:
             raise voz.ErrorVoz(f"No he podido cargar el modelo de voz ({error}).") from error
         registro.warning("La gráfica no ha podido cargar el modelo: %s", error)
-        ctx.incidencia("La gráfica NVIDIA no ha podido con el modelo de voz: transcribo con el procesador (más lento).")
-        nombre = ajustes["modelo"] if ajustes["modelo"] != "auto" else voz.modelo_recomendado(False)
-        if not voz.modelo_listo(nombre):
-            voz.descargar_modelo(ctx, nombre, avance_descarga("Descargando el modelo de voz para el procesador"))
-        return crear_motor(nombre, False), nombre, False
+        return _motor_procesador(ctx, ajustes, avance_descarga)
+
+
+def _motor_procesador(ctx, ajustes: dict, avance_descarga=None):
+    """Cuando la gráfica falla (al cargar o al transcribir: p. ej. sin memoria con DaVinci abierto)."""
+    ctx.incidencia("La gráfica NVIDIA no ha podido con el modelo de voz: transcribo con el procesador (más lento).")
+    nombre = ajustes["modelo"] if ajustes["modelo"] != "auto" else voz.modelo_recomendado(False)
+    if not voz.modelo_listo(nombre):
+        try:
+            voz.descargar_modelo(ctx, nombre, avance_descarga("Descargando el modelo de voz para el procesador")
+                                 if avance_descarga else None)
+        except ErrorDescarga as error:
+            raise voz.ErrorVoz(str(error)) from error
+    return crear_motor(nombre, False), nombre, False
 
 
 def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
@@ -165,7 +175,9 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     for ruta, f in clips:
         guardada = leer(con, proyecto, ruta)
         huella = _firma_archivo(ruta)
-        if guardada is None or guardada[1] != huella or guardada[2].get("version") != VERSION:
+        firma_vieja = guardada[2] if guardada else {}
+        otro_idioma = firma_vieja.get("idioma") != ajustes["idioma"] and "sin_voz" not in firma_vieja
+        if guardada is None or guardada[1] != huella or firma_vieja.get("version") != VERSION or otro_idioma:
             pendientes.append((ruta, f))
             continue
         t, _h, firma = guardada
@@ -195,6 +207,10 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
             firma = {"modelo": nombre, "idioma": ajustes["idioma"], "version": VERSION}
             try:
                 audio = voz.leer_audio(ctx, entorno.ffmpeg, f, tmp)
+            except voz.LecturaFallida as error:
+                ctx.incidencia(f"«{ruta.name}»: no he podido sacar su sonido esta vez ({error}). Lo intentaré otra "
+                               "vez la próxima vez que pulses Empezar.")
+                continue
             except SinVoz as error:
                 if nueva:
                     guardar(con, proyecto, ruta, Transcripcion(Resultado(ajustes["idioma"], 0, float(f.duracion), 0)),
@@ -202,18 +218,50 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                     sin_voz.append(ruta.name)
                     nuevas += 1
                 continue
-            if nueva:
-                resultado = motor.transcribir(ctx, audio, ajustes["idioma"])
-                t = Transcripcion(resultado)
-                corregidas += aplicar_glosario(t, glosario)[0]
-            else:
-                t, _h, firma = leer(con, proyecto, ruta)
-            terminos = _sin_repasar(t, glosario)
-            if terminos and voz.necesita_repaso(t.resultado.frases, terminos):
-                for injerto in motor.repasar(ctx, audio, t.resultado.frases, t.resultado.idioma or "es", glosario,
-                                             terminos):
-                    t.correcciones.append(Correccion(injerto.original, injerto.nuevo, injerto.inicio, "glosario"))
-                    corregidas += 1
+            def avance(fraccion, numero=numero, texto=texto, nombre_clip=ruta.name):
+                ctx.progreso(numero - 1 + fraccion, len(trabajo), f"{texto} {numero} de {len(trabajo)}: "
+                             f"{nombre_clip} ({int(fraccion * 100)} %)")
+
+            def con_whisper(t_previa):
+                t = t_previa
+                hechas = 0
+                if t is None:
+                    t = Transcripcion(motor.transcribir(ctx, audio, ajustes["idioma"], avance))
+                    hechas += aplicar_glosario(t, glosario)[0]
+                terminos = _sin_repasar(t, glosario)
+                if terminos and voz.necesita_repaso(t.resultado.frases, terminos):
+                    for injerto in motor.repasar(ctx, audio, t.resultado.frases, t.resultado.idioma or "es",
+                                                 glosario, terminos):
+                        t.correcciones.append(Correccion(injerto.original, injerto.nuevo, injerto.inicio, "glosario"))
+                        hechas += 1
+                return t, terminos, hechas
+
+            previa = None
+            if not nueva:
+                previa, _h, firma = leer(con, proyecto, ruta)
+            try:
+                try:
+                    t, terminos, hechas = con_whisper(previa)
+                except (Cancelado, ErrorParaUsuario):
+                    raise
+                except Exception as error:
+                    if not gpu:
+                        raise
+                    registro.warning("La gráfica ha fallado transcribiendo %s: %s", ruta.name, error)
+                    motor.cerrar()
+                    motor = None
+                    motor, nombre, gpu = _motor_procesador(ctx, ajustes)
+                    firma = {**firma, "modelo": nombre}
+                    if not nueva:
+                        previa = leer(con, proyecto, ruta)[0]
+                    t, terminos, hechas = con_whisper(previa)
+            except (Cancelado, ErrorParaUsuario):
+                raise
+            except Exception as error:      # un clip raro no para a los demás
+                registro.exception("Fallo transcribiendo %s", ruta.name)
+                ctx.incidencia(f"«{ruta.name}»: no lo he podido transcribir ({error}). Los demás siguen.")
+                continue
+            corregidas += hechas
             t.repasados = sorted({*t.repasados, *terminos}, key=str.lower)
             guardar(con, proyecto, ruta, t, _firma_archivo(ruta), firma)
             if nueva:
@@ -230,8 +278,11 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     fichas_doc = [_con_ruta(f, o) for o, f in clips]
     documentos = []
     if any(leer(con, proyecto, o) for o in originales):
-        documentos = [str(p) for p in escribir_transcripcion(proyecto, entorno.nombre or proyecto.name,
-                                                             filas_para_documentos(con, proyecto, fichas_doc))]
+        try:
+            documentos = [str(p) for p in escribir_transcripcion(proyecto, entorno.nombre or proyecto.name,
+                                                                 filas_para_documentos(con, proyecto, fichas_doc))]
+        except DocumentoAbierto as aviso:
+            ctx.incidencia(str(aviso))
     datos = {"transcritos": nuevas, "ya_estaban": ya, "sin_voz": sin_voz, "modelo": nombre,
              "dispositivo": ("la gráfica NVIDIA" if gpu else "el procesador") if nombre else None,
              "correcciones": corregidas, "documentos": documentos, "glosario": len(glosario)}
@@ -281,6 +332,11 @@ def guardar_glosario(con, proyecto: Path, fichas: list, nombre: str, lista: list
             guardar(con, proyecto, f.ruta, t, huella, firma)
     pendientes = sum(1 for _n, t, _tc, _fps in transcritos(con, proyecto, fichas).values()
                      if voz.necesita_repaso(t.resultado.frases, _sin_repasar(t, lista)))
+    aviso = None
     if corregidas or deshechas:
-        escribir_transcripcion(proyecto, nombre, filas_para_documentos(con, proyecto, fichas))
-    return {"glosario": lista, "corregidas": corregidas, "deshechas": deshechas, "por_repasar": pendientes}
+        try:
+            escribir_transcripcion(proyecto, nombre, filas_para_documentos(con, proyecto, fichas))
+        except DocumentoAbierto as error:
+            aviso = str(error)
+    return {"glosario": lista, "corregidas": corregidas, "deshechas": deshechas, "por_repasar": pendientes,
+            "aviso": aviso}

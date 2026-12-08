@@ -43,7 +43,8 @@ def _voz_ok() -> bool:
     try:
         import ctranslate2  # noqa: F401
         import faster_whisper  # noqa: F401
-        from faster_whisper.vad import get_vad_model  # noqa: F401  (el filtro de voz va dentro)
+        from faster_whisper.vad import get_vad_model
+        get_vad_model()                    # carga el filtro de voz: prueba que onnxruntime va dentro
         from docx import Document
         Document()
         return True

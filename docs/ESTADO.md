@@ -1,11 +1,53 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-08 (Fase 5 CERRADA por Claude; falta tu prueba en Premiere. Fase 6 en marcha)_
+_Última actualización: 2026-12-08 (Fases 5 y 6 CERRADAS por Claude; faltan tus pruebas en Premiere. Fase 7 casi terminada; Fase 8 empezada)_
 
 ## Plan reorganizado (el autor, 2026-12-08)
 Versión 1 = Fases 5, 6 (voz), 7 (selects), 8 (visionado, «Partes y guion», assembly) y 11 (instalador
 final), encadenadas sin pedir visto bueno de cada plan. Versión 2: Fase 9 (montaje por texto) y 10
 (subtítulos). Detalle en `docs/PLAN.md`.
+
+## Fase 6 — Voz: qué hay (instalador 0.6.0, 127 MB)
+- Paso **Transcribir** en Preparar (encendido en reel, entrevista y corto): Whisper en este ordenador.
+  La primera vez descarga el modelo (con NVIDIA: large-v3, 2,9 GB, y 1,5 GB de librerías; sin NVIDIA:
+  medium o small). Lo ya transcrito no se repite (salvo si cambias el idioma).
+- `Documentos\Transcripción — <proyecto>.txt` y `.docx`, con el timecode de cada frase.
+- Vista **Transcripción** (botón en Preparar): buscar en todo lo dicho y glosario de nombres propios;
+  cambiar el glosario corrige al momento, sin volver a transcribir.
+- Prueba real (entrevista, RTX 3060): 4 clips, 368 frases, 167 s contando las descargas. Texto bueno.
+  Los timecodes tipo «00:00:20:45» son correctos: esos vídeos van a 50 fps.
+
+**Decisiones (tomadas sin ti):**
+1. Se transcriben cámara y grabadora (salen las dos en el documento): mejor que adivinar cuál vale.
+2. Al cambiar el idioma se repite la transcripción; al cambiar de modelo, no (si no, pasar al
+   procesador por un fallo de la gráfica lo repetiría todo).
+3. Glosario de 500 términos como mucho, de 80 letras: uno enorme pegado por error tardaría minutos.
+
+**Revisión independiente (subagente):** sin críticos. Arreglados con su test (rojo → verde):
+1. Un fallo pasajero de ffmpeg (disco lleno, tiempo) dejaba el clip como «sin voz» para siempre.
+2. Un clip que fallaba paraba todo el paso; si la gráfica fallaba al transcribir (p. ej. sin memoria
+   con DaVinci abierto) no pasaba al procesador. Ahora: se anota, se pasa al procesador y se sigue.
+3. No había progreso dentro de un clip largo (ahora dice el %).
+4. Un modelo o unas librerías descargadas a medias contaban como listas para siempre.
+5. Con el Word de la transcripción abierto, el paso «fallaba» y el glosario decía que no se guardó.
+   Ahora avisa «Cierra … en Word: lo pondré al día la próxima vez».
+6. Cambiar el idioma no volvía a transcribir.
+Menores arreglados: término quitado del glosario seguía como «repasado»; «Se dice 500 veces» → «500 o
+más»; GB con coma; `--comprobar` carga de verdad el filtro de voz. **Aplazados:** deshacer una
+corrección cuya palabra ya no está se olvida sin avisar; filtro «www/youtube» heredado de la v1;
+cancelar mientras carga el modelo puede tardar 1–2 minutos.
+
+## Fase 7 — Análisis y selects (casi terminada)
+- Paso **Analizar y Selects** (encendido en todos): mide cada clip (imagen a 5 muestras/s y sonido),
+  avisos como marcadores (rojo: desenfocado, borroso, movida, sub/sobreexpuesto, saturado, silencio;
+  azul: barrido) y una nota 0–100 por tramo con su porqué. Secuencia **«Selects»**: los mejores tramos
+  (nota ≥ 70, ajustable en Preparar, 3 por clip como mucho), en orden de rodaje.
+- Prueba real: videoclip (35 clips) 66 s; corto (13) 27 s. Repetir con otra nota: al momento.
+- **Ajustado con material real** (cada uno con su test): la canción masterizada salía «saturada» de
+  principio a fin (ya no se avisa en la canción); la cámara en mano daba decenas de «barridos» (ahora
+  exige un movimiento más claro y de 1,5 s, y junta los seguidos); el informe cuenta los repetidos
+  («Barrido intencionado: 9 veces») en vez de listarlos.
+- Falta: revisión independiente y cierre (instalador 0.7.0).
 
 ## Fase 5 — Sonido y ritmo: qué hay (instalador 0.5.0)
 - Pasos nuevos en Preparar: **Sincronizar por sonido** (canción en videoclip; grabadora y cámaras
@@ -75,7 +117,12 @@ Instalador `dist\instalador\AsistenteMontaje-0.5.0-instalador.exe`. Para cada pr
 2. Abre la secuencia del bin «Secuencias» («Videoclip — …», «Multicámara» o «Sincronizado»).
 3. Reproduce 3 o 4 sitios: ¿la imagen cuadra con el sonido (labios, golpes)? Apunta los que no.
 4. Videoclip: ¿los marcadores verdes caen en el golpe? Si van a la mitad o al doble, dilo.
-5. Videoclip: en «Sin sincronizar», mira si MVI_4553 es un recurso (sin canción) o una toma.
+5. Videoclip, en la secuencia «Sin sincronizar»:
+   a. Busca **MVI_4553** (la dudosa, 45 %). Escúchala: ¿suena la canción (toma en playback) o
+      no (recurso)? Si es una toma, dime en qué minuto de la canción va, si lo sabes.
+   b. Escucha 3 o 4 de las que coinciden poco (24–49 %): **MVI_4551** (49 %), **MVI_4552** (48 %),
+      **MVI_4561** (42 %) y **MVI_4549** (24 %). ¿Suena la canción en alguna? Si en alguna sí suena,
+      la app se ha pasado de prudente y lo ajusto.
 6. Evento: selecciona la secuencia Multicámara → anídala → clic derecho → Multicámara → Habilitar.
 7. Dime para cada caso del 1 al 7 si lo que ha decidido la app (arriba) es lo correcto.
 

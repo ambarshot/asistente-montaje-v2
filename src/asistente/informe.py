@@ -281,6 +281,17 @@ def _transcripcion(r) -> list[str]:
     return ["<h2>Transcripción</h2><ul>" + "".join(lineas) + "</ul>"]
 
 
+def _resumir_avisos(avisos: list[str], maximo: int = 3) -> str:
+    """Un tipo de aviso que se repite mucho se cuenta en vez de listarse («Barrido intencionado: 10 veces»)."""
+    por_tipo: dict[str, list[str]] = {}
+    for texto in avisos:
+        por_tipo.setdefault(texto.split(" del ")[0].split(" en ")[0], []).append(texto)
+    partes = []
+    for tipo, textos in por_tipo.items():
+        partes += [f"{tipo}: {len(textos)} veces"] if len(textos) > maximo else textos
+    return "; ".join(partes)
+
+
 def apartado_analisis(r) -> list[str]:
     """«Análisis y selects»: cuántos selects, avisos por clip y lo que no se pudo medir."""
     if not r or "selects" not in r.datos:
@@ -302,7 +313,7 @@ def apartado_analisis(r) -> list[str]:
     partes.append("</ul>")
     if d.get("avisos"):
         partes.append("<p>Avisos (marcadores rojos en cada clip; los barridos, en azul):</p>"
-                      + _tabla(["Clip", "Avisos"], [[a["archivo"], "; ".join(a["avisos"])] for a in d["avisos"]]))
+                      + _tabla(["Clip", "Avisos"], [[a["archivo"], _resumir_avisos(a["avisos"])] for a in d["avisos"]]))
     return partes
 
 

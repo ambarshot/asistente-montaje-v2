@@ -54,6 +54,11 @@ def _limpiar_viejas(carpeta: Path, vigentes: set[Path]) -> None:
                 resto.unlink(missing_ok=True)
 
 
+def avisos_utiles(evs: list, es_cancion: bool) -> list:
+    """La canción del proyecto viene masterizada: llega al tope a propósito y no se avisa como saturada."""
+    return [e for e in evs if not (es_cancion and e.tipo == "saturado")]
+
+
 def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     proyecto = Path(entorno.proyecto)
     tmp = proyecto / "_asistente" / "tmp"
@@ -95,7 +100,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     minima = nota_minima(ajustes)
     analisis, avisos, selects = {}, [], 0
     for origen, (ficha, m, _r) in medidas.items():
-        evs = eventos(m)
+        evs = avisos_utiles(eventos(m), es_cancion=origen == entorno.cancion or ficha.ruta == entorno.cancion)
         t = tramos(m, evs, float(ficha.duracion or Fraction(0)), pesos, nitidez_proyecto)
         analisis[origen] = (t, evs)
         if ficha.ruta != origen:

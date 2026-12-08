@@ -325,3 +325,20 @@ def test_transcripcion_glosario_y_buscar_con_teclado(pagina, url, proyecto):  # 
     pagina.keyboard.type("tren")
     pagina.keyboard.press("Enter")
     expect(pagina.locator("#buscar-estado")).to_have_text("No se dice «tren» en ningún clip.")
+
+
+def test_analizar_nota_minima_con_teclado(pagina, url, proyecto):  # noqa: F811
+    """Fase 7: «Analizar y Selects» encendido de serie; la nota mínima se cambia con teclado y se resume."""
+    ir_a_preparar(pagina, url)
+    expect(pagina.get_by_role("switch", name="Analizar y Selects")).to_have_attribute("aria-checked", "true")
+    nota = pagina.get_by_role("spinbutton", name="Nota mínima para «Selects» (0 a 100)")
+    expect(nota).to_have_value("70")
+    nota.focus()
+    pagina.keyboard.press("Control+a")
+    pagina.keyboard.type("150")
+    pagina.keyboard.press("Tab")
+    expect(nota).to_have_value("100")
+    pagina.get_by_role("button", name="Empezar").focus()
+    pagina.keyboard.press("Enter")
+    expect(pagina.get_by_role("heading", name="Preparación terminada")).to_be_focused(timeout=LARGO)
+    expect(pagina.locator("#paso-analizar-estado")).to_contain_text("selects")   # clips de prueba perfectos: nota 100

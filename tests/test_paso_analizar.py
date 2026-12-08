@@ -100,3 +100,22 @@ def test_sin_nada_bueno_el_informe_lo_explica(tmp_path, clips):
     ajustes = {**CON_XML, "analizar": {"activo": True, "nota_minima": 101}}
     resultados = ejecutar_pasos(Ctx(), entorno, ajustes)
     assert "Ningún tramo llega a la nota mínima (101)" in "".join(apartado_analisis(resultados["analizar"]))
+
+
+def test_la_cancion_no_se_avisa_como_saturada():
+    from asistente.analisis import Evento
+    from asistente.pasos.analizar import avisos_utiles
+    evs = [Evento("saturado", 1.0, 2.0), Evento("silencio", 5.0, 10.0)]
+    assert [e.tipo for e in avisos_utiles(evs, es_cancion=True)] == ["silencio"]
+    assert [e.tipo for e in avisos_utiles(evs, es_cancion=False)] == ["saturado", "silencio"]
+
+
+def test_informe_resume_los_avisos_repetidos():
+    from asistente.pasos.base import ResultadoPaso
+    avisos = [f"Barrido intencionado del 0:{s:02d} al 0:{s + 1:02d}" for s in range(0, 40, 4)]
+    r = ResultadoPaso(datos={"medidos": 1, "ya_estaban": 0, "no_medibles": [], "selects": 1, "nota_minima": 70,
+                             "videos": 1, "avisos": [{"archivo": "A.mp4", "avisos": avisos +
+                                                      ["Desenfocado del 0:50 al 0:52"]}]})
+    html = "".join(apartado_analisis(r))
+    assert "Barrido intencionado: 10 veces" in html and "Desenfocado del 0:50 al 0:52" in html
+    assert "0:04 al 0:05" not in html

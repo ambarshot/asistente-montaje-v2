@@ -46,8 +46,9 @@ MODELOS = {
 ARCHIVOS_MODELO = ("config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.json",
                    "vocabulary.txt")
 PAQUETES_CUDA = [("nvidia-cublas-cu12", "12.8.4.1", 567_000_000), ("nvidia-cudnn-cu12", "9.6.0.74", 502_000_000)]
-DLLS_CUDA = ("cublas64_12.dll", "cublasLt64_12.dll", "cudnn_ops64_9.dll", "cudnn_cnn64_9.dll",
+DLLS_CUDA = ("cublas64_12.dll", "cublasLt64_12.dll", "cudnn64_9.dll", "cudnn_ops64_9.dll", "cudnn_cnn64_9.dll",
              "cudnn_graph64_9.dll")
+MARCA_COMPLETO = "listo.json"     # se escribe solo cuando la descarga ha terminado entera
 IDIOMAS = {"es": "Español", "ca": "Valenciano / catalán", "en": "Inglés", "auto": "Automático"}
 
 
@@ -56,7 +57,11 @@ class ErrorVoz(RuntimeError):
 
 
 class SinVoz(Exception):
-    """El clip no tiene sonido que transcribir (sin pista, demasiado corto o ilegible)."""
+    """El clip no tiene sonido que transcribir (sin pista o demasiado corto). Es para siempre."""
+
+
+class LecturaFallida(Exception):
+    """ffmpeg no ha podido sacar el sonido esta vez (disco lleno, tiempo…): no se guarda, se reintenta."""
 
 
 # ---------------------------------------------------------------- dónde y con qué
@@ -108,6 +113,10 @@ def cuda_lista() -> bool:
     return all((carpeta_cuda() / dll).is_file() for dll in DLLS_CUDA)
 
 
+def _marcar_completo(carpeta: Path) -> None:
+    (Path(carpeta) / MARCA_COMPLETO).write_text("{}", encoding="utf-8")
+
+
 def activar_cuda() -> None:
     """Para que ctranslate2 encuentre las DLL descargadas."""
     carpeta = carpeta_cuda()
@@ -134,6 +143,7 @@ def descargar_cuda(ctx, avance=None) -> None:
         descargas.extraer(a.destino, carpeta_cuda(), lambda n: n.lower().endswith(".dll") and "/bin/" in n)
     if not cuda_lista():
         raise ErrorVoz("Las librerías de NVIDIA descargadas no están completas.")
+    _marcar_completo(carpeta_cuda())
     for a in archivos:
         a.destino.unlink(missing_ok=True)
 
@@ -146,9 +156,18 @@ def ruta_modelo(nombre: str) -> Path:
     return carpeta_modelos() / nombre
 
 
+def carpeta_lista(ruta: Path) -> bool:
+    """Descarga terminada (marca) o, en las descargas de antes de la marca, todos los archivos, vocabulario
+    incluido (es lo último que se baja: si se cortó, falta)."""
+    ruta = Path(ruta)
+    if (ruta / MARCA_COMPLETO).is_file():
+        return True
+    return (all((ruta / a).is_file() for a in ("model.bin", "config.json", "tokenizer.json"))
+            and any((ruta / a).is_file() for a in ("vocabulary.json", "vocabulary.txt")))
+
+
 def modelo_listo(nombre: str) -> bool:
-    ruta = ruta_modelo(nombre)
-    return all((ruta / a).is_file() for a in ("model.bin", "config.json", "tokenizer.json"))
+    return carpeta_lista(ruta_modelo(nombre))
 
 
 def tamano_descarga_modelo(nombre: str) -> int:
@@ -166,6 +185,7 @@ def descargar_modelo(ctx, nombre: str, avance=None) -> Path:
     if not any(a.destino.name == "model.bin" for a in archivos):
         raise ErrorVoz(f"El modelo «{nombre}» no está disponible.")
     descargas.descargar_varios(ctx, archivos, avance)
+    _marcar_completo(ruta_modelo(nombre))
     return ruta_modelo(nombre)
 
 
@@ -190,7 +210,7 @@ def leer_audio(ctx, ffmpeg: Path, ficha, tmp: Path) -> np.ndarray:
             except FfmpegFallido:
                 continue
             return np.fromfile(parte, dtype="<f4")
-        raise SinVoz("No he podido leer su sonido.")
+        raise LecturaFallida("ffmpeg no ha podido sacar su sonido")
     finally:
         parte.unlink(missing_ok=True)
 

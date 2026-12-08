@@ -63,3 +63,17 @@ def test_buscar_palabra_entera_y_frases():
 def test_tc_con_timecode_del_clip():
     assert tc_de(2.0, "10:00:00:00", Fraction(25)) == "10:00:02:00"
     assert tc_de(0.5, None, Fraction(25)) == "00:00:00:12" or tc_de(0.5, None, Fraction(25)) == "00:00:00:13"
+
+
+def test_glosario_con_limites():
+    from asistente.transcripcion import MAX_TERMINOS, leer_glosario
+    lista = leer_glosario("\n".join(f"Nombre{i}" for i in range(MAX_TERMINOS + 50)) + "\n" + "x" * 300)
+    assert len(lista) == MAX_TERMINOS and all(len(t) <= 80 for t in lista)
+
+
+def test_quitar_un_termino_lo_saca_de_repasados():
+    t = _t("Hoy viene Agustin.")
+    aplicar_glosario(t, ["Agustín", "Castellarri"])
+    t.repasados = ["Agustín", "Castellarri"]
+    aplicar_glosario(t, ["Castellarri"])
+    assert t.repasados == ["Castellarri"]

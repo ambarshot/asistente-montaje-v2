@@ -106,3 +106,22 @@ def test_medidas_ida_y_vuelta(tmp_path):
     otra = Medidas.cargar(tmp_path / "a" / "x.npz")
     assert otra.paso == m.paso and otra.ancho == 320 and np.array_equal(otra.nitidez, m.nitidez)
     assert Medidas.cargar(tmp_path / "no.npz") is None and not list(tmp_path.rglob("*.tmp"))
+
+
+def test_vaiven_de_camara_en_mano_no_es_barrido():
+    m = medidas(dx=4.0)              # 1,25 % del ancho cada muestra: deriva de cámara en mano
+    assert eventos(m) == []
+
+
+def test_barrido_corto_no_cuenta_y_seguidos_se_juntan():
+    m = medidas()
+    m.movimiento[5:11, 0] = 8.0      # 1,2 s: demasiado corto
+    m.movimiento[20:30, 0] = 8.0     # 2 s
+    m.movimiento[33:43, 0] = 8.0     # 2 s, tras 0,6 s de parón
+    assert [(e.tipo, e.inicio, e.fin) for e in eventos(m)] == [("barrido", 4.2, 8.6)]   # la dirección se confirma a la segunda muestra
+
+
+def test_aviso_de_un_instante_se_dice_en():
+    from asistente.analisis import texto_evento
+    assert texto_evento(Evento("saturado", 0.0, 0.05)) == "Audio saturado en 0:00"
+    assert texto_evento(Evento("saturado", 3.0, 5.0)) == "Audio saturado del 0:03 al 0:05"

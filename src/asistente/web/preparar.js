@@ -98,6 +98,7 @@
       if (p.id === "sincronizar") textos.append(...ajustesSincronizar(p));
       if (p.id === "beats") textos.append(...ajustesBeats(p));
       if (p.id === "transcribir") textos.append(...ajustesVoz(p));
+      if (p.id === "analizar") textos.append(...ajustesAnalisis(p));
 
       const texto = elemento("p", ESTADOS[li.dataset.estado], "paso__estado");
       texto.id = `paso-${p.id}-estado`;
@@ -243,7 +244,29 @@
                                                 ["large-v3", "Large v3 (el más preciso, con NVIDIA)"],
                                                 ["medium", "Medium"], ["small", "Small (el más rápido)"]])));
     const ayuda = elemento("p", "La primera vez descarga el modelo (de 0,5 a 3 GB): hace falta internet solo entonces. "
-      + "Lo ya transcrito no se repite.", "nota");
+      + "Lo ya transcrito no se repite, salvo si cambias el idioma.", "nota");
+    return [fila, ayuda];
+  }
+
+  function ajustesAnalisis(p) {
+    const nota = document.createElement("input");
+    nota.type = "number";
+    nota.min = "0";
+    nota.max = "100";
+    nota.step = "5";
+    nota.value = String(p.ajustes.nota_minima ?? 70);
+    nota.disabled = !p.activo;
+    nota.setAttribute("aria-describedby", "analisis-ayuda");
+    nota.addEventListener("change", () => {
+      const n = Math.max(0, Math.min(100, Math.round(Number(nota.value) || 0)));
+      nota.value = String(n);
+      p.ajustes.nota_minima = n;
+    });
+    const fila = elemento("div", undefined, "paso__ajustes");
+    fila.append(campo("Nota mínima para «Selects» (0 a 100)", nota));
+    const ayuda = elemento("p", "Entran los tramos con esta nota o más, como mucho 3 por clip. Cambiarla no vuelve "
+      + "a leer los vídeos.", "nota");
+    ayuda.id = "analisis-ayuda";
     return [fila, ayuda];
   }
 
@@ -439,6 +462,12 @@
       if (v.transcritos) partes.push(plural(v.transcritos, "clip transcrito", "clips transcritos"));
       if (v.ya_estaban) partes.push(plural(v.ya_estaban, "ya estaba", "ya estaban"));
       if (!v.transcritos && !v.ya_estaban && !r.errores.length) partes.push("No había nada que transcribir");
+    } else if (id === "analizar") {
+      const a = datos || {};
+      if (a.selects) partes.push(plural(a.selects, "select", "selects"));
+      else partes.push(a.videos ? "Ningún tramo llega a la nota" : "No hay vídeos que analizar");
+      const avisos = (a.avisos || []).reduce((n, x) => n + x.avisos.length, 0);
+      if (avisos) partes.push(plural(avisos, "aviso", "avisos"));
     } else if (id === "beats") {
       const b = datos || {};
       partes.push(b.bpm ? `${formatoNumero.format(b.bpm)} BPM, ${plural(b.marcadores, "marcador", "marcadores")}`

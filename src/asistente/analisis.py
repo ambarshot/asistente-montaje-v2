@@ -29,7 +29,9 @@ class Umbrales:
     sobreexposicion: float = 0.35     # fracción de píxeles quemados
     subexposicion: float = 25.0       # brillo medio (0–255)
     movida: float = 0.05              # tirón (fracción del ancho) por muestra
-    barrido: float = 0.01             # desplazamiento sostenido por muestra (fracción del ancho)
+    barrido: float = 0.02             # desplazamiento sostenido por muestra (fracción del ancho); menos es
+                                      # el vaivén de la cámara en mano (visto con material real)
+    barrido_s: float = 1.5            # duración mínima de un barrido
     confianza: float = 0.12           # de la correlación de fase, para fiarse del movimiento
     saturacion_db: float = -0.1
     silencio_db: float = -50.0
@@ -94,7 +96,7 @@ def _mmss(segundos: float) -> str:
 
 
 def texto_evento(e: Evento) -> str:
-    if e.tipo == "corte":
+    if e.tipo == "corte" or _mmss(e.inicio) == _mmss(e.fin):
         return f"{NOMBRES[e.tipo]} en {_mmss(e.inicio)}"
     return f"{NOMBRES[e.tipo]} del {_mmss(e.inicio)} al {_mmss(e.fin)}"
 
@@ -162,7 +164,7 @@ def eventos(m: Medidas, u: Umbrales | None = None) -> list[Evento]:
         constante = np.zeros(n, bool)
         constante[1:] = direccion[1:] == direccion[:-1]
         barrido = sostenido & constante & ~movida
-        barridos = _rachas(barrido, m.paso, 1.0, 0.4)
+        barridos = _rachas(barrido, m.paso, u.barrido_s, 1.0)
         salida += [Evento("barrido", a, b) for a, b in barridos]
         # Desenfoque, juzgado frente a lo más nítido del propio clip.
         valido = ~sub & ~sobre & ~cerca_de_corte
@@ -178,7 +180,7 @@ def eventos(m: Medidas, u: Umbrales | None = None) -> list[Evento]:
                         salida.append(Evento("borroso_barrido" if en_marcha else "desenfoque", a, b))
     if len(m.sostenido_db):
         saturado = m.sostenido_db >= u.saturacion_db
-        salida += [Evento("saturado", a, b) for a, b in _rachas(saturado, m.paso_audio, 0.05, 0.5)]
+        salida += [Evento("saturado", a, b) for a, b in _rachas(saturado, m.paso_audio, 0.05, 2.0)]
         silencio = m.rms_db < u.silencio_db
         salida += [Evento("silencio", a, b) for a, b in _rachas(silencio, m.paso_audio, u.silencio_s, 1.0)]
     return sorted(salida, key=lambda e: (e.inicio, e.tipo))

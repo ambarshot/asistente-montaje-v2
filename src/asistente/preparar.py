@@ -94,7 +94,7 @@ def _preparar(ctx, proyecto: Path, pedidos: dict) -> dict:
     finally:
         con.close()
     xml = resultados.get("xml")
-    sonido = {id_: resultados[id_].datos for id_ in ("sincronizar", "beats", "transcribir") if id_ in resultados}
+    sonido = {id_: resultados[id_].datos for id_ in ("sincronizar", "beats", "transcribir", "analizar") if id_ in resultados}
     return {**sonido, "pasos": {id_: {"hechos": r.hechos, "saltados": r.saltados, "errores": list(r.errores)}
                       for id_, r in resultados.items()},
             "xml": xml.datos.get("xml") if xml else None, "fcpxml": xml.datos.get("fcpxml") if xml else None,

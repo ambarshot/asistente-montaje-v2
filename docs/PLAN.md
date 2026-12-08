@@ -1934,3 +1934,103 @@ releer, clip roto sigue, original intacto.
 ### Tarea 5: Pantalla, prueba real y cierre
 Ajuste «Nota mínima para Selects» en Preparar; resumen «12 selects, 5 avisos». Prueba con
 `C:\prueba\brutos-reales` (tiempos). Instalador 0.7.0, revisión independiente, ESTADO, commit, push.
+
+---
+
+# Fase 8 — Visionado, partes y assembly: plan detallado
+
+> superpowers:executing-plans, tarea a tarea. Escrito el 2026-12-08 sin parada de visto bueno.
+> Parte real de prueba: `C:\prueba\brutos-reales\7_cortometraje\parte_script\SCRIPT_FARO.pdf`
+> (página 5) y `C:\prueba\brutos-reales\LEEME.txt` como respuesta correcta.
+
+**Objetivo:** el montador mete el parte de script (hecho a mano, pasado a tabla con su IA gracias al
+prompt que copia la app), la app lo valida, lo cruza con clips y sonidos, y con eso: notas
+buena/mala en cada clip, pantalla Visionado (ver y cambiar notas, hoja Excel de ida y vuelta) y la
+secuencia **«Assembly»** del corto (tomas buenas por escena y plano, con su sonido). La app no usa
+ninguna IA por dentro.
+
+**Arquitectura:** `parte.py` (puro: formato, leer CSV/XLSX, normalizar, validar), `plantilla_parte.py`
+(plantilla CSV/XLSX y texto del prompt), `cruce_parte.py` (puro: filas ↔ clips y sonidos), tabla
+`notas` (esquema v5), `assembly.py` (Secuencia), `visionado.py` (lista de clips con nota,
+puntuación y avisos; hoja Excel), API en `servidor.py`, vistas `partes.js` y `visionado.js`.
+
+## Formato de la tabla (lo que entiende la app; el prompt pide exactamente esto)
+Columnas, en este orden: `jornada`, `fecha`, `escena`, `plano`, `toma`, `camara`, `clip`, `sonido`,
+`tc`, `valoracion`, `imagen`, `audio`, `notas`, `dudoso`.
+- `valoracion`: `buena`, `mala`, `dudosa` o vacío. `imagen` y `audio`: lo mismo, por separado
+  («vídeo ✓ audio ✗» → imagen buena, audio mala, valoración mala salvo que el parte diga otra cosa).
+- `dudoso`: qué no se lee bien en esa fila (vacío si todo se lee). La IA nunca inventa.
+- La app también acepta: cabeceras con tildes/mayúsculas o sinónimos (`plano`/`pl`, `toma`/`t`/`take`,
+  `clip`/`archivo`/`video`, `sonido`/`audio file`/`wav`), `;` o `,`, UTF-8 con o sin BOM, XLSX;
+  y, por si la IA no lo resolvió, «lo mismo que arriba» (`↓`, `''`, `"`, `〃`, `-`, `—`, `id.`) se copia
+  de la fila de arriba en escena/plano/cámara/fecha/jornada (nunca en clip, sonido, toma ni valoración).
+- Valoraciones admitidas: buena/bueno/ok/✓/✔/v/si/sí/b/good/print/circle → buena; mala/malo/✗/✘/x/no/
+  m/ng/bad → mala; `?`/dudosa/duda → dudosa.
+
+## Decisiones (tomadas sin el autor, en ESTADO.md)
+1. **Prompt fijo con el formato exacto** y reglas: una fila por toma, todas las jornadas, no inventar,
+   «lo mismo que arriba» resuelto copiando el valor, tachones → el valor corregido (y anotarlo en
+   `dudoso` si hay duda), subrayado/amarillo → buena salvo que diga otra cosa, salida CSV con `;`
+   en un bloque de código. Por qué: la tabla debe salir igual de cualquier IA y de cualquier parte.
+2. **Cruce por nombre de clip** (normalizado: sin extensión ni mayúsculas; «C341»/«341» casan con
+   C0341 si solo hay uno). Si no hay clip: por `tc` contra el timecode de origen de los clips de la
+   fecha. Filas sin clip del material → se ignoran y se cuentan («42 filas son de clips que no
+   están: normal si el parte tiene más jornadas»), sin error.
+3. **Sonido**: se sacan los números del texto («MONO-080101-002» → 080101-002; «Mono 07»/«MONO 08»
+   → 7/8) y se casa con el archivo de sonido cuyo nombre acaba en ese número (080101-007). Si el
+   número casa con varios, se prefiere el de la misma fecha o el que ya sincronizó con ese clip. Si
+   el parte cita un sonido que no está → aviso «El parte dice que C0347 tiene el sonido
+   080101-008 y no está en el material» (no se inventa nada).
+4. **Notas**: tabla `notas(clip, nota, imagen, audio, comentario, escena, plano, toma, origen)`; lo
+   que pone el montador en Visionado (`origen='manual'`) manda sobre el parte y nunca se pisa al
+   reimportar.
+5. **Assembly** (solo si hay parte con escenas): tomas `buena` ordenadas por escena, plano y toma
+   (orden natural: 3 < 10, 24A después de 24). Si un plano no tiene ninguna buena, entra la última
+   toma no mala y un marcador rojo «Sin toma buena en el parte». Con sonido sincronizado, el WAV
+   va debajo alineado y el audio de cámara silenciado. Marcador por clip «Esc 3 · Pl 24 · T 2».
+6. **Selects** respeta las notas (buena siempre, mala nunca) — ya preparado en la Fase 7.
+7. **Hoja de visionado** XLSX: una fila por clip con nombre, duración, cámara, escena/plano/toma,
+   puntuación (mejor tramo), avisos, mi nota, comentario. Reimportar solo lee «mi nota» y
+   «comentario» (por nombre de clip); lo demás lo ignora.
+
+## Review Focus
+1. Parte con filas de otras jornadas y clips que no existen → se ignoran sin error (T2).
+2. Sonido escrito de 3 formas distintas → casa con el archivo real; sonido citado que falta → aviso (T2).
+3. CSV de una IA con cabeceras distintas, `,` o `;`, BOM, filas vacías, celdas «↓» (T1).
+4. Reimportar el parte no pisa una nota puesta a mano (T3).
+5. Plano sin toma buena → no desaparece del assembly sin avisar (T3).
+
+### Tarea 1: Formato, lectura y validación del parte
+`parte.py`, `plantilla_parte.py`, `tests/test_parte.py`. **Produce:** `COLUMNAS`, `Fila` (dataclass
+con las 14 columnas + `numero` de fila), `leer_tabla(ruta) -> list[Fila]` (CSV o XLSX),
+`normalizar_valoracion(texto) -> str`, `validar(filas) -> list[Aviso]` (`Aviso(fila, texto, grave)`),
+`plantilla_csv(ruta)`, `plantilla_xlsx(ruta)`, `PROMPT` (texto). Tests: cabeceras sinónimas, `;`/`,`,
+BOM, XLSX, «↓/''/—» copian de arriba solo donde toca, valoraciones (✓, ✗, ?, «vídeo ✓ audio ✗»),
+dudoso → aviso no grave, fila sin clip ni tc → aviso, toma repetida → aviso.
+
+### Tarea 2: Cruce con clips y sonidos
+`cruce_parte.py`, `tests/test_cruce_parte.py`. `cruzar(filas, fichas, sincronia=None) -> Cruce`
+(`emparejadas: list[(Fila, Ficha vídeo, Ficha sonido|None)]`, `ignoradas: int`, `avisos`). Tests:
+C0341–C0347 + 080101-002…007 con nombres de sonido «MONO-080101-002», «Mono 07», «MONO 08»; 008
+falta → aviso; 30 filas de otra jornada → ignoradas; clip por tc.
+
+### Tarea 3: Notas, assembly y XML
+`bd.py` (v5), `notas.py`, `assembly.py`, `crear_xml.py`, `pasos/xml.py`, `tests/test_assembly.py`,
+`tests/test_notas.py`. Guardar el cruce como notas (sin pisar las manuales); XML con «Assembly»,
+marcadores buena (verde) / mala (rojo) en el clip y Selects con notas manuales.
+
+### Tarea 4: API y hoja de visionado
+`servidor.py`, `visionado.py`, `tests/test_visionado.py`, `tests/test_servidor.py`: GET plantilla
+(csv/xlsx), GET prompt, POST parte (ruta → validación + cruce, sin guardar), POST parte/usar,
+GET visionado, POST nota, GET hoja (xlsx), POST hoja (reimportar).
+
+### Tarea 5: Pantallas «Partes y guion» y «Visionado»
+`index.html`, `partes.js`, `visionado.js`, `tests/test_interfaz_partes.py`: todo con teclado,
+avisos con aria-live, copiar el prompt al portapapeles con confirmación, tabla de avisos antes de
+«Usar este parte», Visionado con nota (buena/mala/dudosa) y comentario por clip.
+
+### Tarea 6: Prueba real y cierre
+Pasar la página 5 de SCRIPT_FARO.pdf a tabla siguiendo el prompt (como lo haría la IA del
+montador), importarla en `Prueba 7_cortometraje`, comparar con el LEEME (buenas C0342 y C0346;
+C0341 imagen buena/sonido malo; malas C0343, C0344, C0345, C0347; aviso de 080101-008).
+Instalador 0.8.0, revisión independiente, ESTADO, commit, push.

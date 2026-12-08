@@ -49,7 +49,8 @@
     }));
     $("buscar-tabla").hidden = r.datos.length === 0;
     $("buscar-estado").textContent = r.datos.length === 0 ? `No se dice «${texto}» en ningún clip.`
-      : r.datos.length === 1 ? `Se dice 1 vez.` : `Se dice ${formatoNumero.format(r.datos.length)} veces.`;
+      : r.datos.length === 1 ? `Se dice 1 vez.` : r.datos.length >= 500 ? "Se dice 500 veces o más: afina la búsqueda."
+        : `Se dice ${formatoNumero.format(r.datos.length)} veces.`;
   }
 
   async function guardarGlosario(evento) {
@@ -68,6 +69,7 @@
       if (d.corregidas) partes.push(`${formatoNumero.format(d.corregidas)} palabras corregidas.`);
       if (d.deshechas) partes.push(`${formatoNumero.format(d.deshechas)} correcciones deshechas.`);
       if (d.por_repasar) partes.push(`${formatoNumero.format(d.por_repasar)} clips se repasarán con la voz en la próxima preparación.`);
+      if (d.aviso) partes.push(d.aviso);
       $("glosario-estado").textContent = partes.join(" ");
     } finally {
       boton.disabled = false;

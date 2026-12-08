@@ -41,11 +41,17 @@ class Transcripcion:
                    [Correccion(**c) for c in d.get("correcciones", [])], list(d.get("repasados", [])))
 
 
+MAX_TERMINOS, MAX_LARGO = 500, 80
+
+
 def leer_glosario(texto: str) -> list[str]:
-    """Una palabra o nombre por línea (se ignoran las vacías y lo repetido)."""
+    """Una palabra o nombre por línea (se ignoran las vacías y lo repetido). Como mucho 500 de 80 letras:
+    un glosario enorme pegado por error haría que corregir tardara minutos."""
     vistos, lista = set(), []
     for linea in (texto or "").splitlines():
-        termino = linea.strip()
+        if len(lista) >= MAX_TERMINOS:
+            break
+        termino = linea.strip()[:MAX_LARGO].strip()
         if termino and normalizar(termino) and normalizar(termino) not in vistos:
             vistos.add(normalizar(termino))
             lista.append(termino)
@@ -176,6 +182,7 @@ def aplicar_glosario(t: Transcripcion, glosario: list[str]) -> tuple[int, int]:
     hechas = corregir(t.resultado.frases, nuevos)
     t.correcciones += hechas
     t.glosario = list(glosario)
+    t.repasados = [x for x in t.repasados if normalizar(x) not in quitados]
     return len(hechas), deshechas
 
 

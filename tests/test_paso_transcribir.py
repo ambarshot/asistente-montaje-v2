@@ -175,3 +175,99 @@ def test_guardar_glosario_corrige_y_deshace_al_momento(tmp_path, clips):
         encoding="utf-8-sig")
     hallados = paso.transcritos(entorno.con, entorno.proyecto, entorno.fichas)
     assert [n for n, *_ in hallados.values()] == ["A001.mp4", "A002.mp4", "mudo.mp4"]
+
+
+# ---- Revisión independiente de la Fase 6 ----
+
+def test_fallo_pasajero_de_ffmpeg_no_queda_como_sin_voz(tmp_path, clips, monkeypatch):
+    real = voz.leer_audio
+
+    def falla_a001(ctx, ffmpeg, ficha, tmp):
+        if ficha.ruta.name == "A001.mp4":
+            raise voz.LecturaFallida("ffmpeg ha tardado demasiado")
+        return real(ctx, ffmpeg, ficha, tmp)
+
+    monkeypatch.setattr(voz, "leer_audio", falla_a001)
+    ctx = Ctx()
+    r = ejecutar_pasos(ctx, _entorno(tmp_path, clips), SOLO_VOZ)["transcribir"]
+    assert "A001.mp4" not in r.datos["sin_voz"] and r.hechos == 2 and not r.errores
+    assert any("A001.mp4" in i for i in ctx.incidencias)
+    monkeypatch.setattr(voz, "leer_audio", real)
+    r = ejecutar_pasos(Ctx(), _entorno(tmp_path, clips), SOLO_VOZ)["transcribir"]
+    assert r.hechos == 1 and r.saltados == 2                       # se vuelve a intentar
+
+
+class MotorQueFalla(MotorFalso):
+    def transcribir(self, ctx, audio, idioma="es", avance=None):
+        if MotorFalso.creados == 1 and self.transcritos == 0:
+            self.transcritos += 1
+            raise RuntimeError("CUDA failed with error out of memory")
+        return super().transcribir(ctx, audio, idioma, avance)
+
+
+def test_un_clip_que_falla_no_para_los_demas(tmp_path, clips, monkeypatch):
+    monkeypatch.setattr(paso, "crear_motor", MotorQueFalla)
+    ctx = Ctx()
+    r = ejecutar_pasos(ctx, _entorno(tmp_path, clips), SOLO_VOZ)["transcribir"]
+    assert r.hechos == 2 and not r.errores and any("A001.mp4" in i for i in ctx.incidencias)
+
+
+def test_si_la_grafica_falla_al_transcribir_pasa_al_procesador(tmp_path, clips, monkeypatch):
+    usados = []
+
+    class MotorGrafica(MotorFalso):
+        def __init__(self, nombre, gpu):
+            super().__init__(nombre, gpu)
+            self.gpu = gpu
+            usados.append(gpu)
+
+        def transcribir(self, ctx, audio, idioma="es", avance=None):
+            if self.gpu:
+                raise RuntimeError("CUDA failed with error out of memory")
+            return super().transcribir(ctx, audio, idioma, avance)
+
+    monkeypatch.setattr(paso, "crear_motor", MotorGrafica)
+    monkeypatch.setattr(voz, "hay_nvidia", lambda: True)
+    monkeypatch.setattr(voz, "cuda_lista", lambda: True)
+    ctx = Ctx()
+    r = ejecutar_pasos(ctx, _entorno(tmp_path, clips), SOLO_VOZ)["transcribir"]
+    assert r.hechos == 3 and usados == [True, False] and r.datos["dispositivo"] == "el procesador"
+    assert any("procesador" in i for i in ctx.incidencias)
+
+
+def test_progreso_dentro_de_un_clip(tmp_path, clips, monkeypatch):
+    class MotorConAvance(MotorFalso):
+        def transcribir(self, ctx, audio, idioma="es", avance=None):
+            avance(0.5)
+            return super().transcribir(ctx, audio, idioma, avance)
+
+    monkeypatch.setattr(paso, "crear_motor", MotorConAvance)
+    ctx = Ctx()
+    ejecutar_pasos(ctx, _entorno(tmp_path, clips), SOLO_VOZ)
+    assert any("50 %" in t for t in ctx.textos)
+
+
+def test_cambiar_idioma_repite(tmp_path, clips):
+    ejecutar_pasos(Ctx(), _entorno(tmp_path, clips), SOLO_VOZ)
+    otro = {**SOLO_VOZ, "transcribir": {"activo": True, "idioma": "ca", "modelo": "auto"}}
+    r = ejecutar_pasos(Ctx(), _entorno(tmp_path, clips), otro)["transcribir"]
+    assert r.hechos == 2 and r.saltados == 1          # el mudo no tiene nada que repetir
+
+
+def test_word_abierto_no_hace_fallar_el_paso(tmp_path, clips, monkeypatch):
+    from asistente import documentos
+    real = documentos._reemplazar
+
+    def bloqueado(origen, destino):
+        if str(destino).endswith(".docx"):
+            raise PermissionError(13, "El proceso no tiene acceso al archivo")
+        real(origen, destino)
+
+    monkeypatch.setattr(documentos, "_reemplazar", bloqueado)
+    entorno = _entorno(tmp_path, clips)
+    ctx = Ctx()
+    r = ejecutar_pasos(ctx, entorno, SOLO_VOZ)["transcribir"]
+    assert r.hechos == 3 and not r.errores
+    assert any("Cierra «Transcripción — Faro.docx»" in i for i in ctx.incidencias)
+    assert not list((entorno.proyecto / "Documentos").glob("*.tmp"))
+    assert (entorno.proyecto / "Documentos" / "Transcripción — Faro.txt").is_file()
