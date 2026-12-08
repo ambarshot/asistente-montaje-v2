@@ -25,6 +25,8 @@ class Entorno:
     compactar: bool = False             # ajuste de «sincronizar» que usa el XML
     ritmo: object = None                # ritmo.Ritmo, lo deja el paso «beats»
     beats: list = field(default_factory=list)   # (segundo, ¿primer tiempo?) ya con los ajustes del usuario
+    analisis: dict = field(default_factory=dict)  # ruta → (tramos, eventos), lo deja el paso «analizar»
+    nota_minima: int = 70                         # para «Selects»
 
 
 @dataclass

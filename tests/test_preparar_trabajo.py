@@ -54,7 +54,7 @@ def test_preparar_completo_con_rodaje(tmp_path, moviles_vfr):
     assert "primero los proxies de los clips que no están en esa tabla" in informe   # si no, Premiere busca por todo el disco
     assert r["codificador"]["texto"]
     assert [(p["id"], p["estado"]) for p in ctx.detalles["pasos"]] == [
-        ("cfr", "hecho"), ("proxies", "hecho"), ("sincronizar", "hecho"), ("beats", "apagado"), ("xml", "hecho")]
+        ("cfr", "hecho"), ("proxies", "hecho"), ("sincronizar", "hecho"), ("beats", "apagado"), ("transcribir", "hecho"), ("analizar", "hecho"), ("xml", "hecho")]
     assert r["sincronizar"]["aviso"].startswith("No hay nada que sincronizar")
 
 
@@ -78,7 +78,8 @@ def test_original_intacto(tmp_path, moviles_vfr):
 def test_guarda_lo_elegido(tmp_path, moviles_vfr):
     proyecto = _proyecto(tmp_path, moviles_vfr, tipo="reel")
     preparar(Ctx(), proyecto, {"cfr": {"activo": False}, "proxies": {"activo": False}, "xml": {"activo": False},
-                               "sincronizar": {"activo": False}, "beats": {"activo": False}})
+                               "sincronizar": {"activo": False}, "beats": {"activo": False},
+                               "transcribir": {"activo": False}, "analizar": {"activo": False}})
     con = bd.abrir_bd(proyecto)
     try:
         assert not any(p["activo"] for p in pasos_del_proyecto(con, "reel").values())

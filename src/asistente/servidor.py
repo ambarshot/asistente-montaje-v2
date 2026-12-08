@@ -24,6 +24,8 @@ from asistente import cancion
 from asistente import bd
 from asistente.codificadores import detectar
 from asistente.pasos import PASOS
+from asistente.pasos import transcribir as voz_proyecto
+from asistente.transcripcion import buscar as buscar_en_transcripciones, leer_glosario
 from asistente.perfiles import pasos_del_proyecto
 from asistente.preparar import codificador_previsto, preparar
 from asistente.rutas import buscar_herramienta
@@ -89,6 +91,10 @@ class _SinTrabajo:
 
     def comprobar_cancelado(self):
         pass
+
+
+class PeticionGlosario(BaseModel):
+    texto: str = ""
 
 
 class PeticionAbrir(BaseModel):
@@ -265,6 +271,41 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
             return sonido_del_proyecto(con, proyecto)
         finally:
             con.close()
+
+    @app.get("/api/proyectos/glosario", dependencies=[Depends(exigir_clave)])
+    def ver_glosario():
+        proyecto = proyecto_abierto()
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            return {"texto": "\n".join(voz_proyecto.glosario_del_proyecto(con)),
+                    "transcritos": len(voz_proyecto.transcritos(con, proyecto, fichas))}
+        finally:
+            con.close()
+
+    @app.post("/api/proyectos/glosario", dependencies=[Depends(exigir_clave)])
+    def cambiar_glosario(peticion: PeticionGlosario = PeticionGlosario()):
+        proyecto = proyecto_abierto()
+        if gestor.hay_en_marcha("preparar"):
+            raise ErrorParaUsuario("Hay una preparación en marcha. Espera a que termine para cambiar el glosario.")
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            return voz_proyecto.guardar_glosario(con, proyecto, fichas, bd.leer_dato(con, "nombre") or proyecto.name,
+                                                 leer_glosario(peticion.texto))
+        finally:
+            con.close()
+
+    @app.get("/api/proyectos/buscar", dependencies=[Depends(exigir_clave)])
+    def buscar_dicho(q: str = ""):
+        proyecto = proyecto_abierto()
+        con = bd.abrir_bd(proyecto)
+        try:
+            fichas, _ = _fichas_del_proyecto(con, proyecto)
+            hallados = buscar_en_transcripciones(voz_proyecto.transcritos(con, proyecto, fichas), q[:200])
+        finally:
+            con.close()
+        return [{"clip": c.nombre, "tc": c.tc, "frase": c.frase} for c in hallados[:500]]
 
     @app.post("/api/preparar", dependencies=[Depends(exigir_clave)])
     def lanzar_preparar(peticion: PeticionPreparar = PeticionPreparar()):

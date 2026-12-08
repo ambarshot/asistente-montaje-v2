@@ -38,6 +38,19 @@ def _sonido_ok() -> bool:
         return False
 
 
+def _voz_ok() -> bool:
+    """faster-whisper y ctranslate2 están dentro y se pueden cargar (el modelo se descarga aparte)."""
+    try:
+        import ctranslate2  # noqa: F401
+        import faster_whisper  # noqa: F401
+        from faster_whisper.vad import get_vad_model  # noqa: F401  (el filtro de voz va dentro)
+        from docx import Document
+        Document()
+        return True
+    except Exception:
+        return False
+
+
 def comprobar(destino: Path) -> bool:
     clave = secrets.token_urlsafe(16)
     puerto = puerto_libre()
@@ -67,7 +80,8 @@ def comprobar(destino: Path) -> bool:
         "servidor_ok": servidor_ok,
         "interfaz_ok": interfaz_ok,
         "sonido_ok": _sonido_ok(),
+        "voz_ok": _voz_ok(),
     }
-    resultado["ok"] = bool(servidor_ok and interfaz_ok and resultado["sonido_ok"] and resultado["ffmpeg"] and resultado["ffprobe"])
+    resultado["ok"] = bool(servidor_ok and interfaz_ok and resultado["sonido_ok"] and resultado["voz_ok"] and resultado["ffmpeg"] and resultado["ffprobe"])
     Path(destino).write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
     return resultado["ok"]

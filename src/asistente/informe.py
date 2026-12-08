@@ -220,17 +220,25 @@ def _sincronia_y_beats(resultados: dict) -> list[str]:
                           "marcador «Grupo».</li>")
         partes.append("<ul>" + "".join(lineas) + "</ul>")
         con_sonido = [f for f in fuera if not f.get("sin_sonido")]
+        if con_sonido and not colocados:
+            partes.append("<p class=\"mal\">" + escape(
+                "Ninguna toma suena a la canción: ¿es música de fondo y no playback? Entonces puedes apagar "
+                "«Sincronizar por sonido»." if d.get("modo") == "cancion" else
+                "Ningún clip coincide con otro: puede que no se grabaran a la vez. Si es así, puedes apagar "
+                "«Sincronizar por sonido».") + "</p>")
         if con_sonido:
+            juntos = (" Los tienes juntos en «Secuencias › Sin sincronizar»." if secuencia else "")
             partes.append(
                 "<h3>Sin sincronizar: colócalos a mano</h3>"
                 "<p>No los he puesto en la secuencia porque no estaba seguro: prefiero dejarlos fuera que colocarlos "
-                "mal. Los tienes juntos en «Secuencias › Sin sincronizar». De cada uno, esto es lo que sé:</p>"
+                f"mal.{juntos} De cada uno, esto es lo que sé:</p>"
                 + _tabla(["Clip", "Qué ha pasado", "Dónde creo que iría", "Lo seguro que estoy"],
                          [[f["archivo"], f["motivo"], _donde_iria(f, secuencia),
                            _seguridad(f.get("confianza")) if f.get("tc") else "—"] for f in con_sonido]))
         mudos = [f["archivo"] for f in fuera if f.get("sin_sonido")]
         if mudos:
-            partes.append(f"<p>Sin sonido para comparar (no se han sincronizado): {escape(', '.join(mudos))}.</p>")
+            partes.append("<p>Sin sonido para comparar, o de menos de 3 s (no se han sincronizado): "
+                          f"{escape(', '.join(mudos))}.</p>")
         if colocados:
             partes.append("<h3>Colocados</h3>"
                           + _tabla(["Clip", "Empieza en", "Comparado con", "Lo seguro que estoy", "Se separan"],
@@ -249,6 +257,52 @@ def _sincronia_y_beats(resultados: dict) -> list[str]:
                              if b.get("poco_claro") else "") + "</ul>")
         elif b.get("aviso"):
             partes.append(f"<h3>Beats</h3><p>{escape(b['aviso'])}</p>")
+    return partes
+
+
+def _transcripcion(r) -> list[str]:
+    """Apartado «Transcripción»: cuántos clips, con qué modelo y dónde están los documentos."""
+    if not r or "transcritos" not in r.datos:
+        return []
+    d = r.datos
+    lineas = [f"<li>{_plural(d['transcritos'], 'clip transcrito', 'clips transcritos')} ahora; "
+              f"{_plural(d['ya_estaban'], 'ya estaba hecho', 'ya estaban hechos')} de antes (no se repiten: así no se "
+              "pierden las correcciones).</li>"]
+    if d.get("modelo"):
+        lineas.append(f"<li>Modelo «{escape(d['modelo'])}» con {escape(d.get('dispositivo') or '')}, en este "
+                      "ordenador: nada sale a internet.</li>")
+    if d.get("glosario"):
+        lineas.append(f"<li>Glosario: {_plural(d['glosario'], 'término', 'términos')}; "
+                      f"{_plural(d.get('correcciones', 0), 'corrección hecha', 'correcciones hechas')} ahora.</li>")
+    if d.get("sin_voz"):
+        lineas.append(f"<li>Sin voz: {escape(', '.join(d['sin_voz']))}.</li>")
+    for documento in d.get("documentos") or []:
+        lineas.append(f"<li>{escape(documento)}</li>")
+    return ["<h2>Transcripción</h2><ul>" + "".join(lineas) + "</ul>"]
+
+
+def apartado_analisis(r) -> list[str]:
+    """«Análisis y selects»: cuántos selects, avisos por clip y lo que no se pudo medir."""
+    if not r or "selects" not in r.datos:
+        return []
+    d = r.datos
+    partes = ["<h2>Análisis y selects</h2><ul>"
+              f"<li>{_plural(d['medidos'], 'clip analizado', 'clips analizados')} ahora; "
+              f"{_plural(d['ya_estaban'], 'ya estaba medido', 'ya estaban medidos')} de antes.</li>"]
+    if d["selects"]:
+        partes.append(f"<li class=\"ok\">{_plural(d['selects'], 'tramo', 'tramos')} con nota "
+                      f"{d['nota_minima']} o más en «Secuencias › Selects», en orden de rodaje. Cada uno lleva un "
+                      "marcador con su nota y el porqué.</li>")
+    elif d.get("videos"):
+        partes.append(f"<li class=\"mal\">Ningún tramo llega a la nota mínima ({d['nota_minima']}): no hay "
+                      "secuencia «Selects». Baja la nota mínima en «Analizar y Selects» y vuelve a pulsar Empezar "
+                      "(no se vuelven a leer los vídeos).</li>")
+    if d.get("no_medibles"):
+        partes.append(f"<li class=\"mal\">Sin analizar: {escape(', '.join(d['no_medibles']))}.</li>")
+    partes.append("</ul>")
+    if d.get("avisos"):
+        partes.append("<p>Avisos (marcadores rojos en cada clip; los barridos, en azul):</p>"
+                      + _tabla(["Clip", "Avisos"], [[a["archivo"], "; ".join(a["avisos"])] for a in d["avisos"]]))
     return partes
 
 
@@ -329,6 +383,8 @@ def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: 
                           "automáticamente» marcado) se pone a buscarlo por todo el disco y tarda muchísimo.</p>")
 
     partes += _sincronia_y_beats(resultados)
+    partes += _transcripcion(resultados.get("transcribir"))
+    partes += apartado_analisis(resultados.get("analizar"))
 
     xml = resultados.get("xml")
     if xml:

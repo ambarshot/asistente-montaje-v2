@@ -196,6 +196,22 @@ plan se escribe aquí abajo y las decisiones van a `docs/ESTADO.md` con su porqu
 4. **Fase 8** — visionado, **pestaña «Partes y guion»** (plantilla Excel/CSV, botón «Copiar
    prompt para tu IA», importar y validar la tabla) y assembly del corto. La app no usa
    ninguna IA por dentro: el prompt solo se copia.
+   **Parte real (el autor, 2026-12-08):** probar con el parte real
+   `C:\prueba\brutos-reales\7_cortometraje\parte_script\SCRIPT_FARO.pdf` (nuestros clips
+   C0341–C0347 en la página 5) y releer `C:\prueba\brutos-reales\LEEME.txt` como respuesta
+   correcta. Ya no se inventa un parte. La tabla y el prompt deben aguantar partes distintos:
+   - varias jornadas en un PDF, cada una de una persona;
+   - columnas que faltan o se usan distinto (sin archivo de sonido, sin escena);
+   - «lo mismo que arriba» con ↓, '' o rayas;
+   - tachones y números corregidos encima;
+   - valoraciones: BUENA, MALA, ✓, ✗, «?», subrayado/amarillo, «vídeo ✓ audio ✗»;
+   - sonido escrito de varias formas («MONO-080101-002», «Mono 07», «MONO 08») → emparejar
+     con el archivo real (080101-002.wav);
+   - filas de clips que no están en el material: se ignoran sin error.
+   - lo que el parte cita y falta en el material (p. ej. el sonido 080101-008 de C0347) se avisa,
+     sin inventarlo.
+   El prompt pide a la IA que no invente: lo que no se lea bien va con «dudoso» en una
+   columna aparte, para que el autor lo revise antes de importar.
 5. **Fase 11** — instalador final (perfiles afinados, repaso de accesibilidad, manual).
 
 Cada fase cierra con revisión independiente (skill `requesting-code-review`, subagente que
@@ -1842,3 +1858,79 @@ glosario (área de texto + Guardar) y Buscar (resultados en lista, `aria-live`).
 - [ ] Transcribir `3_entrevista` del material real (GPU) y medir tiempo; revisar a ojo 10 frases.
 - [ ] Instalador 0.6.0 con faster-whisper y ctranslate2 dentro (`--comprobar` carga ctranslate2).
 - [ ] Revisión independiente (requesting-code-review) y arreglos con test; ESTADO.md; commit; push.
+
+---
+
+# Fase 7 — Análisis y selects: plan detallado
+
+> superpowers:executing-plans, tarea a tarea. Escrito el 2026-12-08 sin parada de visto bueno.
+> Base: `app\media\deteccion.py` de la v1 (medidas y umbrales probados; la v1 no puntuaba).
+
+**Objetivo:** paso «Analizar» en Preparar que mide cada clip (imagen y sonido) y deja **avisos**
+(marcadores rojos en el clip) y una **puntuación 0–100 por tramo, explicada**. Con eso, secuencia
+**«Selects»**: los mejores tramos ya recortados, en orden de rodaje. Nunca bloquea ni retrasa el XML.
+
+**Arquitectura:** `analisis.py` (puro: medidas → eventos → tramos → puntuación), `medir.py`
+(ffmpeg → medidas numpy; un ffmpeg de imagen y uno de sonido por clip), `selects.py` (tramos →
+Secuencia), paso `pasos/analizar.py` antes de `xml`. Medidas en `_asistente\analisis\<clave>.npz`
+con `VERSION`; cambiar umbrales recalcula sin releer el vídeo.
+
+## Decisiones (tomadas sin el autor, en ESTADO.md)
+1. **Medidas** (de la v1): imagen a 5 muestras/s, 320 px de ancho (180 si vertical), gris; nitidez
+   = varianza del Laplaciano; brillo medio y % quemados (≥250); movimiento global por correlación
+   de fase (dx, dy, confianza). Sonido a 50 ms: pico, RMS dB y nivel sostenido.
+2. **Avisos:** desenfocado (< 0,30 × percentil 80 de la nitidez del clip; >60 % del clip → no se
+   avisa), sobreexpuesto (quemados ≥ 0,35 y media > 150), subexpuesto (media ≤ 25), imagen movida
+   (mediana en 1 s del cambio de desplazamiento > 0,05 del ancho), audio saturado (sostenido ≥
+   −0,1 dBFS), silencio (< −50 dB ≥ 4 s, solo en clips con voz). **Nuevo «Borroso o barrido»**:
+   los tramos borrosos que la v1 descartaba por parecerse a lo nítido (ya no se descartan).
+   **Nuevo «Barrido intencionado»**: desplazamiento sostenido en una dirección ≥ 1 s con poca
+   variación → informa, no resta; en reel y videoclip se marca como posible transición.
+3. **Tramos:** el clip se parte en tramos de 2–8 s por cortes de plano y por cambios de aviso.
+4. **Puntuación por tramo** = 100 − penalizaciones (pesos por perfil, en `perfiles.py`):
+   desenfoque 40, movida 30, sub/sobre 25, audio saturado 20 (10 en videoclip, donde manda la
+   canción), silencio 0; + hasta 10 por nitidez por encima de la mediana del proyecto. Cada nota
+   lleva su porqué («−40: desenfocado del 0:12 al 0:15»). La nota manual (Fase 8) manda.
+5. **Selects:** tramos con nota ≥ 70 (ajustable), de 2 s a 8 s, como mucho 3 por clip, orden de
+   rodaje, en «Secuencias › Selects»; marcador con la nota y el porqué. Si hay notas manuales
+   (Fase 8): «buena» entra siempre, «mala» nunca.
+6. **Colores de marcador:** rojo = aviso, verde = select/beat, azul = compás/barrido (solo los
+   comprobados en Premiere).
+7. Encendido de serie en todos los tipos; se puede apagar.
+
+## Review Focus
+1. Clip negro, de 1 fotograma, sin vídeo o roto → incidencia y se sigue (T2, T4).
+2. Vídeo vertical o girado → mide la imagen como se ve (T2).
+3. Clip enteramente desenfocado a propósito → no se marca todo como aviso (T1).
+4. Cambiar umbrales no vuelve a leer vídeos (T4).
+5. Selects nunca sale vacía sin explicar por qué (T3, T4).
+
+### Tarea 1: Análisis puro (eventos, tramos, puntuación)
+`analisis.py`, `tests/test_analisis.py`. **Produce:** `Medidas` (dataclass de arrays numpy, con
+`guardar(ruta)`/`cargar(ruta)` npz atómico), `Umbrales`, `Evento(tipo, inicio, fin)`,
+`eventos(m: Medidas, u: Umbrales) -> list[Evento]`, `tramos(m, eventos) -> list[Tramo]`,
+`Tramo(inicio, fin, nota, razones: list[str])`, `puntuar(tramos, pesos, referencia_nitidez)`.
+- [ ] Tests con medidas sintéticas: desenfoque en medio, todo desenfocado (no aviso), sub/sobre,
+  movida, barrido intencionado (dx constante), borroso por barrido, saturado, silencio,
+  puntuación y razones, npz ida y vuelta. Rojo → verde. Commit.
+
+### Tarea 2: Medir con ffmpeg
+`medir.py`, `tests/test_medir.py`. `medir(ctx, ffmpeg, ficha, tmp) -> Medidas` (temporal crudo que
+se borra siempre; vídeo y audio). Tests con clips generados: patrón nítido vs desenfocado
+(`gblur`), negro, vertical con giro, sin audio, cancelar sin temporales.
+
+### Tarea 3: Selects
+`selects.py`, `tests/test_selects.py`. `secuencia_selects(clips, analisis: dict[Path, list[Tramo]],
+formato, nota_minima=70, max_por_clip=3, notas_manuales=None) -> Secuencia | None` (bin
+«Selects»), marcadores rojos de avisos en cada `Clip`. Tests: orden de rodaje, recorte, máximo por
+clip, manual buena/mala, nada ≥ nota → None.
+
+### Tarea 4: Paso «Analizar», XML e informe
+`pasos/analizar.py`, `pasos/__init__.py`, `pasos/xml.py`, `crear_xml.py`, `perfiles.py`,
+`informe.py`. Ajustes `{"nota_minima": 70}`; lo ya medido no se repite; apartado «Análisis y
+selects» del informe (avisos por clip, cuántos selects). Tests de principio a fin, umbrales sin
+releer, clip roto sigue, original intacto.
+
+### Tarea 5: Pantalla, prueba real y cierre
+Ajuste «Nota mínima para Selects» en Preparar; resumen «12 selects, 5 avisos». Prueba con
+`C:\prueba\brutos-reales` (tiempos). Instalador 0.7.0, revisión independiente, ESTADO, commit, push.

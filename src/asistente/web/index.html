@@ -197,6 +197,7 @@
         <h1 id="preparar-titulo" tabindex="-1">Preparar</h1>
         <div class="acciones">
           <button type="button" class="boton boton--texto" data-ir="importar">Importar más material</button>
+          <button type="button" class="boton boton--texto" data-ir="voz">Transcripción</button>
           <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
         </div>
       </div>
@@ -325,6 +326,52 @@
     </div>
 
     <p class="visually-hidden" id="anuncio" aria-live="polite"></p>
+
+    <div class="vista" id="vista-voz" data-vista="voz" hidden>
+      <div class="cabecera">
+        <h1 id="voz-titulo" tabindex="-1">Transcripción</h1>
+        <div class="acciones">
+          <button type="button" class="boton boton--texto" data-ir="preparar">Preparar</button>
+          <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
+        </div>
+      </div>
+      <p class="entrada" id="voz-datos"></p>
+
+      <section class="bloque" aria-labelledby="buscar-titulo">
+        <h2 id="buscar-titulo">Buscar lo que se dice</h2>
+        <form class="formulario" id="form-buscar" role="search" novalidate>
+          <div class="campo">
+            <label for="buscar-texto">Palabra o frase</label>
+            <div class="campo__fila">
+              <input type="text" id="buscar-texto" autocomplete="off" aria-describedby="buscar-ayuda">
+              <button type="submit" class="boton boton--primario">Buscar</button>
+            </div>
+            <p class="nota" id="buscar-ayuda">Da igual las tildes y las mayúsculas. Busca palabras enteras.</p>
+          </div>
+        </form>
+        <p id="buscar-estado" role="status" aria-live="polite"></p>
+        <table class="tabla" id="buscar-tabla" hidden>
+          <caption class="visually-hidden">Dónde se dice</caption>
+          <thead><tr><th scope="col">Clip</th><th scope="col">Timecode</th><th scope="col">Frase</th></tr></thead>
+          <tbody id="buscar-filas"></tbody>
+        </table>
+      </section>
+
+      <section class="bloque" aria-labelledby="glosario-titulo">
+        <h2 id="glosario-titulo">Glosario de nombres propios</h2>
+        <form class="formulario" id="form-glosario" novalidate>
+          <div class="campo">
+            <label for="glosario-texto">Un nombre o palabra por línea</label>
+            <textarea id="glosario-texto" rows="8" spellcheck="false" aria-describedby="glosario-ayuda"></textarea>
+            <p class="nota" id="glosario-ayuda">Se corrige al momento lo ya transcrito, sin volver a transcribir. Si quitas un nombre, se deshace lo que cambió. Las frases dudosas se repasan con la voz en la próxima preparación.</p>
+          </div>
+          <div class="acciones">
+            <button type="submit" class="boton boton--primario" id="glosario-guardar">Guardar glosario</button>
+          </div>
+        </form>
+        <p id="glosario-estado" role="status" aria-live="polite"></p>
+      </section>
+    </div>
   </main>
 
   <dialog class="dialogo dialogo--ancho" id="plantillas" aria-labelledby="plantillas-titulo">
@@ -386,5 +433,6 @@
   <script src="/web/app.js"></script>
   <script src="/web/proyecto.js"></script>
   <script src="/web/preparar.js"></script>
+  <script src="/web/voz.js"></script>
 </body>
 </html>

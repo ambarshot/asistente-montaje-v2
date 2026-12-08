@@ -56,6 +56,7 @@
       const tipo = estado.tipos.find((x) => estado.proyecto && x.id === estado.proyecto.tipo);
       window.preparar.entrar(estado.proyecto && { ...estado.proyecto, tipoNombre: tipo ? tipo.nombre : "" });
     }
+    if (vista === "voz" && window.voz) window.voz.entrar(estado.proyecto);
     if (enfocar) {
       const h1 = document.querySelector(`[data-vista="${vista}"] h1`);
       if (h1) h1.focus();

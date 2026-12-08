@@ -285,7 +285,7 @@ def test_api_pasos_por_tipo(cliente, tmp_path):
     assert cliente.get("/api/proyectos/pasos").status_code == 422   # sin proyecto
     _abrir_proyecto(cliente, tmp_path / "a", "entrevista")
     pasos = cliente.get("/api/proyectos/pasos").json()
-    assert [p["id"] for p in pasos] == ["cfr", "proxies", "sincronizar", "beats", "xml"]
+    assert [p["id"] for p in pasos] == ["cfr", "proxies", "sincronizar", "beats", "transcribir", "analizar", "xml"]
     assert all(p["nombre"] and p["descripcion"] for p in pasos)
     por_id = {p["id"]: p for p in pasos}
     assert por_id["proxies"]["activo"] is False and por_id["proxies"]["ajustes"] == {"solo_pesados": True}
@@ -365,3 +365,14 @@ def test_api_sonido_y_cancion(cliente, tmp_path):
 def test_api_sonido_evento_no_ofrece_cancion(cliente, tmp_path):
     _abrir_proyecto(cliente, tmp_path / "b", "evento")
     assert cliente.get("/api/proyectos/sonido").json()["ofrecer_cancion"] is False
+
+
+def test_api_glosario_y_buscar(cliente, tmp_path):
+    """Fase 6: el glosario se guarda limpio y la búsqueda funciona aunque no haya nada transcrito."""
+    assert cliente.get("/api/proyectos/glosario").status_code == 422          # sin proyecto
+    _abrir_proyecto(cliente, tmp_path / "a", "entrevista")
+    assert cliente.get("/api/proyectos/glosario").json() == {"texto": "", "transcritos": 0}
+    r = cliente.post("/api/proyectos/glosario", json={"texto": " José \n\njose\nCastellarri"})
+    assert r.status_code == 200 and r.json()["glosario"] == ["José", "Castellarri"]
+    assert cliente.get("/api/proyectos/glosario").json()["texto"] == "José\nCastellarri"
+    assert cliente.get("/api/proyectos/buscar", params={"q": "José"}).json() == []

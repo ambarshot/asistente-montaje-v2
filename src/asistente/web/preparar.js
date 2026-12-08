@@ -97,6 +97,7 @@
       }
       if (p.id === "sincronizar") textos.append(...ajustesSincronizar(p));
       if (p.id === "beats") textos.append(...ajustesBeats(p));
+      if (p.id === "transcribir") textos.append(...ajustesVoz(p));
 
       const texto = elemento("p", ESTADOS[li.dataset.estado], "paso__estado");
       texto.id = `paso-${p.id}-estado`;
@@ -231,6 +232,19 @@
       + "Cambiar estos ajustes no vuelve a escuchar la canción: el XML se rehace en segundos.", "nota opcion--paso");
     ayuda.id = "beats-ayuda";
     return [elemento("p", `De «${nombreCancion()}».`, "paso__plan"), ajustes, ayuda];
+  }
+
+  function ajustesVoz(p) {
+    const fila = elemento("div", undefined, "paso__ajustes");
+    fila.append(
+      campo("Idioma", lista(p, "idioma", [["es", "Español"], ["ca", "Valenciano / catalán"], ["en", "Inglés"],
+                                          ["auto", "Automático"]])),
+      campo("Modelo de voz", lista(p, "modelo", [["auto", "Automático (según el ordenador)"],
+                                                ["large-v3", "Large v3 (el más preciso, con NVIDIA)"],
+                                                ["medium", "Medium"], ["small", "Small (el más rápido)"]])));
+    const ayuda = elemento("p", "La primera vez descarga el modelo (de 0,5 a 3 GB): hace falta internet solo entonces. "
+      + "Lo ya transcrito no se repite.", "nota");
+    return [fila, ayuda];
   }
 
   function nombreCancion() {
@@ -420,6 +434,11 @@
       const s = datos || {};
       if (s.colocados) partes.push(`Colocados ${formatoNumero.format(s.colocados.length)} de ${formatoNumero.format(s.total)}`);
       else partes.push("No había nada que sincronizar");
+    } else if (id === "transcribir") {
+      const v = datos || {};
+      if (v.transcritos) partes.push(plural(v.transcritos, "clip transcrito", "clips transcritos"));
+      if (v.ya_estaban) partes.push(plural(v.ya_estaban, "ya estaba", "ya estaban"));
+      if (!v.transcritos && !v.ya_estaban && !r.errores.length) partes.push("No había nada que transcribir");
     } else if (id === "beats") {
       const b = datos || {};
       partes.push(b.bpm ? `${formatoNumero.format(b.bpm)} BPM, ${plural(b.marcadores, "marcador", "marcadores")}`

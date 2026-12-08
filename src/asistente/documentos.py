@@ -1,0 +1,82 @@
+"""Transcripción completa del proyecto en TXT (UTF-8 con BOM) y Word, en `Proyecto\\Documentos\\`.
+
+Los clips van en orden de rodaje y cada frase con el timecode del clip. Solo se reescriben si cambia el
+contenido (la huella va en `_asistente\\documentos.json`): así no se toca un archivo que el montador
+tenga abierto sin necesidad.
+"""
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+CARPETA = "Documentos"
+
+
+@dataclass
+class FilaClip:
+    nombre: str
+    camara: str
+    fecha: str                                   # «10/11/2026 21:40»
+    duracion: str                                # «1 min 20 s»
+    frases: list[tuple[str, str]] = field(default_factory=list)   # (timecode, texto)
+
+
+def _texto(nombre_proyecto: str, filas: list[FilaClip]) -> str:
+    con_voz = sum(1 for f in filas if f.frases)
+    lineas = [f"TRANSCRIPCIÓN · {nombre_proyecto}",
+              f"{len(filas)} clips, {con_voz} con voz.", ""]
+    for f in filas:
+        lineas += [f"== {f.nombre} ==", f"{f.camara} · {f.fecha} · {f.duracion}"]
+        lineas += [f"[{tc}] {texto}" for tc, texto in f.frases] or ["(sin voz)"]
+        lineas.append("")
+    return "\n".join(lineas)
+
+
+def _docx(nombre_proyecto: str, filas: list[FilaClip], ruta: Path) -> None:
+    from docx import Document
+    from docx.shared import Pt, RGBColor
+
+    doc = Document()
+    doc.add_heading(f"Transcripción · {nombre_proyecto}", 0)
+    gris = RGBColor(0x66, 0x66, 0x66)
+    for f in filas:
+        doc.add_heading(f.nombre, 2)
+        datos = doc.add_paragraph().add_run(f"{f.camara} · {f.fecha} · {f.duracion}")
+        datos.font.size, datos.font.color.rgb = Pt(9), gris
+        if not f.frases:
+            doc.add_paragraph("(sin voz)")
+        for tc, texto in f.frases:
+            p = doc.add_paragraph()
+            marca = p.add_run(f"[{tc}] ")
+            marca.font.name, marca.font.size, marca.font.color.rgb = "Consolas", Pt(9), gris
+            p.add_run(texto)
+    doc.save(str(ruta))
+
+
+def _escribir_atomico(ruta: Path, escribir) -> None:
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    escribir(temporal)
+    temporal.replace(ruta)
+
+
+def escribir_transcripcion(proyecto: Path, nombre_proyecto: str, filas: list[FilaClip]) -> list[Path]:
+    """Escribe (o deja como están, si no ha cambiado nada) los dos documentos. Devuelve sus rutas."""
+    proyecto = Path(proyecto)
+    carpeta = proyecto / CARPETA
+    carpeta.mkdir(parents=True, exist_ok=True)
+    txt, docx = carpeta / f"Transcripción — {nombre_proyecto}.txt", carpeta / f"Transcripción — {nombre_proyecto}.docx"
+    texto = _texto(nombre_proyecto, filas)
+    huella = hashlib.sha1(texto.encode("utf-8")).hexdigest()
+    registro = proyecto / "_asistente" / "documentos.json"
+    try:
+        anterior = json.loads(registro.read_text(encoding="utf-8")).get("transcripcion")
+    except (OSError, ValueError):
+        anterior = None
+    if anterior == huella and txt.is_file() and docx.is_file():
+        return [txt, docx]
+    _escribir_atomico(txt, lambda r: r.write_text(texto, encoding="utf-8-sig"))
+    _escribir_atomico(docx, lambda r: _docx(nombre_proyecto, filas, r))
+    registro.parent.mkdir(parents=True, exist_ok=True)
+    registro.write_text(json.dumps({"transcripcion": huella}), encoding="utf-8")
+    return [txt, docx]

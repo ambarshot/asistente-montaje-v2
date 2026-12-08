@@ -9,13 +9,18 @@ _CON_PROXIES = {"cfr": {"activo": True},
                 "proxies": {"activo": True, "solo_pesados": True},
                 "xml": {"activo": True, "dia": True, "camara": True}}
 _BEATS = {"activo": False, "cada": 1, "tempo": "normal", "desplazar_ms": 0, "primer_tiempo": 1}
+_VOZ = {"activo": False, "idioma": "es", "modelo": "auto"}
+_ANALIZAR = {"activo": True, "nota_minima": 70}     # encendido en todos: nunca bloquea el XML
 _CON_PROXIES = {"cfr": _CON_PROXIES["cfr"], "proxies": _CON_PROXIES["proxies"],
-                "sincronizar": {"activo": True, "compactar": False}, "beats": _BEATS, "xml": _CON_PROXIES["xml"]}
+                "sincronizar": {"activo": True, "compactar": False}, "beats": _BEATS, "transcribir": _VOZ,
+                "analizar": _ANALIZAR, "xml": _CON_PROXIES["xml"]}
 _SIN_PROXIES = {**_CON_PROXIES, "proxies": {"activo": False, "solo_pesados": True}}
 _CON_BEATS = {**_CON_PROXIES, "beats": {**_BEATS, "activo": True}}
+_CON_VOZ = {"transcribir": {**_VOZ, "activo": True}}
 
-PERFILES = {"reel": _CON_BEATS, "videoclip": _CON_BEATS, "evento": _CON_PROXIES,
-            "entrevista": _SIN_PROXIES, "cortometraje": _CON_PROXIES}
+# Transcribir: encendido donde se habla (entrevista, corto, reel); en videoclip y evento casi todo es música.
+PERFILES = {"reel": {**_CON_BEATS, **_CON_VOZ}, "videoclip": _CON_BEATS, "evento": _CON_PROXIES,
+            "entrevista": {**_SIN_PROXIES, **_CON_VOZ}, "cortometraje": {**_CON_PROXIES, **_CON_VOZ}}
 PERFIL_POR_DEFECTO = "cortometraje"
 
 

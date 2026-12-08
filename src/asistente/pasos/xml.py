@@ -19,7 +19,8 @@ def ejecutar(ctx, entorno, ajustes: dict):
     sincronia = entorno.resultado_sincronia
     if sincronia is not None and nombre_de_la_secuencia(sincronia) is None:
         sincronia = None
-    if not entorno.sustituciones and sincronia is None and not entorno.beats and rapido.exists():
+    if (not entorno.sustituciones and sincronia is None and not entorno.beats and not entorno.analisis
+            and rapido.exists()):
         return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None, "aviso": AVISO_SIN_CAMBIOS})
     if not any(f.tipo == "video" for f in entorno.fichas):
         return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None,
@@ -31,7 +32,8 @@ def ejecutar(ctx, entorno, ajustes: dict):
     xml, fcpxml, cuantos = xml_de_fichas(entorno.fichas, entorno.nombre, destino, entorno.carpetas,
                                          entorno.bins_vacios, stringouts=stringouts, etiqueta=ETIQUETA_PREPARADO,
                                          sobrescribir=True, sincronia=sincronia, beats=entorno.beats,
-                                         compactar=entorno.compactar, cancion=entorno.cancion)
+                                         compactar=entorno.compactar, cancion=entorno.cancion,
+                                         analisis=entorno.analisis, nota_minima=entorno.nota_minima)
     entorno.avance(1, 1)
     return ResultadoPaso(hechos=1, datos={"xml": str(xml), "fcpxml": str(fcpxml), "stringouts": cuantos,
                                           "secuencia": nombre_de_la_secuencia(sincronia) if sincronia else None})

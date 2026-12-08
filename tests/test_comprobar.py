@@ -16,6 +16,7 @@ def test_comprobar_escribe_json(tmp_path, monkeypatch):
         "servidor_ok": True,
         "interfaz_ok": True,
         "sonido_ok": True,
+        "voz_ok": True,
         "ok": True,
     }
 

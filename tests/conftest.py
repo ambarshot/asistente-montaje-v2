@@ -10,6 +10,32 @@ def datos_temporales(tmp_path, monkeypatch):
     return carpeta
 
 
+class _VozDePrueba:
+    """Motor de voz falso para todas las pruebas: nunca se descarga ni se carga Whisper de verdad."""
+
+    def __init__(self, nombre, gpu):
+        pass
+
+    def transcribir(self, ctx, audio, idioma="es", avance=None):
+        from asistente.voz import Resultado
+        return Resultado(idioma, 1.0, len(audio) / 16000, 0.0, [])
+
+    def repasar(self, *a, **k):
+        return []
+
+    def cerrar(self):
+        pass
+
+
+@pytest.fixture(autouse=True)
+def sin_whisper_de_verdad(monkeypatch):
+    from asistente import voz
+    from asistente.pasos import transcribir
+    monkeypatch.setattr(transcribir, "crear_motor", _VozDePrueba)
+    monkeypatch.setattr(voz, "hay_nvidia", lambda: False)
+    monkeypatch.setattr(voz, "modelo_listo", lambda nombre: True)
+
+
 # --- Muestras pequeñas generadas con ffmpeg (una vez por sesión) ---
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
@@ -133,7 +159,7 @@ def moviles_vfr(tmp_path_factory):
     if ffmpeg is None:
         pytest.skip("No hay ffmpeg para generar muestras")
     raiz = tmp_path_factory.mktemp("moviles")
-    vfr = "select='not(eq(mod(n\,7)\,3))*not(eq(mod(n\,11)\,5))'"
+    vfr = r"select='not(eq(mod(n\,7)\,3))*not(eq(mod(n\,11)\,5))'"
     movil = ["-metadata", "com.apple.quicktime.make=Apple", "-metadata", "com.apple.quicktime.model=iPhone 15",
              "-metadata", "creation_time=2026-11-10T10:00:00Z", "-movflags", "use_metadata_tags"]
     _ffmpeg(ffmpeg, "-f", "lavfi", "-i", "testsrc=size=160x90:rate=30:duration=3",

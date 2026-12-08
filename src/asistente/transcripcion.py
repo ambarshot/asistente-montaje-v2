@@ -29,15 +29,16 @@ class Transcripcion:
     resultado: Resultado
     glosario: list[str] = field(default_factory=list)          # términos ya aplicados
     correcciones: list[Correccion] = field(default_factory=list)
+    repasados: list[str] = field(default_factory=list)          # términos ya repasados con Whisper
 
     def a_dict(self) -> dict:
         return {"resultado": self.resultado.a_dict(), "glosario": list(self.glosario),
-                "correcciones": [asdict(c) for c in self.correcciones]}
+                "correcciones": [asdict(c) for c in self.correcciones], "repasados": list(self.repasados)}
 
     @classmethod
     def desde_dict(cls, d: dict) -> "Transcripcion":
         return cls(Resultado.desde_dict(d["resultado"]), list(d.get("glosario", [])),
-                   [Correccion(**c) for c in d.get("correcciones", [])])
+                   [Correccion(**c) for c in d.get("correcciones", [])], list(d.get("repasados", [])))
 
 
 def leer_glosario(texto: str) -> list[str]:
@@ -45,8 +46,8 @@ def leer_glosario(texto: str) -> list[str]:
     vistos, lista = set(), []
     for linea in (texto or "").splitlines():
         termino = linea.strip()
-        if termino and termino.lower() not in vistos:
-            vistos.add(termino.lower())
+        if termino and normalizar(termino) and normalizar(termino) not in vistos:
+            vistos.add(normalizar(termino))
             lista.append(termino)
     return lista
 
