@@ -16,7 +16,9 @@ from pathlib import Path, PurePosixPath
 
 from asistente import bd
 from asistente.copia import huella_archivo
-from asistente.fichas import FichaNoValida, camara_por_carpeta, ficha_a_dict, ficha_desde_ffprobe
+from asistente.camaras import CAMARA_DESCONOCIDA, ajustar_derivados, original_de
+from asistente.fechas import aviso_fecha, carpeta_del_dia, fechas_dudosas
+from asistente.fichas import FichaNoValida, camara_por_carpeta, ficha_a_dict, ficha_de_dict, ficha_desde_ffprobe
 from asistente.marcas import sony
 from asistente.montaje import dia_de_rodaje
 from asistente.nombres import mismo_disco_fisico, nombre_seguro, validar_destinos
@@ -100,6 +102,30 @@ def _leer_medio(ctx, fila: _Fila, ffprobe: Path, sony_xml: dict, modo: str = "co
     if ficha.tc_inicio is None and sony_xml.get("tc"):
         ficha = dataclasses.replace(ficha, tc_inicio=sony_xml["tc"])
     fila.ficha = ficha_a_dict(ficha)
+
+
+def _ajustar_camaras_y_fechas(ctx, filas: list[_Fila]) -> None:
+    """Con todo leído: los derivados (C0363_stabilized.mp4) con la cámara de su original, y las fechas que no
+    son de fiar (grabadora sin la fecha puesta) marcadas para que no creen una carpeta con ese día."""
+    leidas = [f for f in filas if f.clase in ("video", "audio") and f.ficha and "camara" in f.ficha]
+    fichas = [dataclasses.replace(ficha_de_dict(f.ficha), camara=f.camara) for f in leidas]
+    fichas, avisos = ajustar_derivados(fichas)
+    for aviso in avisos:
+        ctx.incidencia(aviso)
+    serie_de = {f.entrada.ruta.stem.lower(): f.serie for f in leidas if original_de(f.entrada.ruta.name) is None}
+    dudosas = fechas_dudosas(fichas)
+    sin_fecha = []
+    for fila, ficha in zip(leidas, fichas):
+        base = original_de(fila.entrada.ruta.name)
+        if base is not None and base.lower() in serie_de and ficha.camara != CAMARA_DESCONOCIDA:
+            fila.serie = serie_de[base.lower()]      # misma cámara = mismo modelo y número de serie (misma carpeta)
+        fila.camara = ficha.camara
+        fila.ficha.update(camara=ficha.camara, fecha=ficha.fecha.isoformat())
+        if ficha.ruta in dudosas:
+            fila.ficha["fecha_dudosa"] = True
+            sin_fecha.append((fila.entrada.relativa, ficha.fecha))
+    if sin_fecha:
+        ctx.incidencia(aviso_fecha(sin_fecha))
 
 
 def _nombre_libre(carpeta: PurePosixPath, nombre: str, ocupado) -> tuple[str, str]:
@@ -194,6 +220,8 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
         xml = xml_de.get(fila.entrada.ruta)
         _leer_medio(ctx, fila, ffprobe, sony.leer_xml(xml) if xml else {}, modo)
 
+    _ajustar_camaras_y_fechas(ctx, filas)
+
     # 2. Repetidos por contenido (solo al copiar): mismo tamaño → se compara la huella.
     huellas: dict[Path, str | None] = {}
 
@@ -273,7 +301,8 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
             continue
         if fila.clase in ("video", "audio", "foto"):
             fecha = datetime.fromisoformat(fila.ficha["fecha"])
-            carpeta = plantilla.carpeta_para(fila.clase, dia_de_rodaje(fecha).isoformat(), fila.camara, e.tarjeta)
+            dia = carpeta_del_dia(fecha, bool(fila.ficha.get("fecha_dudosa")))
+            carpeta = plantilla.carpeta_para(fila.clase, dia, fila.camara, e.tarjeta)
             nombre = e.ruta.name
         elif fila.clase == "revisar":
             relativa = _relativa_a_tarjeta(e)
@@ -353,7 +382,7 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
         "repetidos": sum(f.estado == "repetido" and f.clase != "auxiliar" for f in filas),
         "camaras": sorted({f.camara for f in utiles if f.clase in ("video", "audio", "foto") and f.camara}),
         "dias": sorted({dia_de_rodaje(datetime.fromisoformat(f.ficha["fecha"])).isoformat()
-                        for f in utiles if f.ficha}),
+                        for f in utiles if f.ficha and not f.ficha.get("fecha_dudosa")}),
         "bytes_a_copiar": bytes_a_copiar, "espacio": espacio, "avisos": avisos,
         "incidencias": ctx.incidencias,
     }

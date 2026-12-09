@@ -165,9 +165,9 @@ def test_preparar_un_videoclip_con_la_cancion_anadida(tmp_path, rodaje_videoclip
         conexion.close()
     ctx = Ctx()
     r = preparar(ctx, proyecto, {"proxies": {"activo": False}})
-    assert r["sincronizar"]["secuencia"] == "Videoclip — Mi canción"
+    assert r["sincronizar"]["secuencia"] == "01_Videoclip — Mi canción"
     assert sorted(c["archivo"] for c in r["sincronizar"]["colocados"]) == ["T1.mp4", "T2.mp4"]
     assert abs(r["beats"]["bpm"] - 100) <= 1
     assert "preparado" in Path(r["xml"]).name
-    assert "Videoclip — Mi canción" in Path(r["xml"]).read_text(encoding="utf-8")
+    assert "01_Videoclip — Mi canción" in Path(r["xml"]).read_text(encoding="utf-8")
     assert "Sincronía y beats" in Path(r["informe_html"]).read_text(encoding="utf-8")

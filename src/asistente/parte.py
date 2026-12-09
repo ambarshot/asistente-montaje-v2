@@ -5,6 +5,7 @@ cabeceras parecidas, «;» o «,», BOM, y «lo mismo que arriba» si la IA no l
 """
 
 import csv
+import io
 import datetime
 import re
 import unicodedata
@@ -170,12 +171,55 @@ def _filas_crudas(ruta: Path) -> list[list[str]]:
         datos = ruta.read_bytes()
     except OSError as error:
         raise TablaIlegible(f"No puedo leer «{ruta.name}»: {error.strerror or error}.") from error
-    # Las líneas «```» aparecen al copiar la tabla de la respuesta de una IA
-    lineas = [x for x in _decodificar(datos).splitlines() if not x.strip().startswith("```")]
+    return filas_de_texto(_decodificar(datos))
+
+
+_SEPARADOR_MD = re.compile(r"^:?-{2,}:?$")
+
+
+def _es_markdown(linea: str) -> bool:
+    return linea.strip().startswith("|") and linea.strip().count("|") >= 3
+
+
+def filas_de_texto(texto: str) -> list[list[str]]:
+    """Las filas de una tabla en texto: CSV («;», «,» o tabulador) o tabla de markdown («| a | b |»).
+    Las líneas «```» (al copiar la respuesta de una IA) y el texto que añade alrededor de una tabla
+    markdown se ignoran."""
+    todas = texto.splitlines()
+    vallas = [i for i, x in enumerate(todas) if x.strip().startswith("```")]
+    if len(vallas) >= 2:                  # solo lo de dentro del bloque: fuera, la IA charla («¿algo más?»)
+        todas = todas[vallas[0] + 1:vallas[1]]
+    lineas = [x for x in todas if not x.strip().startswith("```")]
+    if sum(_es_markdown(x) for x in lineas) >= 2:
+        filas = []
+        for linea in (x.strip() for x in lineas if _es_markdown(x)):
+            celdas = [c.strip() for c in linea.strip("|").split("|")]
+            if all(_SEPARADOR_MD.match(c) or not c for c in celdas):
+                continue                                     # la raya |---|---| de debajo de la cabecera
+            filas.append([_texto(c) for c in celdas])
+        return filas
     con_datos = [x for x in lineas if x.strip()][:10]
     primera = max(con_datos, key=lambda x: max(x.count(s) for s in ";,\t")) if con_datos else ""
     separador = max(";,\t", key=primera.count)
+    if primera.count(separador):          # una frase suelta (sin separador) no es una fila de la tabla
+        lineas = [x for x in lineas if separador in x or not x.strip()]
     return [[_texto(c) for c in fila] for fila in csv.reader(lineas, delimiter=separador)]
+
+
+def guardar_texto_pegado(texto: str, carpeta: Path) -> Path:
+    """Guarda la tabla pegada (CSV o markdown) como CSV con «;» en `carpeta`, para revisarla y usarla igual
+    que un archivo. Nunca pisa otro: «Parte pegado (2).csv»…"""
+    from asistente.salida import guardar_seguro, ruta_libre
+    filas = [f for f in filas_de_texto(texto or "") if any(c.strip() for c in f)]
+    if not filas:
+        raise TablaIlegible("No hay ninguna tabla en el texto pegado. Pega la respuesta de tu IA entera.")
+    salida = io.StringIO()
+    csv.writer(salida, delimiter=";", lineterminator="\r\n").writerows(filas)
+    carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = ruta_libre(carpeta, "Parte pegado.csv")
+    guardar_seguro(ruta, ("﻿" + salida.getvalue()).encode("utf-8"))
+    return ruta
 
 
 def leer_tabla(ruta: Path) -> list[Fila]:
@@ -240,4 +284,4 @@ def validar(filas: list[Fila]) -> list[Aviso]:
     return avisos
 
 
-__all__ = ["COLUMNAS", "Fila", "Aviso", "TablaIlegible", "leer_tabla", "normalizar_valoracion", "validar"]
+__all__ = ["COLUMNAS", "Fila", "Aviso", "TablaIlegible", "filas_de_texto", "guardar_texto_pegado", "leer_tabla", "normalizar_valoracion", "validar"]

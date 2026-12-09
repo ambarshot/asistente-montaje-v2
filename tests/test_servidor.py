@@ -426,3 +426,18 @@ def test_api_partes_no_pisa_y_errores_claros(cliente, tmp_path, monkeypatch):
     for direccion in ("/api/partes/revisar", "/api/partes/usar", "/api/visionado/hoja/importar"):
         r = cliente.post(direccion, json={"ruta": str(roto)})
         assert r.status_code == 422 and "no es un Excel válido" in r.json()["mensaje"], (direccion, r.text)
+
+
+def test_api_partes_pegar_texto_de_la_ia(cliente, tmp_path, monkeypatch):
+    monkeypatch.setattr(modulo_servidor, "abrir_en_explorador", lambda carpeta: None)
+    proyecto = tmp_path / "a"
+    _abrir_proyecto(cliente, proyecto, "cortometraje")
+    texto = "| escena | plano | toma | clip | valoracion | dudoso |\n|---|---|---|---|---|---|\n| 3 | 24 | 1 | C0341 | buena | ¿toma 7? |\n"
+    r = cliente.post("/api/partes/pegar", json={"texto": texto})
+    assert r.status_code == 200, r.text
+    ruta = Path(r.json()["ruta"])
+    assert ruta.parent.name == "Documentos" and proyecto in ruta.parents and ruta.suffix == ".csv"
+    r = cliente.post("/api/partes/revisar", json={"ruta": str(ruta)})
+    assert r.status_code == 200 and r.json()["filas"] == 1
+    r = cliente.post("/api/partes/pegar", json={"texto": "  "})
+    assert r.status_code == 422 and "Pega la respuesta" in r.json()["mensaje"]

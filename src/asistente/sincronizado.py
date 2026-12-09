@@ -1,9 +1,9 @@
 """De lo que decidió la sincronía (quién va dónde) a secuencias de varias pistas.
 
-Modo canción → «Videoclip — <canción>»: la canción arriba del audio (A1–A2) y cada toma donde suena,
-una pista por toma (o compactadas), con su audio desactivado. Modo directo → «Multicámara» (o
-«Sincronizado» si solo hay una cámara con su grabadora): una pista por cámara, la grabadora abajo,
-los grupos uno detrás de otro. Lo que quedó fuera (menos lo mudo) → «Sin sincronizar».
+Modo canción → «01_Videoclip — <canción>»: la canción arriba del audio (A1–A2) y cada toma donde suena,
+una pista por toma (o compactadas), con su audio desactivado. Modo directo → «01_Multicámara» si dos
+cámaras graban a la vez, si no «01_Sincronizado»: una pista por cámara, la grabadora abajo,
+los grupos uno detrás de otro. Lo que quedó fuera (menos lo mudo) → «99_Sin sincronizar».
 Aquí no se escucha nada ni se escribe XML.
 """
 
@@ -11,15 +11,16 @@ from fractions import Fraction
 from pathlib import Path
 
 from asistente.fichas import Ficha
-from asistente.montaje import (Clip, Formato, Item, Marcador, Pista, Secuencia, _clave_rodaje,
-                               _formato_mayoritario, _secuencia_seguida)
+from asistente.montaje import (NOMBRE_FUERA, NOMBRE_MULTICAMARA, NOMBRE_SINCRONIZADO, PREFIJO_VIDEOCLIP, Clip,
+                               Formato, Item, Marcador, Pista, Secuencia, _clave_rodaje, _formato_mayoritario,
+                               _secuencia_seguida)
 from asistente.plan_sincronia import Colocacion, Fuera, Resultado
 from asistente.tiempo import fotogramas_a_tc, fotogramas_completos, segundos_a_fotogramas
 
 HUECO_ENTRE_GRUPOS = 2      # s entre un grupo y el siguiente
 _PISADA_TOLERADA = 2        # fotogramas: si dos clips seguidos de una cámara se pisan menos, se recorta el primero
 ID_VIDEOCLIP, ID_MULTICAMARA, ID_SINCRONIZADO = "secuencia-videoclip", "secuencia-multicamara", "secuencia-sincronizado"
-ID_FUERA, CARPETA_FUERA = "secuencia-sin-sincronizar", ("Sin sincronizar",)
+ID_FUERA = "secuencia-sin-sincronizar"
 
 
 def _fotogramas(segundos: float, fps: Fraction) -> int:
@@ -134,9 +135,11 @@ def _directo(clips: dict[Path, Clip], r: Resultado, formato: Formato) -> Secuenc
     marcadores = []
     if r.grupos > 1:
         for grupo in range(r.grupos):
-            primera = min((c.ficha.fecha for c in r.colocadas if c.grupo == grupo))
+            # la hora del vídeo: la de una grabadora puede ser falsa (sin la fecha puesta)
+            del_grupo = [c.ficha for c in r.colocadas if c.grupo == grupo]
+            primera = min(f.fecha for f in ([f for f in del_grupo if f.tipo == "video"] or del_grupo))
             marcadores.append(Marcador(f"Grupo {grupo + 1} — {primera:%H:%M}", entrada=inicios[grupo], color="azul"))
-    id_ = ID_MULTICAMARA if len(camaras) > 1 else ID_SINCRONIZADO
+    id_ = ID_MULTICAMARA if _es_multicamara(r) else ID_SINCRONIZADO
     return Secuencia(id_, nombre_de_la_secuencia(r), fps, formato.ancho, formato.alto, marcadores=marcadores, pistas=pistas)
 
 
@@ -157,14 +160,20 @@ def secuencias_sincronizadas(clips: dict[Path, Clip], r: Resultado | None, forma
     secuencias = [principal]
     sueltos = [clips[x.ficha.ruta] for x in r.fuera
                if not x.sin_sonido and x.ficha.tipo == "video" and x.ficha.ruta in clips]
-    fuera = _secuencia_seguida(ID_FUERA, "Sin sincronizar", sueltos, formato, carpeta=CARPETA_FUERA)
+    fuera = _secuencia_seguida(ID_FUERA, NOMBRE_FUERA, sueltos, formato)
     if fuera is not None:
         secuencias.append(fuera)
     return secuencias
 
 
-def _camaras_colocadas(r: Resultado) -> int:
-    return len({c.ficha.camara for c in r.colocadas if c.ficha.tipo == "video"})
+def _es_multicamara(r: Resultado) -> bool:
+    """Multicámara es que dos cámaras graben lo mismo a la vez: algún grupo con vídeo de dos cámaras. Una sola
+    cámara (aunque un archivo raro parezca de otra, en otro grupo) es «Sincronizado»."""
+    por_grupo: dict[int, set[str]] = {}
+    for c in r.colocadas:
+        if c.ficha.tipo == "video":
+            por_grupo.setdefault(c.grupo, set()).add(c.ficha.camara)
+    return any(len(camaras) > 1 for camaras in por_grupo.values())
 
 
 def _hay_pareja(r: Resultado) -> bool:
@@ -178,8 +187,8 @@ def nombre_de_la_secuencia(r: Resultado) -> str | None:
     if not _hay_pareja(r) or not any(c.ficha.tipo == "video" for c in r.colocadas):
         return None
     if r.modo == "cancion":
-        return f"Videoclip — {r.colocadas[0].ficha.ruta.stem}"
-    return "Multicámara" if _camaras_colocadas(r) > 1 else "Sincronizado"
+        return f"{PREFIJO_VIDEOCLIP} — {r.colocadas[0].ficha.ruta.stem}"
+    return NOMBRE_MULTICAMARA if _es_multicamara(r) else NOMBRE_SINCRONIZADO
 
 
 def tc_en(fps: Fraction, r: Resultado, grupo: int, segundos: float) -> str:

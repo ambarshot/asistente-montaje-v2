@@ -269,3 +269,85 @@ def test_archivo_ilegible_no_tumba_el_analisis(rodaje, tmp_path, monkeypatch):
     fila = _filas(proyecto, resultado["importacion"])[rodaje / "Repetido/copia del móvil.MOV"]
     assert fila["estado"] == "pendiente"
     assert any("copia del móvil.MOV" in i for i in ctx.incidencias)
+
+
+# --- 1.0.1: lo que salió con Faro (Sony ZV-E10 + Zoom H4n sin la fecha puesta) ---
+
+_VIDEO = {"streams": [{"codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080,
+                       "r_frame_rate": "25/1", "avg_frame_rate": "25/1", "duration": "2", "nb_frames": "50"}],
+          "format": {"format_name": "mov,mp4", "duration": "2",
+                     "tags": {"make": "Sony", "model": "ZV-E10", "creation_time": "2026-04-22T13:57:34Z"}}}
+_DERIVADO = {"streams": _VIDEO["streams"],
+             "format": {"format_name": "mov,mp4", "duration": "2", "tags": {"creation_time": "2026-05-02T09:00:00Z"}}}
+_ZOOM = {"streams": [{"codec_type": "audio", "codec_name": "pcm_s16le", "channels": 2, "sample_rate": "44100",
+                      "duration": "2"}],
+         "format": {"format_name": "wav", "duration": "2",
+                    "tags": {"encoded_by": "ZOOM Handy Recorder H4n", "date": "2008-01-01", "creation_time": "00:19:59"}}}
+
+
+def _plan_y(tmp_path, monkeypatch, con_original=True):
+    origen = tmp_path / "Faro"
+    (origen / "video" / "SIN ESTABILIZAR").mkdir(parents=True)
+    (origen / "sonido").mkdir()
+    if con_original:
+        (origen / "video" / "C0363.MP4").write_bytes(b"1")
+    (origen / "video" / "SIN ESTABILIZAR" / "C0363_stabilized.mp4").write_bytes(b"22")
+    (origen / "sonido" / "080101-002.wav").write_bytes(b"333")
+    datos = {"C0363.MP4": _VIDEO, "C0363_stabilized.mp4": _DERIVADO, "080101-002.wav": _ZOOM}
+    monkeypatch.setattr("asistente.plan_importacion.sondear", lambda ruta, ffprobe: datos[ruta.name])
+    proyecto = _proyecto(tmp_path)
+    ctx = Ctx()
+    resultado = analizar(ctx, proyecto, [origen], "copiar", None)
+    filas = {r.name: f for r, f in _filas(proyecto, resultado["importacion"]).items()}
+    return resultado, filas, ctx
+
+
+def test_derivado_va_con_la_camara_del_original(tmp_path, monkeypatch):
+    resultado, filas, _ = _plan_y(tmp_path, monkeypatch)
+    assert filas["C0363_stabilized.mp4"]["destino"] == "Material/2026-04-22/Sony ZV-E10/C0363_stabilized.mp4"
+    assert "SIN ESTABILIZAR" not in resultado["camaras"]
+
+
+def test_derivado_sin_original_a_camara_desconocida_con_aviso(tmp_path, monkeypatch):
+    resultado, filas, _ = _plan_y(tmp_path, monkeypatch, con_original=False)
+    assert "/Cámara desconocida/" in filas["C0363_stabilized.mp4"]["destino"]
+    assert "SIN ESTABILIZAR" not in resultado["camaras"]
+    assert any("C0363_stabilized.mp4" in i for i in resultado["incidencias"])
+
+
+def test_grabadora_sin_fecha_puesta_va_a_sin_fecha_fiable(tmp_path, monkeypatch):
+    resultado, filas, _ = _plan_y(tmp_path, monkeypatch)
+    destino = filas["080101-002.wav"]["destino"]
+    assert "Sin fecha fiable" in destino and "2007" not in destino and "2008" not in destino
+    assert resultado["dias"] == ["2026-04-22"]
+    assert any("080101-002.wav" in i and "fecha" in i for i in resultado["incidencias"])
+
+
+def test_derivado_con_xml_sony_de_serie_no_crea_otra_camara(tmp_path, monkeypatch):
+    """Revisión 1.0.1: la ZV-E10 escribe su número de serie en el XML; el derivado va a la MISMA carpeta."""
+    monkeypatch.setattr("asistente.plan_importacion.sony.leer_xml",
+                        lambda ruta: {"modelo": "Sony ZV-E10", "serie": "123"})
+    origen = tmp_path / "Faro" / "video"
+    (origen / "SIN ESTABILIZAR").mkdir(parents=True)
+    (origen / "C0363.MP4").write_bytes(b"1")
+    (origen / "C0363M01.XML").write_bytes(b"<x/>")
+    (origen / "SIN ESTABILIZAR" / "C0363_stabilized.mp4").write_bytes(b"22")
+    datos = {"C0363.MP4": _VIDEO, "C0363_stabilized.mp4": _DERIVADO}
+    monkeypatch.setattr("asistente.plan_importacion.sondear", lambda ruta, ffprobe: datos[ruta.name])
+    proyecto = _proyecto(tmp_path)
+    resultado = analizar(Ctx(), proyecto, [origen.parent], "copiar", None)
+    filas = {r.name: f for r, f in _filas(proyecto, resultado["importacion"]).items()}
+    assert filas["C0363_stabilized.mp4"]["destino"].rsplit("/", 1)[0] == filas["C0363.MP4"]["destino"].rsplit("/", 1)[0]
+    assert resultado["camaras"] == ["Sony ZV-E10"]
+
+
+def test_un_solo_aviso_para_muchos_wav_sin_fecha(tmp_path, monkeypatch):
+    origen = tmp_path / "Zoom"
+    origen.mkdir()
+    for n in range(4):
+        (origen / f"080101-00{n}.wav").write_bytes(b"x" * (n + 1))
+    monkeypatch.setattr("asistente.plan_importacion.sondear", lambda ruta, ffprobe: _ZOOM)
+    proyecto = _proyecto(tmp_path)
+    resultado = analizar(Ctx(), proyecto, [origen], "copiar", None)
+    de_fecha = [i for i in resultado["incidencias"] if "Sin fecha fiable" in i]
+    assert len(de_fecha) == 1 and "4 archivos" in de_fecha[0] and "080101-003.wav" in de_fecha[0]

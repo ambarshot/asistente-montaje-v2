@@ -20,6 +20,7 @@ from asistente.trabajos import Cancelado, ErrorParaUsuario
 
 VERSION = 1
 CARPETA = "Proxies"
+SUFIJO = "_Proxy"
 LADO = 1280
 
 
@@ -100,8 +101,10 @@ def _verificar(original: dict, proxy: dict) -> str | None:
 
 
 def _destino(entorno, ficha) -> Path:
-    """`Proxies\<bin>\<nombre>.mov`. Si ya hay un archivo de otro clip (mismo nombre en el bin), no se pisa."""
-    destino = entorno.proyecto.joinpath(CARPETA, *entorno.carpetas.get(ficha.ruta, ()), ficha.ruta.stem + ".mov")
+    r"""`Proxies\<bin>\<nombre>_Proxy.mov` (el sufijo que pone el propio Premiere a sus proxies: se ve qué es y
+    «Adjuntar proxies» los reconoce). Si ya hay un archivo de otro clip (mismo nombre en el bin), no se pisa."""
+    destino = entorno.proyecto.joinpath(CARPETA, *entorno.carpetas.get(ficha.ruta, ()),
+                                        ficha.ruta.stem + SUFIJO + ".mov")
     fila = fila_de(entorno.con, entorno.proyecto, ficha.ruta, "proxy")
     if fila is not None and fila["estado"] == "hecho" and entorno.proyecto / fila["salida"] != destino:
         return entorno.proyecto / fila["salida"]       # el suyo, de la vez anterior (p. ej. «X (2).mov»)
@@ -156,7 +159,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                     continue
                 os.replace(parte, destino)
                 apuntar(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta, destino, codificador, "hecho")
-                if destino.stem != Path(nombre).stem:
+                if destino.stem not in (Path(nombre).stem + SUFIJO, Path(nombre).stem):   # «Path.stem» = proxy de la 1.0.0
                     ctx.incidencia(f"«{nombre}»: su proxy se llama «{destino.name}» porque otro clip del mismo bin se "
                                    "llama igual; en Premiere adjúntalo a mano.")
                 if fallos:

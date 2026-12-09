@@ -15,9 +15,9 @@ from asistente import bd
 from asistente.copia import DiscoLleno, FalloCopia, copiar_verificado, huella_archivo
 from asistente.crear_xml import xml_de_fichas
 from asistente.derivados import limpiar_partes as _limpiar_partes
+from asistente.fechas import carpeta_del_dia
 from asistente.fichas import ficha_de_dict
 from asistente.informe import escribir_informe, tamano_legible
-from asistente.montaje import dia_de_rodaje
 from asistente.proyecto import plantilla_del_proyecto
 from asistente.salida import carpeta_xml
 from asistente.trabajos import Cancelado, ErrorParaUsuario
@@ -179,12 +179,13 @@ def _fichas_del_proyecto(con, proyecto: Path) -> tuple[list, dict]:
             "WHERE a.ficha IS NOT NULL AND a.clase IN ('video', 'audio') AND "
             "((i.modo = 'copiar' AND a.estado = 'verificado') OR "
             " (i.modo = 'donde_esta' AND a.estado = 'pendiente' AND i.estado = 'terminada')) ORDER BY a.id"):
-        ficha = ficha_de_dict(json.loads(fila["ficha"]))
+        datos = json.loads(fila["ficha"])
+        ficha = ficha_de_dict(datos)
         if fila["modo"] == "copiar":
             ruta, carpeta = proyecto / fila["destino"], PurePosixPath(fila["destino"]).parent
         else:
             ruta = Path(fila["destino"])
-            carpeta = plantilla.carpeta_para(fila["clase"], dia_de_rodaje(ficha.fecha).isoformat(),
+            carpeta = plantilla.carpeta_para(fila["clase"], carpeta_del_dia(ficha.fecha, bool(datos.get("fecha_dudosa"))),
                                              ficha.camara or "", fila["tarjeta"] or "")
         fichas.append(dataclasses.replace(ficha, ruta=ruta))
         carpetas[ruta] = carpeta.parts

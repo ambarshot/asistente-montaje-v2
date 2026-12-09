@@ -43,7 +43,7 @@
       try { copiado = document.execCommand("copy"); } catch (__) { copiado = false; }
     }
     $("partes-copiado").textContent = copiado
-      ? "Copiado. Pégalo en tu IA junto con las fotos o el PDF del parte, y guarda lo que te devuelva como Excel o CSV."
+      ? "Copiado. Pégalo en tu IA junto con las fotos o el PDF del parte. Si te da un Excel, elígelo abajo; si te da texto, pégalo en el cuadro."
       : "No he podido copiarlo solo: el texto está seleccionado abajo, cópialo con Ctrl+C.";
   }
 
@@ -107,6 +107,17 @@
     pintarRevision(r.datos);
   }
 
+  async function revisarPegado(evento) {
+    evento.preventDefault();
+    const texto = $("parte-texto").value;
+    if (!texto.trim()) { anunciar("Pega primero la tabla que te ha dado tu IA."); $("parte-texto").focus(); return; }
+    ocultarAviso();
+    const r = await api("POST", "/api/partes/pegar", { texto });
+    if (!r.ok) { fallo(r, "No he podido leer el texto pegado."); return; }
+    $("parte-ruta").value = r.datos.ruta;
+    await revisar();
+  }
+
   async function usar(evento) {
     if (!estado.revisada) return;
     const boton = evento.currentTarget;
@@ -116,7 +127,7 @@
       const r = await api("POST", "/api/partes/usar", { ruta: estado.revisada, sustituir });
       if (!r.ok) { fallo(r, "No he podido usar el parte."); return; }
       $("parte-estado").textContent = r.datos.guardadas
-        ? `Hecho: ${formatoNumero.format(r.datos.guardadas)} clips con su escena, plano, toma y nota. Tus notas de Visionado se respetan. Pulsa Empezar en Preparar para crear el «Assembly».`
+        ? `Hecho: ${formatoNumero.format(r.datos.guardadas)} clips con su escena, plano, toma y nota. Tus notas de Visionado se respetan. Pulsa Empezar en Preparar para crear el «03_Assembly».`
         : "No he guardado nada: revisa lo que no cuadra.";
     } finally {
       boton.disabled = false;
@@ -194,6 +205,7 @@
   }
 
   $("partes-copiar").addEventListener("click", copiarPrompt);
+  $("form-pegar").addEventListener("submit", revisarPegado);
   for (const b of document.querySelectorAll("[data-plantilla]")) b.addEventListener("click", descargarPlantilla);
   $("parte-elegir").addEventListener("click", elegirTabla);
   $("form-parte").addEventListener("submit", revisar);

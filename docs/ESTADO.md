@@ -1,6 +1,57 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-08 (Fases 5–8 y 11 CERRADAS por Claude: instalador 1.0.0. Faltan tus pruebas en Premiere. Fases 9 y 10, para la v2)_
+_Última actualización: 2026-12-09 (1.0.1: arreglos tras tu prueba con Faro. Faltan tus pruebas en Premiere y Windows de la lista de abajo. Fases 9 y 10, para la v2)_
+
+## 1.0.1 — arreglos tras probar la 1.0.0 con Faro (2026-12-09)
+1. **Secuencias numeradas** en el orden del montaje: bin `00_Stringouts` (Todo el material, Por día,
+   Por cámara), `01_Sincronizado` / `01_Multicámara` / `01_Videoclip — …`, `02_Selects`,
+   `03_Assembly`, `99_Sin sincronizar`. Nombres en `montaje.py`.
+2. **Multicámara** solo si algún grupo tiene vídeo de dos cámaras a la vez. En Faro salía porque
+   C0363_stabilized contaba como otra cámara («SIN ESTABILIZAR»).
+3. **WAV debajo en Selects y Assembly** (`sonido_debajo.py`). Causa: el Assembly solo ponía el WAV
+   que nombraba el parte y Selects nunca lo hacía. Ahora sale de la sincronía (si el parte nombra
+   uno del mismo grupo, manda ese).
+4. **Derivados** (`_stabilized`, `_edit`, `_v2`, `copia`…): cámara y fecha de su original; sin
+   original y sin datos de cámara → «Cámara desconocida» + aviso (`camaras.py`).
+5. **Fechas**: no era UTC. La Zoom sin fecha puesta graba 01/01/2008 00:19 y la regla «antes de las
+   5:00 cuenta como el día anterior» la llevaba a 2007-12-31. Revisado el resto: las fechas de
+   cámara se pasan a hora local (las Sony traen UTC de verdad y se convierten bien); informes y
+   nombres usan la hora del PC. La única hora desplazada era el marcador «Grupo N — HH:MM» de la
+   secuencia sincronizada, que cogía la hora de la grabadora: ahora la del vídeo. Fechas de 2008 o
+   antes, o un sonido a más de 60 días de los vídeos → carpeta «Sin fecha fiable» + aviso
+   (`fechas.py`). Decisión: «Sin fecha fiable» y no «el día de los vídeos con los que sincroniza»,
+   porque al copiar todavía no se ha sincronizado y no quiero adivinar.
+6. **Proxies** `C0298_Proxy.mov`: «_Proxy» es el sufijo que pone el propio Premiere, y según los
+   foros «Adjuntar proxies» los reconoce todos de una vez (con «Nombre de archivo» marcado y la
+   extensión desmarcada). Sin probar en tu Premiere: es la prueba 9 de la lista. Si se rompe, volver
+   al nombre igual al clip es cambiar una línea (`pasos/proxies.py`, `SUFIJO`). Los proxies ya
+   hechos con el nombre antiguo se quedan como están.
+7. **Prompt para la IA**: pide un ARCHIVO .xlsx descargable (hoja «Parte», columnas exactas, sin
+   código); si no puede, CSV con «;» en un único bloque. Nuevo cuadro «O pega aquí la tabla…» en
+   «Partes y guion»: acepta CSV o tabla markdown, la guarda como «Documentos\Parte pegado.csv» y la
+   revisa igual que un archivo.
+8. **Instalador**: el AppId ya era fijo desde la 0.3 (en este PC solo hay una entrada). Ahora el
+   nombre lleva la versión («Asistente de montaje 1.0.1»), y si encuentra otra instalación con otro
+   AppId (por usuario o para todos) pregunta si la desinstala; nunca toca proyectos ni material.
+9. **Icono de la barra de tareas**: la 1.0.0 ya llevaba el icono en el .exe y el AppUserModelID.
+   Lo más probable es la caché de iconos de Windows (el .exe se llamaba igual y antes llevaba el
+   icono de PyInstaller). Ahora el AppUserModelID se fija lo primero, y el instalador avisa a
+   Windows de que refresque los iconos.
+
+Revisión independiente de la 1.0.1 (subagente, requesting-code-review). Arreglado, con su test:
+- Crítico: con el XML de Sony (número de serie), el estabilizado iba a «Sony ZV-E10 2» → ahora hereda
+  también la serie del original y va a la misma carpeta.
+- Varios WAV grabados a la vez (H4n en 4CH, Zoom H5/H6/F) se pisaban en una pista de Selects/Assembly
+  → ahora van en «Sonido», «Sonido (2)»…
+- Al pegar la respuesta entera de la IA, la frase final («¿algo más?») salía como fila → se ignora.
+- Instalador: en modo silencioso nunca desinstala otra sin preguntar, y solo ofrece quitar una
+  instalación si en su carpeta está nuestro .exe.
+- Un solo aviso para todos los archivos sin fecha fiable (no 40 iguales); sin aviso falso al rehacer
+  un proxy de la 1.0.0.
+Aplazado (poco probable, anotado): el sonido de cámara se apaga en todo el clip aunque el WAV cubra
+solo una parte; una cámara con la fecha mal (no 2008) haría parecer dudosa a una grabadora buena;
+derivados encadenados («_stabilized_v2») o cuyo original se importó en otra importación van a
+«Cámara desconocida»; tabla markdown sin «|» al principio.
 
 ## Plan reorganizado (el autor, 2026-12-08)
 Versión 1 = Fases 5, 6 (voz), 7 (selects), 8 (visionado, «Partes y guion», assembly) y 11 (instalador
@@ -220,45 +271,56 @@ timecode del candidato recortado a 0 si empieza antes que la canción; FCPXML no
 cámara; «Añadir canción» sin progreso ni cancelar; se puede analizar otra pista que la que ve el
 editor; las pistas por micro de la grabadora suenan todas a la vez.
 
-## Pendiente de probar por el autor en Premiere (Fases 5, 7 y 8, todo junto)
+## Pendiente de probar por el autor (1.0.1: Premiere y Windows, todo junto)
 Los proyectos de prueba están en `C:\prueba\pruebas-app\` («Prueba 1_videoclip» … «Prueba 7_cortometraje»).
 Lo que la app decidió en cada caso está en «Prueba con material real» y «Comparación con el LEEME».
 
-Antes de empezar
-1. Instala `C:\dev\asistente-montaje-v2\dist\instalador\AsistenteMontaje-1.0.0-instalador.exe`.
-2. Corto: en la app, «Abrir otro proyecto…» → `C:\prueba\pruebas-app\Prueba 7_cortometraje` →
-   Preparar → «Partes y guion» → «Elegir tabla…» →
-   `C:\prueba\pruebas-app\Prueba 7_cortometraje\Documentos\Partes\parte_faro_p5.csv` → «Revisar
-   la tabla» (18 filas, 7 con su clip, aviso de 080101-008) → «Usar este parte».
-3. Para Prueba 1, 2, 3, 5 y 7: ábrelo en la app → Preparar → Empezar, y espera a «Preparación
-   terminada». Así el XML sale con la última versión.
+Windows
+1. Instala `C:\dev\asistente-montaje-v2\dist\instalador\AsistenteMontaje-1.0.1-instalador.exe`
+   encima (sin desinstalar). Si pregunta por otra instalación, contesta Sí.
+2. Configuración → Aplicaciones → Aplicaciones instaladas → busca «Asistente»: debe haber **una**
+   sola, «Asistente de montaje 1.0.1».
+3. Si tenías la app anclada a la barra de tareas, desánclala. Abre la app desde el menú Inicio:
+   el icono de la barra de tareas, el de Alt+Tab y el del menú Inicio deben ser el logo, no Python.
+   (Si aún sale el viejo, reinicia el PC una vez: es la caché de iconos de Windows.)
 
-Sincronía y ritmo (Fase 5) — en Premiere 27.0, un proyecto nuevo por caso
-4. Archivo → Importar → `XML\Prueba N_… — preparado — Premiere y DaVinci.xml` (en la 4, «rápido para
-   empezar»). Abre las secuencias del bin «Secuencias».
-5. En cada secuencia «Sincronizado» o «Multicámara», reproduce 3 o 4 sitios: ¿labios y golpes
-   cuadran? Apunta los que no.
-6. Videoclip, secuencia «Videoclip — …»: ¿los marcadores verdes caen en el golpe? (Si van a la mitad
-   o al doble, dilo.)
-7. Videoclip, secuencia «Sin sincronizar»: escucha **MVI_4553** (la dudosa, 45 %): ¿suena la canción
-   (toma en playback) o no (recurso)? Si suena, ¿en qué minuto de la canción va?
-8. Escucha también **MVI_4551**, **MVI_4552**, **MVI_4561** y **MVI_4549**: ¿suena la canción en
-   alguna? Si sí, la app se ha pasado de prudente y lo ajusto.
-9. Evento: selecciona la secuencia «Multicámara» → anídala → clic derecho → Multicámara → Habilitar.
-   ¿Cambias de cámara y siguen en sincronía?
-10. Móvil: ¿los clips verticales salen de pie?
+Faro desde cero (lo que me contaste)
+4. Crea un proyecto nuevo de tipo corto e importa la carpeta de Faro entera.
+   - Los WAV de la Zoom deben ir a «Sin fecha fiable», no a 2007-12-31, y el informe lo avisa.
+   - C0363_stabilized debe ir a la carpeta de la ZV-E10 (o a «Cámara desconocida» si no está
+     C0363), nunca a «SIN ESTABILIZAR».
+5. Preparar → Empezar (con Proxies activado). En la carpeta Proxies, los archivos se llaman
+   `C0298_Proxy.mov` y así.
 
-Selects y Assembly (Fases 7 y 8)
-11. Corto: abre **«Assembly»**: deben salir C0342 y C0346, cada una con su WAV debajo y el sonido de
-    cámara apagado. ¿Cuadran labios y claqueta?
-12. Videoclip: abre **«Selects»**: el marcador «Nota N» de cada trozo debe verse **dentro** del trozo.
-    Los rojos («Desenfocado», «Imagen movida»…), ¿están donde de verdad pasa? Apunta 2 o 3 mal.
-13. Corto, en la app: Visionado → pon «mala» a C0346 → Preparar → Empezar → reimporta el XML en
-    Premiere: C0346 ya no debe salir en «Assembly» ni en «Selects». (Después vuelve a dejarla vacía.)
-14. «Partes y guion» → «Copiar prompt para tu IA» → pégalo en ChatGPT o Claude con una foto de
-    **otra** página del parte → guarda la tabla → «Elegir tabla…» → «Revisar la tabla». ¿Se lee sin
-    errores? ¿Marca bien lo dudoso?
-15. Dime para los casos 1 al 7 si lo que decidió la app es correcto.
+Premiere 27.0 — un proyecto nuevo por caso
+6. Importa `XML\<proyecto> — preparado — Premiere y DaVinci.xml`. En el bin «Secuencias»:
+   `00_Stringouts` (dentro: Todo el material, Por día, Por cámara), `01_Sincronizado`,
+   `02_Selects`, `03_Assembly`, `99_Sin sincronizar`, en ese orden. En Faro no debe haber
+   «Multicámara» ni una cámara «SIN ESTABILIZAR» en «Por cámara».
+7. Faro, `03_Assembly` y `02_Selects`: cada clip con su WAV debajo y el audio de cámara apagado
+   (como en `01_Sincronizado`). ¿Cuadran labios y claqueta?
+8. Faro, `01_Sincronizado`: los marcadores «Grupo N — HH:MM» deben llevar la hora del vídeo
+   (de la tarde), no 00:xx.
+9. Proxies: selecciona todos los clips de vídeo → clic derecho → Proxy → Adjuntar proxies → deja
+   marcado solo «Nombre de archivo» → elige el primer `_Proxy.mov`. ¿Se adjuntan **todos** de una
+   vez? Si no, dímelo: la alternativa es volver al mismo nombre que el clip.
+10. Para Prueba 1, 2, 3, 5 y 7 (en `C:\prueba\pruebas-app\`): ábrelo en la app → Preparar →
+    Empezar, e importa su XML «preparado». En cada `01_Sincronizado` o `01_Multicámara`, reproduce
+    3 o 4 sitios: ¿labios y golpes cuadran?
+11. Videoclip (`01_Videoclip — …`): ¿los marcadores verdes caen en el golpe? En `99_Sin
+    sincronizar`, escucha **MVI_4553**, **MVI_4551**, **MVI_4552**, **MVI_4561** y **MVI_4549**:
+    ¿suena la canción en alguna? Si sí, ¿en qué minuto?
+12. Evento: `01_Multicámara` → anídala → clic derecho → Multicámara → Habilitar. ¿Cambias de cámara
+    y siguen en sincronía?
+13. Móvil: ¿los clips verticales salen de pie?
+14. Videoclip, `02_Selects`: el marcador «Nota N» de cada trozo, ¿dentro del trozo? Los rojos
+    («Desenfocado», «Imagen movida»…), ¿están donde pasa? Apunta 2 o 3 mal.
+
+«Partes y guion»
+15. «Copiar prompt para tu IA» → pégalo en ChatGPT o Claude con la foto de **otra** página del parte.
+    ¿Te da un .xlsx para descargar? Si sí: «Elegir tabla…». Si te da texto: pégalo en el cuadro
+    nuevo → «Revisar el texto pegado». ¿Se lee bien? ¿Marca lo dudoso?
+16. Dime para los casos 1 al 7 si lo que decidió la app es correcto.
 
 ## Fase 4 — Preparar: qué hay (instalador 0.4.0)
 - **XML con stringouts:** además de «Todo el material», una secuencia por día y otra por
@@ -506,8 +568,6 @@ Lo que se confirme se apunta en la skill `premiere-xml` → "Comprobado en edito
   y agrupar tomas repetidas.
 
 ## Problemas abiertos
-- **GPL completa antes de repartir:** guardar el código fuente de x264/x265 y demás
-  bibliotecas de ffmpeg junto al instalador (decisión de el autor, ver arriba).
 - XML: vídeo vertical tumbado en Premiere solo para verticales con fps fijos (los de móvil
   con fps variable quedan resueltos por Preparar); Premiere 26.x y DaVinci sin probar (arriba).
 - Barrido: pendiente el aviso "Borroso o barrido" (Fase 7).

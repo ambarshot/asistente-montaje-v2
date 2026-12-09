@@ -299,7 +299,7 @@ def test_bins_del_xml_siguen_la_plantilla(rodaje, tmp_path):
     assert _bin(raiz, "01_BRUTOS", "2026-11-10", "Sony ILME-FX3").find("clip") is not None
     assert _bin(raiz, "02_SONIDO", "DIRECTO", "2026-11-10").find("bin") is not None
     assert [s.findtext("name") for s in _bin(raiz, "02_SONIDO", "MUSICA")] == ["(vacío) MUSICA, puedes borrarla"]
-    assert _bin(raiz, "Secuencias").find("sequence") is not None
+    assert _bin(raiz, "Secuencias", "00_Stringouts").find("sequence") is not None
 
 
 def test_bins_donde_esta_siguen_la_plantilla(rodaje, tmp_path):

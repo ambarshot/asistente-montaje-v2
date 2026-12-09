@@ -11,6 +11,8 @@ from asistente.montaje import STRINGOUTS, Bin, Clip, Formato, construir_proyecto
 from asistente.ritmo import marcadores
 from asistente.rutas import buscar_herramienta
 from asistente.assembly import InfoToma, secuencia_assembly
+from asistente.camaras import ajustar_derivados
+from asistente.fechas import aviso_fecha, fechas_dudosas
 from asistente.notas import marcar_nota
 from asistente.selects import NOTA_MINIMA, marcar_avisos, secuencia_selects
 from asistente.salida import dentro_de, guardar_seguro, ruta_libre
@@ -52,7 +54,7 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
     `beats` [(segundo, ¿primer tiempo?)] van como marcadores en esa secuencia y en el clip de `cancion`."""
     proyecto = construir_proyecto(fichas, nombre, carpetas=carpetas, bins_vacios=bins_vacios,
                                   stringouts=stringouts)
-    cuantos = sum(1 for s in proyecto.secuencias if s.carpeta)
+    cuantos = sum(1 for s in proyecto.secuencias if len(s.carpeta) > 1)    # Por día y Por cámara
     if proyecto.secuencias and (sincronia is not None or beats):
         todo = proyecto.secuencias[0]
         clips = _clips_por_ruta(proyecto.bins)
@@ -76,7 +78,8 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
         if analisis:
             selects = secuencia_selects(list(clips.values()), {r: t for r, (t, _e) in analisis.items()}, formato,
                                         nota_minima, notas_manuales=manuales,
-                                        del_parte={r for r, i in notas.items() if not i.nota_manual})
+                                        del_parte={r for r, i in notas.items() if not i.nota_manual},
+                                        sincronia=sincronia)
             if selects is not None:
                 proyecto.secuencias.append(selects)
         tomas = {r: InfoToma(i.escena, i.plano, i.toma, i.nota, i.sonido, solo_imagen=i.solo_imagen,
@@ -86,9 +89,11 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
         if assembly is not None:
             proyecto.secuencias.append(assembly)
         elif any(t.escena or t.plano for t in tomas.values()):
-            de_assembly.append("No he creado el «Assembly»: ninguna toma del parte es buena ni dudosa.")
+            de_assembly.append("No he creado el «03_Assembly»: ninguna toma del parte es buena ni dudosa.")
         if avisos is not None:
             avisos += de_assembly
+    # En el orden del montaje: 00_Stringouts (con sus sub-bins) y luego 01, 02, 03… 99 por su número.
+    proyecto.secuencias.sort(key=lambda s: (0, "") if s.carpeta else (1, s.nombre.lower()))
     xml, fcpxml = escribir_xmeml(proyecto), escribir_fcpxml(proyecto)
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)
@@ -149,6 +154,13 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
             registro.exception("Fallo inesperado leyendo %s", ruta)
             ctx.incidencia(f"«{_relativa(ruta, carpeta)}»: no he podido leerlo ({error}). Lo he saltado.")
 
+    fichas, de_derivados = ajustar_derivados(fichas)     # C0363_stabilized.mp4 con la cámara de C0363
+    for aviso in de_derivados:
+        ctx.incidencia(aviso)
+    dudosas = fechas_dudosas(fichas)
+    if dudosas:
+        ctx.incidencia(aviso_fecha([(_relativa(f.ruta, carpeta), f.fecha) for f in
+                                    sorted(fichas, key=lambda f: str(f.ruta).lower()) if f.ruta in dudosas]))
     cuenta = {t: sum(1 for f in fichas if f.tipo == t) for t in ("video", "audio", "foto")}
     cuenta["foto"] += fotos
     if not cuenta["video"]:

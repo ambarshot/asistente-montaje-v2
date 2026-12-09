@@ -28,6 +28,11 @@ Todo pasa en tu ordenador: no sube nada a internet.
 3. Sigue los pasos. No pide permisos de administrador: se instala solo para tu usuario.
 4. Al terminar, marca «Abrir Asistente de montaje».
 
+Para actualizar: instala la versión nueva encima, sin desinstalar antes. Sustituye a la anterior
+(en «Aplicaciones instaladas» queda una sola, con su número de versión). Si encuentra una
+instalación antigua con otro nombre interno, te pregunta si la quita; tus proyectos y tu
+material no se tocan.
+
 Para desinstalar: Configuración de Windows → Aplicaciones → Asistente de montaje → Desinstalar.
 Tus proyectos no se borran.
 
@@ -70,11 +75,13 @@ tarjeta). Son unos cuantos GB y solo se baja una vez. Después ya funciona sin c
 1. En «Partes y guion», pulsa «Copiar prompt para tu IA».
 2. Pégalo en ChatGPT, Claude o la que uses, junto con la foto o el PDF del parte. La app no
    manda nada a ninguna IA: solo te da el texto.
-3. Guarda la tabla que te devuelva (o rellena a mano la plantilla de Excel o CSV de la app).
-4. «Elegir tabla…» → «Revisar la tabla». Mira lo que ha entendido y los avisos; si está bien,
-   «Usar este parte».
+3. Si te devuelve un Excel, descárgalo y pulsa «Elegir tabla…» → «Revisar la tabla». Si te
+   devuelve texto (una tabla o un bloque con punto y coma), cópialo entero, pégalo en el cuadro
+   «O pega aquí la tabla…» y pulsa «Revisar el texto pegado». También puedes rellenar a mano la
+   plantilla de Excel o CSV de la app.
+4. Mira lo que ha entendido y los avisos; si está bien, «Usar este parte».
 5. Vuelve a Preparar → Empezar. El XML trae las notas del parte en cada clip y la secuencia
-   «Assembly»: las tomas buenas de cada plano (o la mejor que haya), con su sonido debajo si
+   «03_Assembly»: las tomas buenas de cada plano (o la mejor que haya), con su sonido debajo si
    se ha sincronizado. Una toma con imagen buena y audio malo entra con un aviso para que
    busques sonido de otra toma.
 
@@ -91,6 +98,17 @@ Dentro de la carpeta del proyecto:
 - «Revisar»: archivos raros o rotos que la app no ha sabido usar.
 - «Proxies» y «Convertidos», si se han hecho. Cómo enlazarlos en el editor lo explica el
   informe de preparación.
+  Los proxies se llaman como el clip con «_Proxy» al final (C0298_Proxy.mov).
+
+En el editor, el bin «Secuencias» va en el orden del montaje:
+- 00_Stringouts: todo el material seguido, y por día y por cámara.
+- 01_Sincronizado (01_Multicámara si dos cámaras graban a la vez; 01_Videoclip en un videoclip):
+  cada clip con el sonido de la grabadora debajo y el de la cámara apagado.
+- 02_Selects: los mejores trozos, también con su sonido de la grabadora debajo.
+- 03_Assembly: las tomas buenas del parte, por escena y plano.
+- 99_Sin sincronizar: lo que la app no se atrevió a colocar.
+Si un sonido tiene una fecha imposible (grabadora sin la fecha puesta), va a la carpeta
+«Sin fecha fiable» y el informe lo avisa. Pon la fecha y la hora a la grabadora antes de rodar.
 
 
 7. Si algo falla

@@ -541,7 +541,7 @@
     mostrarFase("hecho");
     $("preparado-titulo").focus();
     const sueltos = $("preparado-sueltos").hidden ? ""
-      : ` ${$("preparado-sueltos-titulo").textContent}: están en «Sin sincronizar».`;
+      : ` ${$("preparado-sueltos-titulo").textContent}: están en «99_Sin sincronizar».`;
     anunciar((fallidos.length
       ? `Preparación terminada con errores: ${$("preparado-fallidos-titulo").textContent}.`
       : "Preparación terminada.") + sueltos);

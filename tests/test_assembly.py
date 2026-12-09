@@ -21,7 +21,7 @@ def test_orden_natural_y_solo_buenas():
              v[2]: info("10", "1", "1", "buena"), v[3]: info("3", "24A", "1", "buena"),
              v[4]: info("3", "25", "4", "buena")}
     s, avisos = secuencia_assembly(CLIPS, tomas, F25)
-    assert s.id == ID_ASSEMBLY and s.nombre == "Assembly"
+    assert s.id == ID_ASSEMBLY and s.nombre == "03_Assembly"
     nombres = [i.clip.nombre for p in s.todas_las_pistas() for i in p.items]
     assert nombres == ["C0342.MP4", "C0344.MP4", "C0345.MP4", "C0343.MP4"]       # 24, 24A, 25 y luego la 10
     marcador = s.todas_las_pistas()[0].items[0].marcadores[0]
@@ -61,7 +61,7 @@ def test_xml_con_assembly_y_notas(tmp_path):
              VIDEOS[1].ruta: InfoClip("3", "24", "2", nota_parte="buena")}
     xml, _fcpxml, _n = xml_de_fichas(VIDEOS + SONIDOS, "Faro", tmp_path, notas=notas)
     texto = xml.read_text(encoding="utf-8")
-    assert "<name>Assembly</name>" in texto and "Esc 3 · Pl 24 · T 2" in texto
+    assert "<name>03_Assembly</name>" in texto and "Esc 3 · Pl 24 · T 2" in texto
     assert "Mala (parte)" in texto and "Buena (parte)" in texto
 
 
@@ -100,7 +100,7 @@ def test_avisos_del_assembly_llegan_al_informe(tmp_path):
     avisos.clear()
     xml_de_fichas(VIDEOS, "Faro", tmp_path / "b", notas={VIDEOS[6].ruta: InfoClip("3", "26", "1", nota_parte="mala")},
                   avisos=avisos)
-    assert any("Assembly" in a for a in avisos)
+    assert any("03_Assembly" in a for a in avisos)
 
 
 def test_imagen_buena_con_audio_malo_gana_a_dudosa_y_mala_con_aviso():
@@ -145,7 +145,7 @@ def test_imagen_buena_audio_malo_no_cuenta_como_mala_en_ningun_sitio(tmp_path):
     analisis = {v.ruta: ([Tramo(0, 4, 90, [])], [])}
     xml, _f, _n = xml_de_fichas(VIDEOS, "Faro", tmp_path, notas=notas, analisis=analisis)
     texto = xml.read_text(encoding="utf-8")
-    selects = texto[texto.index("<name>Selects</name>"):]
+    selects = texto[texto.index("<name>02_Selects</name>"):]
     selects = selects[:selects.index("</sequence>")]
     assert "C0341" in selects
     assert "Mala (parte)" not in texto and "Imagen buena, audio malo (parte)" in texto

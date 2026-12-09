@@ -59,7 +59,7 @@ def _entorno(tmp_path, origen, nombres):
 
 
 def _proxy(entorno, nombre):
-    return entorno.proyecto.joinpath("Proxies", *CARPETA, nombre.rsplit(".", 1)[0] + ".mov")
+    return entorno.proyecto.joinpath("Proxies", *CARPETA, nombre.rsplit(".", 1)[0] + "_Proxy.mov")
 
 
 def _video(datos):
@@ -175,7 +175,7 @@ def test_usa_el_convertido_si_existe(tmp_path, muestras):
     PASO_PROXIES.ejecutar(Ctx(), entorno, TODOS)
     fila = entorno.con.execute("SELECT origen, salida FROM derivados WHERE paso = 'proxy'").fetchone()
     assert tuple(fila) == ("Convertidos/01_BRUTOS/2026-11-10/Sony ILME-FX3/h25.mp4",
-                           "Proxies/01_BRUTOS/2026-11-10/Sony ILME-FX3/h25.mov")
+                           "Proxies/01_BRUTOS/2026-11-10/Sony ILME-FX3/h25_Proxy.mov")
 
 
 def test_segunda_vez_lo_salta(tmp_path, muestras):
@@ -232,8 +232,8 @@ def test_mismo_nombre_en_el_bin_no_se_pisan(tmp_path, muestras):
     r = PASO_PROXIES.ejecutar(ctx, entorno, TODOS)
     assert (r.hechos, r.errores) == (2, [])
     hechos = sorted(p.name for p in entorno.proyecto.joinpath("Proxies", *CARPETA).iterdir())
-    assert hechos == ["h25 (2).mov", "h25.mov"]
-    assert any("h25 (2).mov" in i and "a mano" in i for i in ctx.incidencias)
+    assert hechos == ["h25_Proxy (2).mov", "h25_Proxy.mov"]
+    assert any("h25_Proxy (2).mov" in i and "a mano" in i for i in ctx.incidencias)
     r = PASO_PROXIES.ejecutar(Ctx(), entorno, TODOS)
     assert (r.hechos, r.saltados) == (0, 2)
 
@@ -251,3 +251,12 @@ def test_error_del_sistema_en_un_clip_sigue(tmp_path, muestras, monkeypatch):
     r = PASO_PROXIES.ejecutar(Ctx(), entorno, TODOS)
     assert r.hechos == 1 and len(r.errores) == 1 and "h25.mp4" in r.errores[0]
     assert not list(entorno.proyecto.rglob("*.parte"))
+
+
+def test_un_proxy_normal_no_avisa(tmp_path, muestras):
+    """Con el sufijo «_Proxy» el nombre ya no es el del clip: eso no es «otro clip se llama igual»."""
+    entorno = _entorno(tmp_path, muestras, ["h25.mp4"])
+    ctx = Ctx()
+    assert PASO_PROXIES.ejecutar(ctx, entorno, TODOS).hechos == 1
+    assert _proxy(entorno, "h25.mp4").is_file()
+    assert not any("a mano" in i for i in ctx.incidencias)

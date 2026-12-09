@@ -41,12 +41,24 @@ def test_partes_revisar_y_usar_con_teclado(pagina, url, proyecto, tmp_path):  # 
     expect(pagina.locator("#parte-avisos")).to_contain_text("Ninguna fila del parte corresponde")
     expect(pagina.get_by_role("button", name="Usar este parte")).to_be_hidden()
 
+    # Texto pegado de la IA (tabla markdown): se revisa igual, con su «dudoso»
+    pegado = pagina.get_by_label("O pega aquí la tabla que te ha dado tu IA como texto")
+    pegado.fill("Aquí la tienes:\n| escena | plano | toma | clip | valoracion | dudoso |\n|---|---|---|---|---|---|\n"
+                "| 3 | 24 | 1 | IMG_0001 | buena | ¿toma 7? |\n")
+    pagina.get_by_role("button", name="Revisar el texto pegado").focus()
+    pagina.keyboard.press("Enter")
+    expect(pagina.get_by_role("heading", name="Esto es lo que he entendido")).to_be_focused()
+    expect(pagina.locator("#parte-resumen")).to_contain_text("1 con su clip en este proyecto")
+    expect(pagina.locator("#parte-filas")).to_contain_text("¿toma 7?")
+    expect(campo).to_have_value(re.compile(r"Parte pegado\.csv$"))
+
     # La buena: el clip con su nota; «Usar este parte» con Enter
     buena = tmp_path / "parte.csv"
     buena.write_text("escena;plano;toma;clip;valoracion;notas\n3;24;1;IMG_0001;BUENA;foco ok\n"
                      "3;24;2;C9999;mala;\n", encoding="utf-8")
     campo.fill(str(buena))
     campo.press("Enter")
+    expect(pagina.locator("#parte-filas")).not_to_contain_text("¿toma 7?")
     expect(pagina.locator("#parte-resumen")).to_contain_text("1 con su clip en este proyecto")
     expect(pagina.locator("#parte-filas")).to_contain_text("IMG_0001")
     usar = pagina.get_by_role("button", name="Usar este parte")

@@ -13,7 +13,13 @@ from asistente.tiempo import fotogramas_completos
 
 INICIO_DEL_DIA = timedelta(hours=5)  # lo grabado de madrugada cuenta como el día anterior
 STRINGOUTS = ("dia", "camara")      # secuencias extra que se crean por defecto
-CARPETA_DIA, CARPETA_CAMARA = "Por día", "Por cámara"   # sub-bins dentro de «Secuencias»
+# Bin «Secuencias», en el orden del montaje (visionado → sincronía → selección → assembly). Los editores
+# ordenan por nombre: el número delante mantiene ese orden.
+CARPETA_STRINGOUTS = "00_Stringouts"
+CARPETA_DIA, CARPETA_CAMARA = "Por día", "Por cámara"   # sub-bins dentro de «00_Stringouts»
+NOMBRE_TODO = "Todo el material"
+NOMBRE_SINCRONIZADO, NOMBRE_MULTICAMARA, PREFIJO_VIDEOCLIP = "01_Sincronizado", "01_Multicámara", "01_Videoclip"
+NOMBRE_SELECTS, NOMBRE_ASSEMBLY, NOMBRE_FUERA = "02_Selects", "03_Assembly", "99_Sin sincronizar"
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
@@ -209,17 +215,40 @@ def _secuencia_seguida(id_: str, nombre: str, clips: list[Clip], formato: Format
     return secuencia if secuencia.items else None
 
 
+def _dias(clips: list[Clip]) -> dict:
+    """Clip → su día de rodaje, o None si su fecha no es de fiar (grabadora sin la fecha puesta)."""
+    from asistente.fechas import fechas_dudosas
+    dudosas = fechas_dudosas([c.ficha for c in clips])
+    return {id(c): None if c.ficha.ruta in dudosas else _dia_de_rodaje(c.ficha) for c in clips}
+
+
+def _numeros_de_dia(dia_de: dict) -> dict:
+    return {d: n for n, d in enumerate(sorted({d for d in dia_de.values() if d is not None}), start=1)}
+
+
+def _nombre_del_dia(numero_dia: dict, dia) -> str:
+    from asistente.fechas import CARPETA_SIN_FECHA
+    return CARPETA_SIN_FECHA if dia is None else _nombre_dia(numero_dia[dia], dia)
+
+
+def _orden_dias(dias):
+    return sorted(dias, key=lambda d: (d is None, d or date.min))
+
+
 def _stringouts(clips: list[Clip], formato: Formato | None, que) -> list[Secuencia]:
     """Por día (todas las cámaras) y por cámara (todos los días), en orden de rodaje. Si solo hay un
-    día o una cámara no se crean: serían iguales que «Todo el material»."""
-    numero_dia = {d: n for n, d in enumerate(sorted({_dia_de_rodaje(c.ficha) for c in clips}), start=1)}
+    día o una cámara no se crean: serían iguales que «Todo el material». Los días se cuentan sin las
+    fechas que no son de fiar (una grabadora sin la fecha puesta no crea un «Día 1» falso)."""
+    dia_de = _dias(clips)
+    numero_dia = _numeros_de_dia(dia_de)
     secuencias = []
     if "dia" in que:
-        dias: dict[date, list[Clip]] = {}
+        dias: dict = {}
         for clip in clips:
-            dias.setdefault(_dia_de_rodaje(clip.ficha), []).append(clip)
-        candidatas = [_secuencia_seguida("", _nombre_dia(numero_dia[d], d), dias[d], formato, (CARPETA_DIA,))
-                      for d in sorted(dias)]
+            dias.setdefault(dia_de[id(clip)], []).append(clip)
+        candidatas = [_secuencia_seguida("", _nombre_del_dia(numero_dia, d), dias[d], formato,
+                                          (CARPETA_STRINGOUTS, CARPETA_DIA))
+                      for d in _orden_dias(dias)]
         candidatas = [s for s in candidatas if s]
         if len(candidatas) > 1:
             for n, s in enumerate(candidatas, start=1):
@@ -230,19 +259,19 @@ def _stringouts(clips: list[Clip], formato: Formato | None, que) -> list[Secuenc
         for clip in clips:
             if clip.ficha.tipo == "video":
                 camaras.setdefault(clip.ficha.camara, []).append(clip)
-        candidatas = [_secuencia_seguida("", c, camaras[c], formato, (CARPETA_CAMARA,))
+        candidatas = [_secuencia_seguida("", c, camaras[c], formato, (CARPETA_STRINGOUTS, CARPETA_CAMARA))
                       for c in sorted(camaras, key=str.lower)]
         candidatas = [s for s in candidatas if s]
         if len(candidatas) > 1:
             for n, s in enumerate(candidatas, start=1):
                 s.id = f"secuencia-camara-{n}"
-                dias_de_s = {_dia_de_rodaje(i.clip.ficha) for i in s.items}
+                dias_de_s = {dia_de[id(i.clip)] for i in s.items}
                 if len(dias_de_s) > 1:
                     anterior = None
                     for item in s.items:
-                        dia = _dia_de_rodaje(item.clip.ficha)
+                        dia = dia_de[id(item.clip)]
                         if dia != anterior:
-                            s.marcadores.append(Marcador(_nombre_dia(numero_dia[dia], dia), entrada=item.inicio))
+                            s.marcadores.append(Marcador(_nombre_del_dia(numero_dia, dia), entrada=item.inicio))
                             anterior = dia
             secuencias += candidatas
     return secuencias
@@ -260,18 +289,21 @@ def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None
     if carpetas is not None:
         proyecto.bins = _bins_por_carpetas(clips, carpetas, bins_vacios)
     else:
-        dias: dict[date, dict[str, list[Clip]]] = {}
+        dia_de = _dias(clips)
+        numero_dia = _numeros_de_dia(dia_de)
+        dias: dict = {}
         for clip in clips:
-            dias.setdefault(_dia_de_rodaje(clip.ficha), {}).setdefault(clip.ficha.camara, []).append(clip)
-        for numero, dia in enumerate(sorted(dias), start=1):
+            dias.setdefault(dia_de[id(clip)], {}).setdefault(clip.ficha.camara, []).append(clip)
+        for dia in _orden_dias(dias):
             camaras = dias[dia]
-            proyecto.bins.append(Bin(_nombre_dia(numero, dia),
+            proyecto.bins.append(Bin(_nombre_del_dia(numero_dia, dia),
                                      [Bin(c, camaras[c]) for c in sorted(camaras, key=str.lower)]))
 
     videos = [c for c in clips if c.ficha.tipo == "video" and c.ficha.fps]
     if videos:
-        todo = _secuencia_seguida("secuencia-1", "Todo el material", videos,
-                                  formato or _formato_mayoritario([c.ficha for c in videos]))
+        todo = _secuencia_seguida("secuencia-1", NOMBRE_TODO, videos,
+                                  formato or _formato_mayoritario([c.ficha for c in videos]),
+                                  carpeta=(CARPETA_STRINGOUTS,))
         if todo:
             proyecto.secuencias.append(todo)
             proyecto.secuencias += _stringouts(clips, formato, stringouts)

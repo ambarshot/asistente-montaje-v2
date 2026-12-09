@@ -223,7 +223,7 @@ def test_secuencias_dentro_del_bin_secuencias_al_final():
     assert hijos.find("sequence") is None
     nombres = [b.findtext("name") for b in hijos.findall("bin")]
     assert nombres == ["01_BRUTOS", "02_SONIDO", "Secuencias"]
-    assert hijos.findall("bin")[-1].find("children/sequence/name").text == "Todo el material"
+    assert hijos.findall("bin")[-1].find("children/bin/children/sequence/name").text == "Todo el material"
     musica = hijos.findall("bin")[1].find("children/bin")
     assert musica.findtext("name") == "MUSICA"
     assert [s.findtext("name") for s in musica.find("children")] == ["(vacío) MUSICA, puedes borrarla"]
@@ -264,7 +264,7 @@ def _bin(padre, nombre):
 
 def test_xmeml_stringouts_en_sub_bins():
     raiz = ET.fromstring(escribir_xmeml(proyecto_con_stringouts()))
-    secuencias = _bin(raiz.find("project"), "Secuencias")
+    secuencias = _bin(_bin(raiz.find("project"), "Secuencias"), "00_Stringouts")
     assert [s.findtext("name") for s in secuencias.findall("children/sequence")] == ["Todo el material"]
     assert [b.findtext("name") for b in secuencias.findall("children/bin")] == ["Por día", "Por cámara"]
     dias = _bin(secuencias, "Por día").findall("children/sequence")

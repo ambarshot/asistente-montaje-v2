@@ -23,7 +23,7 @@ def clip(nombre, pistas=(2,), tipo="video", fotogramas=250, camara="Cámara A"):
 def proyecto(*pistas, clips=None):
     clips = clips or [i.clip for p in pistas for i in p.items]
     unicos = list({id(c): c for c in clips}.values())
-    s = Secuencia("secuencia-multi", "Multicámara", FPS, 1920, 1080, pistas=list(pistas))
+    s = Secuencia("secuencia-multi", "01_Multicámara", FPS, 1920, 1080, pistas=list(pistas))
     return Proyecto("Prueba", bins=[Bin("Material", unicos)], secuencias=[s])
 
 

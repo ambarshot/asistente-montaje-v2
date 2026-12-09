@@ -185,3 +185,67 @@ def test_sonido_de_otro_dia_casa_por_ultimo_numero():
     f = Fila(numero=2, clip="C0341", sonido="MONO-080102-002", valoracion="buena")
     c = cruzar([f], VIDEOS + SONIDOS)
     assert c.emparejadas[0].sonido is None
+
+
+# --- Punto 7 (1.0.1): la IA devuelve texto en vez de Excel → se pega en un cuadro ---
+
+TABLA_MARKDOWN = """Aquí tienes la tabla:
+
+| jornada | fecha | escena | plano | toma | camara | clip | sonido | tc | valoracion | imagen | audio | notas | dudoso |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 22/04/2026 | 3 | 24 | 1 | A | C0341 | 080101-002 |  | mala | buena | mala | Ruido de avión |  |
+| 1 | 22/04/2026 | 3 | 24 | 2 | A | C0342 | 080101-003 |  | buena | buena | buena |  | toma 2 o 7 |
+"""
+
+TABLA_CSV = """```csv
+jornada;fecha;escena;plano;toma;camara;clip;sonido;tc;valoracion;imagen;audio;notas;dudoso
+1;22/04/2026;3;24;1;A;C0341;080101-002;;mala;buena;mala;Ruido de avión;
+1;22/04/2026;3;24;2;A;C0342;080101-003;;buena;buena;buena;;toma 2 o 7
+```"""
+
+
+def _dos_filas_bien(filas):
+    assert [(f.escena, f.plano, f.toma, f.clip, f.sonido, f.valoracion) for f in filas] == [
+        ("3", "24", "1", "C0341", "080101-002", "mala"), ("3", "24", "2", "C0342", "080101-003", "buena")]
+    assert (filas[0].imagen, filas[0].audio, filas[0].notas) == ("buena", "mala", "Ruido de avión")
+    assert filas[1].dudoso == "toma 2 o 7"
+    assert any("toma 2 o 7" in a.texto for a in validar(filas))
+
+
+def test_pegar_tabla_markdown(tmp_path):
+    from asistente.parte import guardar_texto_pegado
+    ruta = guardar_texto_pegado(TABLA_MARKDOWN, tmp_path)
+    assert ruta.parent == tmp_path and ruta.suffix == ".csv"
+    _dos_filas_bien(leer_tabla(ruta))
+
+
+def test_pegar_tabla_csv_en_bloque(tmp_path):
+    from asistente.parte import guardar_texto_pegado
+    _dos_filas_bien(leer_tabla(guardar_texto_pegado(TABLA_CSV, tmp_path)))
+
+
+def test_pegar_nunca_pisa_y_texto_vacio(tmp_path):
+    import pytest
+    from asistente.parte import TablaIlegible, guardar_texto_pegado
+    a, b = guardar_texto_pegado(TABLA_CSV, tmp_path), guardar_texto_pegado(TABLA_CSV, tmp_path)
+    assert a != b and a.exists() and b.exists()
+    with pytest.raises(TablaIlegible):
+        guardar_texto_pegado("   \n", tmp_path)
+
+
+def test_prompt_pide_archivo_xlsx_o_csv_en_bloque():
+    texto = PROMPT.lower()
+    assert ".xlsx" in texto and "descargable" in texto and "hoja" in texto and "«parte»" in texto
+    assert "sin código" in texto or "no escribas código" in texto
+    assert "si no puedes crear archivos" in texto and "punto y coma" in texto and "único bloque" in texto
+    assert ";".join(COLUMNAS) in PROMPT
+
+
+def test_texto_de_la_ia_despues_de_la_tabla_no_es_una_fila(tmp_path):
+    from asistente.parte import guardar_texto_pegado
+    csv_suelto = TABLA_CSV.replace("```csv\n", "").replace("```", "") + "\nSi necesitas algo más, dímelo.\n"
+    _dos_filas_bien(leer_tabla(guardar_texto_pegado(csv_suelto, tmp_path)))
+    con_bloque = "Aquí tienes:\n" + TABLA_CSV + "\nSi necesitas algo más, dímelo.\n"
+    _dos_filas_bien(leer_tabla(guardar_texto_pegado(con_bloque, tmp_path)))
+    md = TABLA_MARKDOWN + "\nEspero que te sirva.\n"
+    _dos_filas_bien(leer_tabla(guardar_texto_pegado(md, tmp_path)))

@@ -9,6 +9,8 @@
 #define WebView2Id "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 [Setup]
+; El AppId es siempre este (nunca cambiarlo): así cada versión nueva actualiza la anterior y en
+; «Aplicaciones instaladas» hay una sola entrada, con su número de versión.
 AppId={{6B0F2B7E-4C1D-4E8A-9A57-3D2C0E8F1A42}
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -24,7 +26,10 @@ OutputBaseFilename=AsistenteMontaje-{#AppVersion}-instalador
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayName={#AppName}
+UninstallDisplayName={#AppName} {#AppVersion}
+AppPublisher=Ambarshot
+; Avisa a Windows de que refresque los iconos (si no, puede seguir enseñando uno viejo en caché).
+ChangesAssociations=yes
 UninstallDisplayIcon={app}\{#AppExe}
 SetupIconFile=..\assets\logo.ico
 CloseApplications=yes
@@ -51,6 +56,85 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: escritorio
 Filename: "{app}\{#AppExe}"; Description: "Abrir {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+const
+  MiClave = '{6B0F2B7E-4C1D-4E8A-9A57-3D2C0E8F1A42}_is1';
+  Desinstalar = 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
+
+// «"C:\...\unins000.exe" /SILENT» → programa y parámetros por separado.
+procedure Partir(Linea: String; var Programa, Parametros: String);
+var
+  Fin: Integer;
+begin
+  Linea := Trim(Linea);
+  if Copy(Linea, 1, 1) = '"' then
+  begin
+    Delete(Linea, 1, 1);
+    Fin := Pos('"', Linea);
+    Programa := Copy(Linea, 1, Fin - 1);
+    Parametros := Trim(Copy(Linea, Fin + 1, Length(Linea)));
+  end else
+  begin
+    Fin := Pos(' ', Linea);
+    if Fin = 0 then begin Programa := Linea; Parametros := ''; end
+    else begin Programa := Copy(Linea, 1, Fin - 1); Parametros := Trim(Copy(Linea, Fin + 1, Length(Linea))); end;
+  end;
+end;
+
+function EsDeEstaApp(Nombre: String): Boolean;
+begin
+  Nombre := Lowercase(Nombre);
+  Result := (Pos('asistente de montaje', Nombre) = 1) or (Pos('asistentemontaje', Nombre) = 1);
+end;
+
+// Una instalación antigua con otro AppId (de antes de fijarlo, o hecha a mano): se ofrece quitarla.
+// Su desinstalador solo borra la carpeta del programa: los proyectos y el material no se tocan nunca.
+procedure OtrasInstalaciones(Raiz: Integer; NombreRaiz: String);
+var
+  Claves: TArrayOfString;
+  I, Codigo: Integer;
+  Clave, Nombre, Version, Carpeta, Quitar, Programa, Parametros: String;
+begin
+  if not RegGetSubkeyNames(Raiz, Desinstalar, Claves) then
+    exit;
+  for I := 0 to GetArrayLength(Claves) - 1 do
+  begin
+    Clave := Desinstalar + '\' + Claves[I];
+    if (CompareText(Claves[I], MiClave) = 0) or not RegQueryStringValue(Raiz, Clave, 'DisplayName', Nombre) then
+      continue;
+    if not EsDeEstaApp(Nombre) or not RegQueryStringValue(Raiz, Clave, 'UninstallString', Quitar) then
+      continue;
+    RegQueryStringValue(Raiz, Clave, 'DisplayVersion', Version);
+    RegQueryStringValue(Raiz, Clave, 'InstallLocation', Carpeta);
+    // Solo si de verdad es este programa (su .exe está ahí): «Asistente de montaje» es una frase corriente.
+    if not FileExists(AddBackslash(Carpeta) + '{#AppExe}') then
+      continue;
+    Log('Otra instalación (' + NombreRaiz + '): ' + Nombre + ' ' + Version + ' en ' + Carpeta);
+    if SuppressibleMsgBox('Hay otra instalación del programa:' + #13#10#13#10 + Nombre + ' ' + Version + #13#10 +
+        Carpeta + #13#10#13#10 + '¿La desinstalo antes de seguir? Así solo te queda la versión nueva.' + #13#10 +
+        'Tus proyectos y tu material no se tocan.', mbConfirmation, MB_YESNO, IDNO) = IDYES then
+    begin
+      Partir(Quitar, Programa, Parametros);
+      if Pos('unins', Lowercase(ExtractFileName(Programa))) = 1 then
+        Parametros := '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART';
+      if not Exec(Programa, Parametros, '', SW_SHOW, ewWaitUntilTerminated, Codigo) or (Codigo <> 0) then
+        SuppressibleMsgBox('No he podido desinstalar «' + Nombre + '». Quítala luego desde Configuración > ' +
+          'Aplicaciones > Aplicaciones instaladas.', mbInformation, MB_OK, IDOK);
+    end;
+  end;
+end;
+
+function InitializeSetup: Boolean;
+begin
+  OtrasInstalaciones(HKCU, 'HKCU');
+  if IsWin64 then
+  begin
+    OtrasInstalaciones(HKLM64, 'HKLM64');
+    OtrasInstalaciones(HKLM32, 'HKLM32');
+  end else
+    OtrasInstalaciones(HKLM, 'HKLM');
+  Result := True;
+end;
+
 function TieneVersion(Raiz: Integer; Clave: String): Boolean;
 var
   Version: String;

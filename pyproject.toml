@@ -1,6 +1,6 @@
 [project]
 name = "asistente-montaje"
-version = "1.0.0"
+version = "1.0.1"
 description = "Asistente de montaje: prepara el material de rodaje para el editor de vídeo"
 requires-python = ">=3.12,<3.13"
 dependencies = [

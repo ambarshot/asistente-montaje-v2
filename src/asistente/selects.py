@@ -1,4 +1,5 @@
-"""Secuencia «Selects» (Fase 7): los mejores tramos de cada clip, recortados y en orden de rodaje.
+"""Secuencia «02_Selects» (Fase 7): los mejores tramos de cada clip, recortados y en orden de rodaje. Si el clip
+se sincronizó con la grabadora, su WAV va debajo y el sonido de cámara se silencia.
 
 También pone los avisos del análisis como marcadores en el clip (rojo = aviso, azul = barrido).
 Las notas manuales (Fase 8) mandan: «buena» entra siempre (el clip entero), «mala» nunca.
@@ -8,7 +9,8 @@ from fractions import Fraction
 from pathlib import Path
 
 from asistente.analisis import NOMBRES, TRAMO_MINIMO, Evento, Tramo
-from asistente.montaje import Clip, Formato, Item, Marcador, Secuencia, _clave_rodaje
+from asistente.montaje import NOMBRE_SELECTS, Clip, Formato, Item, Marcador, Pista, Secuencia, _clave_rodaje
+from asistente.sonido_debajo import SonidoDebajo, pistas_de_sonido
 from asistente.tiempo import fotogramas_completos, segundos_a_fotogramas
 
 ID_SELECTS = "selects"
@@ -50,11 +52,13 @@ def elegidos(tramos: list[Tramo], nota_minima: int, max_por_clip: int) -> list[t
 def secuencia_selects(clips: list[Clip], analisis: dict[Path, list[Tramo]], formato: Formato,
                       nota_minima: int = NOTA_MINIMA, max_por_clip: int = MAX_POR_CLIP,
                       notas_manuales: dict[Path, str] | None = None,
-                      del_parte: set[Path] | None = None) -> Secuencia | None:
+                      del_parte: set[Path] | None = None, sincronia=None) -> Secuencia | None:
     """None si ningún tramo llega a la nota (el informe explica por qué)."""
     notas_manuales = notas_manuales or {}
     fps = formato.fps
-    s = Secuencia(ID_SELECTS, "Selects", fps, formato.ancho, formato.alto)
+    s = Secuencia(ID_SELECTS, NOMBRE_SELECTS, fps, formato.ancho, formato.alto)
+    debajo = SonidoDebajo(sincronia, {c.ficha.ruta: c for c in clips}, fps)
+    sonidos: list[Item] = []
     inicio = 0
     for clip in sorted(clips, key=lambda c: _clave_rodaje(c.ficha)):
         f = clip.ficha
@@ -76,9 +80,19 @@ def secuencia_selects(clips: list[Clip], analisis: dict[Path, list[Tramo]], form
         for entrada, salida, marcador in trozos:
             if salida - entrada <= 0:
                 continue
-            s.items.append(Item(clip, inicio, entrada, salida, [marcador]))
+            item = Item(clip, inicio, entrada, salida, [marcador])
+            suyos = debajo.items(f.ruta, inicio, entrada, salida)
+            if suyos:
+                sonidos += suyos
+                item.audio_activo = False          # con su WAV debajo, la cámara no suena
+            s.items.append(item)
             inicio += salida - entrada
-    return s if s.items else None
+    if not s.items:
+        return None
+    if sonidos:
+        s.pistas = [Pista("Cámara", s.items)] + pistas_de_sonido(sonidos)
+        s.items = []
+    return s
 
 
 __all__ = ["ID_SELECTS", "NOTA_MINIMA", "MAX_POR_CLIP", "elegidos", "marcar_avisos", "secuencia_selects"]

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from asistente import bd
 from asistente.derivados import clave
+from asistente.montaje import NOMBRE_MULTICAMARA
 from asistente.proyecto import plantilla_del_proyecto
 from asistente.rutas import ruta_recurso
 from asistente.salida import guardar_seguro, ruta_libre
@@ -147,7 +148,8 @@ def escribir_informe(proyecto: Path, importacion: int, incidencias: list[str]) -
 _COMO_PROXIES = [
     "En el panel Proyecto, selecciona los clips de vídeo (o sus bins) → clic derecho → Proxy → Adjuntar proxies.",
     "En la ventana, desmarca la casilla de la extensión del archivo (los proxies son .mov) y pulsa Adjuntar.",
-    "Elige el proxy del primer clip en la carpeta «Proxies» del proyecto: Premiere encuentra el resto solo.",
+    "Elige el proxy del primer clip (se llama como el clip, con «_Proxy» al final) en la carpeta «Proxies» del "
+    "proyecto: Premiere encuentra el resto solo.",
     "Para montar con los proxies, activa el botón «Alternar proxies» del monitor (si no está, añádelo con el «+»).",
 ]
 
@@ -167,7 +169,7 @@ def _quien(codificador: str | None) -> str:
 
 
 _COMO_MULTICAMARA = [
-    "Importa el XML «preparado» y busca la secuencia «Multicámara» en el bin «Secuencias».",
+    "Importa el XML «preparado» y busca la secuencia «01_Multicámara» en el bin «Secuencias».",
     "Arrástrala desde el panel Proyecto a una secuencia nueva: entra como un solo clip (anidada).",
     "Clic derecho sobre ese clip → Multicámara → Habilitar.",
     "En el monitor de programa, pulsa el botón de la llave inglesa → Multicámara, y ya puedes cortar entre cámaras.",
@@ -227,7 +229,7 @@ def _sincronia_y_beats(resultados: dict) -> list[str]:
                 "Ningún clip coincide con otro: puede que no se grabaran a la vez. Si es así, puedes apagar "
                 "«Sincronizar por sonido».") + "</p>")
         if con_sonido:
-            juntos = (" Los tienes juntos en «Secuencias › Sin sincronizar»." if secuencia else "")
+            juntos = (" Los tienes juntos en «Secuencias › 99_Sin sincronizar»." if secuencia else "")
             partes.append(
                 "<h3>Sin sincronizar: colócalos a mano</h3>"
                 "<p>No los he puesto en la secuencia porque no estaba seguro: prefiero dejarlos fuera que colocarlos "
@@ -244,7 +246,7 @@ def _sincronia_y_beats(resultados: dict) -> list[str]:
                           + _tabla(["Clip", "Empieza en", "Comparado con", "Lo seguro que estoy", "Se separan"],
                                    [[c["archivo"], c["tc"], c.get("contra") or "", _seguridad(c.get("confianza")),
                                      _deriva(c.get("deriva"))] for c in colocados]))
-        if secuencia == "Multicámara":
+        if secuencia == NOMBRE_MULTICAMARA:
             partes.append("<h3>Cómo convertirla en multicámara en Premiere</h3><ol>"
                           + "".join(f"<li>{escape(paso)}</li>" for paso in _COMO_MULTICAMARA) + "</ol>")
     if beats:
@@ -302,11 +304,11 @@ def apartado_analisis(r) -> list[str]:
               f"{_plural(d['ya_estaban'], 'ya estaba medido', 'ya estaban medidos')} de antes.</li>"]
     if d["selects"]:
         partes.append(f"<li class=\"ok\">{_plural(d['selects'], 'tramo', 'tramos')} con nota "
-                      f"{d['nota_minima']} o más en «Secuencias › Selects», en orden de rodaje. Cada uno lleva un "
+                      f"{d['nota_minima']} o más en «Secuencias › 02_Selects», en orden de rodaje. Cada uno lleva un "
                       "marcador con su nota y el porqué.</li>")
     elif d.get("videos"):
         partes.append(f"<li class=\"mal\">Ningún tramo llega a la nota mínima ({d['nota_minima']}): no hay "
-                      "secuencia «Selects». Baja la nota mínima en «Analizar y Selects» y vuelve a pulsar Empezar "
+                      "secuencia «02_Selects». Baja la nota mínima en «Analizar y Selects» y vuelve a pulsar Empezar "
                       "(no se vuelven a leer los vídeos).</li>")
     if d.get("no_medibles"):
         partes.append(f"<li class=\"mal\">Sin analizar: {escape(', '.join(d['no_medibles']))}.</li>")

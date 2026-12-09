@@ -84,21 +84,21 @@ def test_paso_videoclip_de_principio_a_fin(tmp_path, material):
     ctx = Ctx()
     r = ejecutar_pasos(ctx, entorno, SONIDO)
     datos = r["sincronizar"].datos
-    assert datos["modo"] == "cancion" and datos["secuencia"] == "Videoclip — tema"
+    assert datos["modo"] == "cancion" and datos["secuencia"] == "01_Videoclip — tema"
     assert sorted(c["archivo"] for c in datos["colocados"]) == ["T1.mp4", "T2.mp4", "T3.mp4"]
     assert sorted(f["archivo"] for f in datos["fuera"]) == ["ajeno.mp4", "mudo.mp4"]
     assert datos["total"] == 5 and r["sincronizar"].hechos == 3
     assert abs(r["beats"].datos["bpm"] - 120) <= 1 and r["beats"].datos["marcadores"] > 60
 
     secuencias = _secuencias(r["xml"].datos["xml"])
-    clips, marcas = secuencias["Videoclip — tema"]
+    clips, marcas = secuencias["01_Videoclip — tema"]
     assert set(clips) == {"T1.mp4", "T2.mp4", "T3.mp4"}
     assert abs(clips["T1.mp4"][0]) <= 1 and clips["T1.mp4"][1] <= 1
     assert abs(clips["T2.mp4"][0] - 312) <= 1                        # 12,48 s a 25 fps
     assert clips["T3.mp4"][0] == 0 and abs(clips["T3.mp4"][1] - 50) <= 1   # empezó 2 s antes: recortada
     assert "Compás 1" in marcas and "Beat" in marcas
-    assert set(secuencias["Sin sincronizar"][0]) == {"ajeno.mp4"}     # el mudo no: no hay nada que colocar a oído
-    assert r["xml"].datos["secuencia"] == "Videoclip — tema"
+    assert set(secuencias["99_Sin sincronizar"][0]) == {"ajeno.mp4"}     # el mudo no: no hay nada que colocar a oído
+    assert r["xml"].datos["secuencia"] == "01_Videoclip — tema"
 
     assert any("mudo.mp4" in t and "no tiene sonido" in t for t in ctx.incidencias)      # Review Focus 2
     assert not any("ajeno.mp4" in t for t in ctx.incidencias)          # tiene su apartado, no se repite
@@ -110,13 +110,13 @@ def test_paso_evento_dos_camaras_y_grabadora(tmp_path, material):
     entorno = _entorno(tmp_path, material, "evento")
     r = ejecutar_pasos(Ctx(), entorno, SONIDO)
     datos = r["sincronizar"].datos
-    assert datos["modo"] == "directo" and datos["secuencia"] == "Multicámara" and datos["fuera"] == []
+    assert datos["modo"] == "directo" and datos["secuencia"] == "01_Multicámara" and datos["fuera"] == []
     assert {c["archivo"]: c["contra"] for c in datos["colocados"]} == {"A001.mp4": "ZOOM0001.WAV",
                                                                       "B001.mp4": "ZOOM0001.WAV"}
     assert "aviso" in r["beats"].datos                                 # sin canción, no hay beats
-    clips, _ = _secuencias(r["xml"].datos["xml"])["Multicámara"]
+    clips, _ = _secuencias(r["xml"].datos["xml"])["01_Multicámara"]
     assert abs(clips["A001.mp4"][0] - 130) <= 1 and abs(clips["B001.mp4"][0] - 501) <= 1
-    assert "Sin sincronizar" not in _secuencias(r["xml"].datos["xml"])
+    assert "99_Sin sincronizar" not in _secuencias(r["xml"].datos["xml"])
 
 
 def test_segunda_vez_no_vuelve_a_escuchar(tmp_path, material, monkeypatch):
@@ -180,13 +180,13 @@ def test_beats_sin_cancion_avisa(tmp_path, material):
 def test_cambiar_ajuste_de_beats_rehace_solo_el_xml(tmp_path, material, monkeypatch):
     entorno = _entorno(tmp_path, material, "videoclip", "tema.wav")
     primera = ejecutar_pasos(Ctx(), entorno, SONIDO)
-    todos = _secuencias(primera["xml"].datos["xml"])["Videoclip — tema"][1]
+    todos = _secuencias(primera["xml"].datos["xml"])["01_Videoclip — tema"][1]
     monkeypatch.setattr(paso_sincronizar, "sacar_mono", lambda *a, **k: pytest.fail("no tenía que escuchar"))
     monkeypatch.setattr(paso_beats, "sacar_mono", lambda *a, **k: pytest.fail("no tenía que escuchar"))
     ajustes = {**SONIDO, "beats": {**SONIDO["beats"], "cada": 4, "tempo": "raro", "desplazar_ms": "x"}}
     segunda = ejecutar_pasos(Ctx(), _entorno(tmp_path, material, "videoclip", "tema.wav"), ajustes)
     assert segunda["beats"].saltados == 1 and segunda["beats"].hechos == 0
-    compases = _secuencias(segunda["xml"].datos["xml"])["Videoclip — tema"][1]
+    compases = _secuencias(segunda["xml"].datos["xml"])["01_Videoclip — tema"][1]
     assert "Beat" not in compases and 0 < len(compases) <= len(todos) // 4 + 1
     assert segunda["xml"].datos["xml"] == primera["xml"].datos["xml"]     # el mismo archivo, reescrito
 
@@ -217,14 +217,14 @@ def test_informe_dice_lo_que_quedo_fuera_y_donde_iria(tmp_path, material):
     entorno.con.close()
     html = escribir_informe_preparacion(entorno.proyecto, resultados, {"texto": "el procesador"}, []).read_text("utf-8")
     assert "Sincronía y beats" in html and "Colocados 3 de 5" in html
-    assert "Videoclip — tema" in html and "Sin sincronizar: colócalos a mano" in html
+    assert "01_Videoclip — tema" in html and "Sin sincronizar: colócalos a mano" in html
     assert "ajeno.mp4" in html and "No coincide con la canción" in html
     assert "mudo.mp4" in html and "BPM" in html
 
 
 def test_informe_con_candidato_dudoso(tmp_path):
     (tmp_path / "_asistente").mkdir()
-    datos = {"modo": "directo", "cancion": None, "secuencia": "Multicámara", "grupos": 2, "total": 3,
+    datos = {"modo": "directo", "cancion": None, "secuencia": "01_Multicámara", "grupos": 2, "total": 3,
              "colocados": [{"archivo": "B001.MP4", "contra": "ZOOM0001.WAV", "tc": "00:00:40:00", "grupo": 1,
                             "confianza": 90, "deriva": 0.5}],
              "fuera": [{"archivo": "B007.MP4", "motivo": "Suena igual en más de un sitio y no sé cuál es el bueno.",
@@ -234,7 +234,7 @@ def test_informe_con_candidato_dudoso(tmp_path):
                         "tc": "00:05:27:00", "contra": "A002.MP4", "confianza": 30, "otro_tc": None}]}
     html = escribir_informe_preparacion(tmp_path, {"sincronizar": ResultadoPaso(hechos=1, datos=datos)},
                                         {"texto": "el procesador"}, []).read_text("utf-8")
-    assert "00:01:01:00 de «Multicámara», comparado con ZOOM0001.WAV" in html
+    assert "00:01:01:00 de «01_Multicámara», comparado con ZOOM0001.WAV" in html
     assert "Hay otro sitio casi igual de probable en 00:02:31:10" in html and "poco seguro: 45 %" in html
     assert "00:05:27:00" in html and "poco seguro: 30 %" in html           # los «sin encaje» también dicen dónde
     assert "seguro: 90 %" in html and "0,50 s por hora" in html

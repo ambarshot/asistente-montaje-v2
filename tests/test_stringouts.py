@@ -19,7 +19,7 @@ def _rodaje():
 
 
 def _por(p, carpeta):
-    return [s for s in p.secuencias if s.carpeta == (carpeta,)]
+    return [s for s in p.secuencias if s.carpeta == ("00_Stringouts", carpeta)]
 
 
 def _clips(s):
@@ -32,7 +32,7 @@ def test_stringouts_por_defecto():
 
 def test_un_stringout_por_dia_con_todas_las_camaras():
     p = construir_proyecto(_rodaje(), "Boda")
-    assert p.secuencias[0].nombre == "Todo el material" and p.secuencias[0].carpeta == ()
+    assert p.secuencias[0].nombre == "Todo el material" and p.secuencias[0].carpeta == ("00_Stringouts",)
     dias = _por(p, "Por día")
     assert [s.nombre for s in dias] == ["Día 1 — 10 nov 2026", "Día 2 — 11 nov 2026"]
     assert [s.id for s in dias] == ["secuencia-dia-1", "secuencia-dia-2"]
@@ -139,4 +139,4 @@ def test_sin_stringouts_igual_que_fase_3():
 
 def test_solo_por_camara():
     p = construir_proyecto(_rodaje(), "Boda", stringouts=("camara",))
-    assert {s.carpeta for s in p.secuencias[1:]} == {("Por cámara",)}
+    assert {s.carpeta for s in p.secuencias[1:]} == {("00_Stringouts", "Por cámara")}

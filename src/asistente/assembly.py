@@ -1,13 +1,15 @@
-"""Secuencia «Assembly» del corto (Fase 8): las tomas buenas del parte ordenadas por escena y plano, con su
-sonido de la grabadora debajo (si se sincronizó) y el de cámara silenciado."""
+"""Secuencia «03_Assembly» (Fase 8): las tomas buenas del parte ordenadas por escena y plano, con su sonido de
+la grabadora debajo (el que dice el parte o, si no, el que la sincronía puso con ese clip) y el de cámara
+silenciado."""
 
 import re
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from asistente.montaje import Clip, Formato, Item, Marcador, Pista, Secuencia
-from asistente.tiempo import fotogramas_completos, segundos_a_fotogramas
+from asistente.montaje import NOMBRE_ASSEMBLY, Clip, Formato, Item, Marcador, Pista, Secuencia
+from asistente.sonido_debajo import SonidoDebajo, pistas_de_sonido
+from asistente.tiempo import fotogramas_completos
 
 ID_ASSEMBLY = "assembly"
 
@@ -37,12 +39,6 @@ def _largo(ficha, fps: Fraction) -> int:
     return fotogramas_completos(ficha.duracion, fps)
 
 
-def _desfases(sincronia) -> dict[Path, tuple[int, float]]:
-    if sincronia is None:
-        return {}
-    return {c.ficha.ruta: (c.grupo, c.inicio) for c in sincronia.colocadas}
-
-
 def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], formato: Formato,
                        sincronia=None) -> tuple[Secuencia | None, list[str]]:
     """(secuencia o None, avisos). Por plano gana lo mejor que haya: las buenas; si no, la última de imagen
@@ -70,11 +66,11 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
                                                     "marcada como mala.", color="rojo")))
         else:
             avisos.append(f"Escena {escena}, plano {plano}: todas las tomas son malas según el parte; no está en el "
-                          "Assembly.")
+                          "03_Assembly.")
     if not elegidas:
         return None, avisos
-    colocadas = _desfases(sincronia)
-    imagen, sonido = Pista("Cámara", []), Pista("Sonido", [])
+    debajo = SonidoDebajo(sincronia, clips, fps)
+    imagen, sonidos = Pista("Cámara", []), []
     inicio = 0
     for ruta, t, aviso in elegidas:
         clip = clips[ruta]
@@ -84,21 +80,13 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
             marcadores.append(aviso)
         camara = Item(clip, inicio, 0, largo, marcadores)
         imagen.items.append(camara)
-        if t.sonido in clips and t.sonido in colocadas and ruta in colocadas:
-            (grupo_v, en_v), (grupo_s, en_s) = colocadas[ruta], colocadas[t.sonido]
-            if grupo_v == grupo_s:
-                desfase = segundos_a_fotogramas(Fraction(en_v - en_s).limit_denominator(1000), fps)
-                audio = clips[t.sonido]
-                largo_audio = _largo(audio.ficha, fps)
-                entrada = max(0, desfase)
-                desde = inicio + max(0, -desfase)
-                salida = min(largo_audio, entrada + largo - max(0, -desfase))
-                if salida > entrada:
-                    sonido.items.append(Item(audio, desde, entrada, salida))
-                    camara.audio_activo = False          # con su WAV debajo, la cámara no suena
+        suyos = debajo.items(ruta, inicio, 0, largo, preferido=t.sonido)
+        if suyos:
+            sonidos += suyos
+            camara.audio_activo = False          # con su WAV debajo, la cámara no suena
         inicio += largo
-    pistas = [imagen] + ([sonido] if sonido.items else [])
-    s = Secuencia(ID_ASSEMBLY, "Assembly", fps, formato.ancho, formato.alto, pistas=pistas)
+    pistas = [imagen] + (pistas_de_sonido(sonidos) if sonidos else [])
+    s = Secuencia(ID_ASSEMBLY, NOMBRE_ASSEMBLY, fps, formato.ancho, formato.alto, pistas=pistas)
     return s, avisos
 
 

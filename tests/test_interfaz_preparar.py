@@ -282,7 +282,7 @@ def test_anadir_cancion_desde_la_pantalla(pagina, url, videoclip, tmp_path):  # 
 
 
 def test_resultado_con_clips_sin_sincronizar_se_ve_y_se_anuncia(pagina, url, videoclip, monkeypatch):  # noqa: F811
-    datos = {"modo": "cancion", "cancion": "luna.wav", "secuencia": "Videoclip — luna", "total": 2, "grupos": 1,
+    datos = {"modo": "cancion", "cancion": "luna.wav", "secuencia": "01_Videoclip — luna", "total": 2, "grupos": 1,
              "colocados": [{"archivo": "C0001.MP4", "contra": "luna.wav", "tc": "00:00:10:00", "grupo": 1,
                             "confianza": 90, "deriva": None}],
              "fuera": [{"archivo": "C0002.MP4", "motivo": "No coincide con la canción.", "sin_sonido": False,
@@ -296,7 +296,7 @@ def test_resultado_con_clips_sin_sincronizar_se_ve_y_se_anuncia(pagina, url, vid
     expect(pagina.locator("#paso-sincronizar-estado")).to_have_text("Colocados 1 de 2")
     expect(pagina.locator("#preparado-sueltos-titulo")).to_have_text("1 clip sin sincronizar")
     expect(pagina.locator("#preparado-sueltos-lista")).to_contain_text("Creo que iría en 00:01:12:08 (poco seguro: 30 %)")
-    expect(pagina.locator("#anuncio")).to_contain_text("1 clip sin sincronizar: están en «Sin sincronizar».")
+    expect(pagina.locator("#anuncio")).to_contain_text("1 clip sin sincronizar: están en «99_Sin sincronizar».")
 
 
 def test_transcripcion_glosario_y_buscar_con_teclado(pagina, url, proyecto):  # noqa: F811

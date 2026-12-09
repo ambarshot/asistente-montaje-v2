@@ -214,7 +214,7 @@
         <p id="preparado-resumen"></p>
         <div class="sueltos" id="preparado-sueltos" hidden>
           <h3 class="sueltos__titulo" id="preparado-sueltos-titulo"></h3>
-          <p>No los he puesto en la secuencia porque no estaba seguro. Están juntos en «Secuencias › Sin sincronizar»; el informe lo explica con más detalle.</p>
+          <p>No los he puesto en la secuencia porque no estaba seguro. Están juntos en «Secuencias › 99_Sin sincronizar»; el informe lo explica con más detalle.</p>
           <ul class="fallidos__lista" id="preparado-sueltos-lista"></ul>
         </div>
         <div class="acciones">
@@ -384,7 +384,7 @@
           <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
         </div>
       </div>
-      <p class="entrada">Pasa el parte de script de papel a una tabla y la app marcará las tomas buenas y malas, emparejará cada clip con su sonido y montará la secuencia «Assembly».</p>
+      <p class="entrada">Pasa el parte de script de papel a una tabla y la app marcará las tomas buenas y malas, emparejará cada clip con su sonido y montará la secuencia «03_Assembly».</p>
 
       <section class="bloque" aria-labelledby="partes-paso1">
         <h2 id="partes-paso1">1. Pasa el parte a la tabla</h2>
@@ -415,6 +415,16 @@
           </div>
           <div class="acciones">
             <button type="submit" class="boton boton--primario" id="parte-revisar">Revisar la tabla</button>
+          </div>
+        </form>
+        <form class="formulario" id="form-pegar" novalidate>
+          <div class="campo">
+            <label for="parte-texto">O pega aquí la tabla que te ha dado tu IA como texto</label>
+            <textarea id="parte-texto" rows="6" spellcheck="false" aria-describedby="parte-texto-ayuda"></textarea>
+            <p class="nota" id="parte-texto-ayuda">Vale el bloque CSV con punto y coma o una tabla con rayas «|». La guardo como CSV en la carpeta Documentos del proyecto y la reviso igual que un archivo.</p>
+          </div>
+          <div class="acciones">
+            <button type="submit" class="boton boton--secundario" id="parte-pegar">Revisar el texto pegado</button>
           </div>
         </form>
       </section>

@@ -19,10 +19,13 @@ EJEMPLO = [
      "La toma puede ser 1 o 7"],
 ]
 
-PROMPT = f"""Te paso fotos o un PDF de un parte de script de rodaje (está escrito a mano). Pásalo a una tabla \
-con EXACTAMENTE estas columnas y en este orden:
+PROMPT = f"""Te paso fotos o un PDF de un parte de script de rodaje (está escrito a mano). Quiero que me devuelvas un ARCHIVO de Excel (.xlsx) descargable, no texto en el chat. Sin código y sin explicaciones: solo el archivo.
+
+El archivo .xlsx tiene una sola hoja llamada «Parte». En la fila 1, EXACTAMENTE estas columnas, una por celda y en este orden (escritas así, en minúsculas):
 
 {";".join(COLUMNAS)}
+
+Debajo, una fila por toma.
 
 Qué va en cada columna:
 - jornada: número o nombre de la jornada de rodaje (el parte puede tener varias jornadas, cada una \
@@ -51,8 +54,8 @@ parezcan de otros clips.
 diga otra cosa). MALA, ✗, NG → mala. «?» → dudosa.
 6. Si una columna no existe en el parte (por ejemplo no hay sonido o no hay escena), déjala vacía en \
 todas las filas, pero mantenla.
-7. Devuélveme solo la tabla en formato CSV, separada por punto y coma (;), con la fila de nombres de \
-columna primero, dentro de un único bloque de código. Nada más.
+7. Devuélveme el archivo .xlsx para descargar. No escribas código (ni Python ni otro) ni me expliques cómo hacerlo: crea el archivo tú.
+8. Si no puedes crear archivos, devuélveme la misma tabla como texto CSV separado por punto y coma (;), con la fila de nombres de columna primero, dentro de un único bloque de código. Nada más: ni texto antes ni después.
 """
 
 

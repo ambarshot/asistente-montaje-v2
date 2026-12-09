@@ -24,7 +24,7 @@ def test_orden_de_rodaje_recorte_y_marcador():
     analisis = {a.ficha.ruta: [Tramo(0, 4, 50, ["−50: algo"]), Tramo(4, 8, 90, [])],
                 b.ficha.ruta: [Tramo(2, 6, 80, ["−20: Audio saturado del 0:03 al 0:04"])]}
     s = secuencia_selects([b, a], analisis, F25)
-    assert s.id == ID_SELECTS and s.nombre == "Selects" and s.carpeta == ()
+    assert s.id == ID_SELECTS and s.nombre == "02_Selects" and s.carpeta == ()
     assert [(i.clip.nombre, i.inicio, i.entrada, i.salida) for i in s.items] == \
         [("A.mp4", 0, 100, 200), ("B.mp4", 100, 50, 150)]
     m = s.items[1].marcadores[0]

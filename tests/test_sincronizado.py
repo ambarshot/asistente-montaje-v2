@@ -48,7 +48,7 @@ def videoclip(*tomas, fuera=(), **mas):
 
 def test_videoclip_cancion_abajo_y_tomas_en_su_sitio():
     _, (s,) = videoclip(puesta(T1, 0, 0.0), puesta(T2, 0, 60.5), puesta(T3, 0, 10.02))
-    assert (s.id, s.nombre, s.fps, s.ancho) == ("secuencia-videoclip", "Videoclip — tema", 25, 1920)
+    assert (s.id, s.nombre, s.fps, s.ancho) == ("secuencia-videoclip", "01_Videoclip — tema", 25, 1920)
     assert resumen(s)[0] == ("Canción", True, [("tema.wav", 0, 0, 5000)])
     assert resumen(s)[1:] == [("T1.MP4", False, [("T1.MP4", 0, 0, 5000)]),
                               ("T2.MP4", False, [("T2.MP4", 1513, 0, 1000)]),     # 60,5 s → fotograma más cercano
@@ -93,8 +93,7 @@ def test_los_de_fuera_van_a_sin_sincronizar():
     mudo, dudoso, nada = ficha("mudo.MP4", "B", 10), ficha("dudoso.MP4", "B", 10), ficha("nada.MP4", "B", 20)
     fuera = [Fuera(mudo, "No tiene sonido para comparar.", sin_sonido=True), Fuera(dudoso, "…"), Fuera(nada, "…")]
     _, (s, sueltos) = videoclip(puesta(T1, 0, 0.0), fuera=fuera)
-    assert (sueltos.id, sueltos.nombre, sueltos.carpeta) == ("secuencia-sin-sincronizar", "Sin sincronizar",
-                                                             ("Sin sincronizar",))
+    assert (sueltos.id, sueltos.nombre, sueltos.carpeta) == ("secuencia-sin-sincronizar", "99_Sin sincronizar", ())
     assert [(i.clip.nombre, i.inicio) for i in sueltos.items] == [("dudoso.MP4", 0), ("nada.MP4", 250)]
 
 
@@ -128,7 +127,7 @@ def directo(*colocadas, grupos=1, fuera=(), formato=None):
 
 def test_multicamara_una_pista_por_camara():
     _, (s,) = directo(puesta(A1, 0, 0.0, None), puesta(B1, 0, 40.0))
-    assert (s.id, s.nombre) == ("secuencia-multicamara", "Multicámara")
+    assert (s.id, s.nombre) == ("secuencia-multicamara", "01_Multicámara")
     assert resumen(s) == [("A", True, [("A001.MP4", 0, 0, 7500)]), ("B", False, [("B001.MP4", 1000, 0, 5000)])]
     assert s.marcadores == []
 
@@ -155,7 +154,7 @@ def test_grabadora_con_un_archivo_por_micro_cada_uno_en_su_pista():
 
 def test_una_camara_con_grabadora_se_llama_sincronizado():
     _, (s,) = directo(puesta(ZOOM, 0, 0.0, None), puesta(A1, 0, 10.0))
-    assert (s.id, s.nombre) == ("secuencia-sincronizado", "Sincronizado")
+    assert (s.id, s.nombre) == ("secuencia-sincronizado", "01_Sincronizado")
 
 
 def test_grupos_seguidos_con_marcador():

@@ -28,6 +28,7 @@ from asistente.pasos import transcribir as voz_proyecto
 from asistente.transcripcion import buscar as buscar_en_transcripciones, leer_glosario
 from asistente.derivados import clave as clave_de_ruta
 from asistente.notas import NOTAS_VALIDAS, clips_con_parte, poner_nota
+from asistente.parte import TablaIlegible, guardar_texto_pegado
 from asistente.plantilla_parte import PROMPT, plantilla_csv, plantilla_xlsx
 from asistente.visionado import exportar_hoja, filas_visionado, importar_hoja, revisar_parte, sincronizados, usar_parte
 from asistente.perfiles import pasos_del_proyecto
@@ -108,6 +109,10 @@ class PeticionAbrir(BaseModel):
 class PeticionTabla(BaseModel):
     ruta: str = ""
     sustituir: bool = False
+
+
+class PeticionTexto(BaseModel):
+    texto: str = ""
 
 
 class PeticionFormato(BaseModel):
@@ -356,6 +361,17 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
                 raise ErrorParaUsuario("Cierra la plantilla en Excel y vuelve a pulsar el botón.") from error
         abrir_en_explorador(ruta.parent)
         return {"ruta": str(ruta), "ya_estaba": ya_estaba}
+
+    @app.post("/api/partes/pegar", dependencies=[Depends(exigir_clave)])
+    def pegar_tabla(peticion: PeticionTexto = PeticionTexto()):
+        """La tabla que la IA devolvió como texto (CSV o markdown) se guarda como CSV en Documentos y se revisa
+        igual que un archivo."""
+        proyecto = proyecto_abierto()
+        try:
+            ruta = guardar_texto_pegado(peticion.texto, _documentos(proyecto))
+        except TablaIlegible as error:
+            raise ErrorParaUsuario(str(error)) from error
+        return {"ruta": str(ruta)}
 
     @app.post("/api/partes/revisar", dependencies=[Depends(exigir_clave)])
     def revisar_tabla(peticion: PeticionTabla = PeticionTabla()):

@@ -90,7 +90,7 @@ def test_xml_con_selects_y_avisos(tmp_path, clips):
     resultados = ejecutar_pasos(Ctx(), entorno, CON_XML)
     xml = (tmp_path / "xml").glob("*preparado*Premiere*.xml")
     texto = next(xml).read_text(encoding="utf-8")
-    assert "<name>Selects</name>" in texto and "Nota " in texto and "Aviso del análisis" in texto
+    assert "<name>02_Selects</name>" in texto and "Nota " in texto and "Aviso del análisis" in texto
     html = "".join(apartado_analisis(resultados["analizar"]))
     assert "Análisis y selects" in html and "A002.mp4" in html
 

@@ -88,7 +88,17 @@ def esperar_servidor(servidor, hilo, limite: float = 15) -> bool:
     return bool(servidor.started)
 
 
+def _fijar_id_de_windows() -> None:
+    """El AppUserModelID de la app (el mismo que ponen los accesos directos del instalador): así la barra de
+    tareas, Alt+Tab y el menú Inicio la agrupan con su logo y no con el icono de Python."""
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ID_BARRA_DE_TAREAS)
+    except (AttributeError, OSError):
+        pass
+
+
 def main() -> None:
+    _fijar_id_de_windows()        # lo primero: antes de que exista ninguna ventana
     ruta_log = configurar_registro()
     registro.info("Arranca %s %s (registro en %s)", NOMBRE_APP, __version__, ruta_log)
 
@@ -108,10 +118,6 @@ def main() -> None:
         servidor.should_exit = True
         return
 
-    try:     # la barra de tareas agrupa la ventana con su propio icono, no con el de Python
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ID_BARRA_DE_TAREAS)
-    except (AttributeError, OSError):
-        pass
     api = ApiVentana()
     ventana = webview.create_window(
         NOMBRE_APP, f"http://127.0.0.1:{puerto}/", js_api=api,
