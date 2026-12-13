@@ -22,7 +22,7 @@
 
 ## Review Focus
 1. Un enlace o imagen de la portada que apunte a un archivo inexistente: la portada se ve rota. Lo cubre el test de la Tarea 3.
-2. Rutas personales (`C:\Users\`, `usuario`), correos o nombres de proyectos reales en los archivos publicados. Lo cubre el test de la Tarea 3 sobre los archivos con seguimiento.
+2. Rutas personales (`C:\Users\`, `<usuario>`), correos o nombres de proyectos reales en los archivos publicados. Lo cubre el test de la Tarea 3 sobre los archivos con seguimiento.
 3. Plantillas de incidencias con YAML inválido: GitHub las ignora sin avisar. Lo cubre el test de la Tarea 3.
 4. Un GIF demasiado pesado: GitHub no lo muestra o tarda en cargar. Lo cubre el test de la Tarea 4.
 5. Un equipo sin Edge o sin ffmpeg al grabar: el script debe decir qué falta, no colgarse. Lo cubre el mensaje de error de la Tarea 4.
@@ -31,7 +31,7 @@
 
 ### Tarea 1: Auditoría del código y del historial (revisor independiente)
 
-- [ ] **Paso 1:** Lanzar un subagente con contexto limpio y el modelo más capaz, solo lectura. Debe revisar `git ls-files` y `git log -p --all` buscando: claves y tokens, `.env`, rutas `C:\Users\...`/`usuario`, correos, nombres propios de personas, clientes o proyectos reales (p. ej. «Faro»), material de vídeo, audio o imagen ajeno, y blobs grandes. Devuelve una lista: archivo o commit, qué hay, gravedad (bloquea / conviene / da igual).
+- [ ] **Paso 1:** Lanzar un subagente con contexto limpio y el modelo más capaz, solo lectura. Debe revisar `git ls-files` y `git log -p --all` buscando: claves y tokens, `.env`, rutas `C:\Users\...`/`<usuario>`, correos, nombres propios de personas, clientes o proyectos reales (p. ej. «Faro»), material de vídeo, audio o imagen ajeno, y blobs grandes. Devuelve una lista: archivo o commit, qué hay, gravedad (bloquea / conviene / da igual).
 - [ ] **Paso 2:** Pasar al usuario lo que sea suyo de decidir (p. ej. si «Faro» es un cliente real).
 
 ### Tarea 2: Arreglos de la auditoría
@@ -50,7 +50,7 @@
   - `test_licencia_gpl3`: `LICENSE` existe y contiene "GNU GENERAL PUBLIC LICENSE" y "Version 3".
   - `test_plantillas_yaml_validas`: cada `.github/ISSUE_TEMPLATE/*.yml` se carga con `yaml.safe_load`; `fallo.yml` e `idea.yml` tienen `name`, `description` y `body`; `config.yml` tiene `blank_issues_enabled: false`.
   - `test_enlaces_locales_del_readme_existen`: cada destino relativo de `](...)` y `src="..."` en `README.md` existe en el repositorio (los `http` se ignoran).
-  - `test_sin_datos_personales`: ningún archivo de `git ls-files` (texto) contiene `usuario`, `C:\Users\`, `C:/Users/` ni `@gmail.com`. Excepciones explícitas en una lista dentro del test, con su motivo.
+  - `test_sin_datos_personales`: ningún archivo de `git ls-files` (texto) contiene `<usuario>`, `C:\Users\`, `C:/Users/` ni `@gmail.com`. Excepciones explícitas en una lista dentro del test, con su motivo.
 - [ ] **Paso 2:** `pytest -q tests/test_publicacion.py`: falla.
 - [ ] **Paso 3:** Crear los archivos. `fallo.yml`: «¿Qué intentabas hacer?», «¿Qué pasó?», «¿Qué esperabas?», versión (desplegable 1.0.1/otra), equipo (Windows, con o sin NVIDIA), «Adjunta el informe de la app» (dónde se encuentra). `idea.yml`: «¿Qué te gustaría?», «¿Para qué te serviría?». `config.yml`: enlaces a Debates y al formulario (`URL_FORMULARIO` provisional hasta que el usuario la dé). README provisional mínimo para que el test de enlaces pase.
 - [ ] **Paso 4:** `pytest -q`: todo en verde.

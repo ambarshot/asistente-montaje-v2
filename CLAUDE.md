@@ -57,5 +57,5 @@ Plan general (arquitectura y fases): **docs/PLAN.md**.
 
 ## Referencias
 - Versión anterior (SOLO LECTURA, no tocar): C:\dev\asistente-montaje
-- Repositorio: ambarshot/asistente-montaje-v2 (privado)
+- Repositorio: ambarshot/asistente-montaje-v2 (público, GPL-3.0)
 - Skills del proyecto: .claude/skills/
