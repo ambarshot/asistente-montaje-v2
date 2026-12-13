@@ -1,0 +1,21 @@
+name: Idea o mejora
+description: Algo que cambiarías, que echas en falta o que te ahorraría tiempo.
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: textarea
+    id: que-te-gustaria
+    attributes:
+      label: ¿Qué te gustaría?
+    validations:
+      required: true
+  - type: textarea
+    id: para-que
+    attributes:
+      label: ¿Para qué te serviría?
+      description: Cuéntanos el tipo de proyecto (videoclip, boda, entrevista, corto…) y cómo trabajas hoy sin ello.
+  - type: input
+    id: editor
+    attributes:
+      label: Editor de vídeo que usas
+      placeholder: "Premiere Pro, DaVinci Resolve, Final Cut…"

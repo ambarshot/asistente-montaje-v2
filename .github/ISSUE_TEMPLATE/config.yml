@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Preguntas y charla
+    url: https://github.com/ambarshot/asistente-montaje-v2/discussions
+    about: Dudas de uso, cómo lo usas tú, ideas a medio pensar.
+  - name: Opinar sin cuenta de GitHub
+    url: https://github.com/ambarshot/asistente-montaje-v2#cómo-dar-tu-opinión
+    about: Un formulario corto, sin registrarte.

@@ -51,3 +51,8 @@ tools/
 
 # XML y muestras de prueba (se generan con scripts/xml_de_prueba.py)
 pruebas-xml/
+
+# Archivos de otros asistentes de programación (no se publican)
+AGENTS.md
+.agents/
+.demo/

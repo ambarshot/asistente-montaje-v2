@@ -1,0 +1,56 @@
+name: Algo va mal
+description: La app se ha colgado, ha dado un error o no ha hecho lo que esperabas.
+title: "[Fallo] "
+labels: ["fallo"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. No hace falta saber programar: cuéntalo como se lo contarías a un compañero.
+        **No subas vídeos ni audio de tus rodajes.** Basta con el informe y una descripción.
+  - type: textarea
+    id: que-hacias
+    attributes:
+      label: ¿Qué estabas haciendo?
+      description: Por ejemplo, «importar la tarjeta de una Sony y la grabadora Zoom en un proyecto de entrevista».
+    validations:
+      required: true
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: ¿Qué pasó?
+      description: Si salió un mensaje de error, cópialo tal cual o pon una captura de pantalla.
+    validations:
+      required: true
+  - type: textarea
+    id: que-esperabas
+    attributes:
+      label: ¿Qué esperabas que pasara?
+  - type: dropdown
+    id: version
+    attributes:
+      label: Versión de la app
+      description: Sale en «Acerca de» dentro de la app.
+      options:
+        - 1.0.1
+        - Otra (dila abajo)
+    validations:
+      required: true
+  - type: input
+    id: equipo
+    attributes:
+      label: Tu equipo
+      description: Windows 10 u 11, y si tienes tarjeta gráfica NVIDIA (y cuál).
+      placeholder: "Windows 11, NVIDIA RTX 3060"
+  - type: input
+    id: editor
+    attributes:
+      label: Editor de vídeo (si el fallo es al abrir el XML)
+      placeholder: "Premiere Pro 2025, DaVinci Resolve 19…"
+  - type: textarea
+    id: informe
+    attributes:
+      label: Informe y registro
+      description: |
+        Arrastra aquí el informe de la importación (carpeta «Informes» de tu proyecto, archivo .html)
+        y, si puedes, el registro de la app: pulsa Windows + R, escribe %APPDATA%\AsistenteMontajeV2 y adjunta «registro.log».
