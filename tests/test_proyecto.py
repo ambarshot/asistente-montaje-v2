@@ -1,5 +1,8 @@
 import ctypes
 import json
+import shutil
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,6 +26,46 @@ def test_esquema_version(tmp_path):
     bd.poner_dato(con, "x", "ñ")
     assert bd.leer_dato(con, "x") == "ñ" and bd.leer_dato(con, "nada") is None
     con.close()
+
+
+def test_lectura_acepta_ruta_unc_sin_acceder_a_red(monkeypatch):
+    recibidas = []
+
+    def conectar(base, **_):
+        recibidas.append(base)
+        return SimpleNamespace()
+
+    monkeypatch.setattr(Path, "is_file", lambda _: False)
+    monkeypatch.setattr(Path, "resolve", lambda ruta: ruta)
+    monkeypatch.setattr(bd.sqlite3, "connect", conectar)
+    bd.abrir_bd_lectura(Path(r"\\servidor\compartida\Mi proyecto"))
+    assert recibidas == ["file:////servidor/compartida/Mi%20proyecto/_asistente/proyecto.db?mode=ro&immutable=1"]
+
+
+def test_lectura_recupera_cambios_del_wal_sin_crear_archivos(tmp_path):
+    origen = tmp_path / "origen"
+    copia = tmp_path / "copia"
+    for raiz in (origen, copia):
+        bd.ruta_bd(raiz).parent.mkdir(parents=True)
+    ruta_origen = bd.ruta_bd(origen)
+    ruta_copia = bd.ruta_bd(copia)
+
+    con = bd.abrir_bd(origen)
+    try:
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        bd.poner_dato(con, "pendiente", "conservado")
+        shutil.copyfile(ruta_origen, ruta_copia)
+        shutil.copyfile(ruta_origen.with_suffix(".db-wal"), ruta_copia.with_suffix(".db-wal"))
+    finally:
+        con.close()
+
+    antes = {archivo.name: archivo.read_bytes() for archivo in ruta_copia.parent.iterdir()}
+    lectura = bd.abrir_bd_lectura(copia)
+    try:
+        assert bd.leer_dato(lectura, "pendiente") == "conservado"
+    finally:
+        lectura.close()
+    assert {archivo.name: archivo.read_bytes() for archivo in ruta_copia.parent.iterdir()} == antes
 
 
 def test_crear_estructura(tmp_path):

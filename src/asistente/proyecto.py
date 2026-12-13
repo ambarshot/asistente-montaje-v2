@@ -5,7 +5,7 @@ import json
 import logging
 import os
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from asistente import bd
 from asistente.idiomas import idioma_actual, idiomas_disponibles, t, t_en
@@ -42,8 +42,9 @@ def crear_proyecto(padre: Path, nombre: str, tipo: str, plantilla: Plantilla) ->
         raise ErrorParaUsuario(
             t("proyecto.carpeta-existe"), str(ruta))
     idioma = idioma_actual()
+    informes = _nombre_informes(idioma, plantilla)
     try:
-        for carpeta in (*CARPETAS_FIJAS, t_en(idioma, "carpetas.informes"), *plantilla.carpetas_a_crear()):
+        for carpeta in (*CARPETAS_FIJAS, informes, *plantilla.carpetas_a_crear()):
             (ruta / carpeta).mkdir(parents=True, exist_ok=True)
     except OSError as error:
         raise ErrorParaUsuario(t("proyecto.no-creado"), str(error)) from error
@@ -52,12 +53,28 @@ def crear_proyecto(padre: Path, nombre: str, tipo: str, plantilla: Plantilla) ->
     try:
         for clave, valor in (("nombre", nombre), ("tipo_trabajo", tipo),
                              ("idioma_carpetas", idioma),
+                             ("carpeta_informes", informes),
                              ("creado", datetime.now().isoformat(timespec="seconds")),
                              ("plantilla", json.dumps(plantilla.a_dict(), ensure_ascii=False))):
             bd.poner_dato(con, clave, valor)
     finally:
         con.close()
     return ruta
+
+
+def _nombre_informes(idioma: str, plantilla: Plantilla) -> str:
+    ocupadas = {nombre_seguro(partes[0]).casefold() for ruta in (*plantilla.destinos.values(), *plantilla.carpetas)
+                if (partes := PurePosixPath(ruta.replace("\\", "/")).parts)}
+    preferida = t_en(idioma, "carpetas.informes")
+    if preferida.casefold() not in ocupadas:
+        return preferida
+    base = t_en(idioma, "carpetas.informes-propia")
+    nombre = base
+    numero = 2
+    while nombre.casefold() in ocupadas:
+        nombre = f"{base} ({numero})"
+        numero += 1
+    return nombre
 
 
 def plantilla_del_proyecto(con) -> Plantilla:
@@ -83,7 +100,17 @@ def idioma_del_proyecto(ruta: Path) -> str:
 
 
 def carpeta_del_proyecto(ruta: Path, clase: str, con=None) -> Path:
-    idioma = idioma_carpetas(con) if con is not None else idioma_del_proyecto(ruta)
+    if con is None and es_proyecto(ruta):
+        lectura = bd.abrir_bd_lectura(ruta)
+        try:
+            return carpeta_del_proyecto(ruta, clase, lectura)
+        finally:
+            lectura.close()
+    if con is not None and clase == "informes":
+        guardada = bd.leer_dato(con, "carpeta_informes")
+        if guardada and guardada == nombre_seguro(guardada):
+            return Path(ruta) / guardada
+    idioma = idioma_carpetas(con) if con is not None else idioma_actual()
     return Path(ruta) / t_en(idioma, f"carpetas.{clase}")
 
 

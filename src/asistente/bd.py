@@ -3,7 +3,9 @@
 El estado por archivo es lo que permite reanudar una importación sin repetir lo hecho.
 """
 
+import shutil
 import sqlite3
+import tempfile
 import threading
 from pathlib import Path
 
@@ -52,13 +54,44 @@ def ruta_bd(proyecto: Path) -> Path:
     return Path(proyecto) / "_asistente" / "proyecto.db"
 
 
+class _LecturaTemporal(sqlite3.Connection):
+    temporal: tempfile.TemporaryDirectory
+
+    def close(self) -> None:
+        try:
+            super().close()
+        finally:
+            self.temporal.cleanup()
+
+
+def _leer_wal_sin_indice(ruta: Path, wal: Path) -> sqlite3.Connection:
+    """Tras un cierre brusco, recupera el WAL en una copia local para no escribir en el proyecto."""
+    temporal = tempfile.TemporaryDirectory(prefix="asistente-lectura-")
+    try:
+        copia = Path(temporal.name) / ruta.name
+        shutil.copyfile(ruta, copia)
+        shutil.copyfile(wal, copia.with_name(wal.name))
+        con = sqlite3.connect(copia.as_uri() + "?mode=ro", uri=True, timeout=10, factory=_LecturaTemporal)
+    except Exception:
+        temporal.cleanup()
+        raise
+    con.temporal = temporal
+    return con
+
+
 def abrir_bd_lectura(proyecto: Path) -> sqlite3.Connection:
-    ruta = ruta_bd(proyecto).resolve()
-    # Una base cerrada ya contiene los cambios confirmados. Evita que SQLite cree
-    # archivos auxiliares de WAL solo por consultar los datos del proyecto.
-    auxiliares = [ruta.with_name(ruta.name + sufijo) for sufijo in ("-wal", "-shm")]
-    modo = "?mode=ro" if all(archivo.is_file() for archivo in auxiliares) else "?mode=ro&immutable=1"
-    con = sqlite3.connect(ruta.as_uri() + modo, uri=True, timeout=10)
+    ruta = ruta_bd(proyecto).absolute()
+    uri = ruta.as_uri()
+    if ruta.drive.startswith("\\\\"):
+        uri = "file:////" + uri.removeprefix("file://")
+    wal = ruta.with_name(ruta.name + "-wal")
+    indice = ruta.with_name(ruta.name + "-shm")
+    if wal.is_file() and not indice.is_file():
+        con = _leer_wal_sin_indice(ruta, wal)
+    else:
+        # Una base cerrada ya contiene los cambios confirmados; no necesita archivos auxiliares.
+        modo = "?mode=ro" if wal.is_file() else "?mode=ro&immutable=1"
+        con = sqlite3.connect(uri + modo, uri=True, timeout=10)
     con.row_factory = sqlite3.Row
     return con
 

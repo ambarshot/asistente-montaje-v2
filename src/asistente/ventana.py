@@ -73,15 +73,11 @@ def _preparar_soltar(ventana) -> None:
 
 def _mensaje(texto: str) -> None:
     """Aviso de Windows, para cuando la ventana de la app no puede abrirse."""
-    ctypes.windll.user32.MessageBoxW(None, texto, NOMBRE_APP, 0x10)
+    ctypes.windll.user32.MessageBoxW(None, texto, t("web.html.asistente-de-montaje"), 0x10)
 
 
 def _aviso_sin_webview2(error: Exception) -> None:
-    _mensaje(
-        "La app necesita Microsoft Edge WebView2, que no está en este equipo.\n\n"
-        "Instálalo desde https://go.microsoft.com/fwlink/p/?LinkId=2124703 y vuelve a abrir la app.\n\n"
-        f"Detalle: {error}"
-    )
+    _mensaje(t("ventana.falta-webview", error=error))
 
 
 def esperar_servidor(servidor, hilo, limite: float = 15) -> bool:
@@ -113,11 +109,7 @@ def main() -> None:
     hilo.start()
     if not esperar_servidor(servidor, hilo):
         registro.error("El servidor local no ha arrancado")
-        _mensaje(
-            "La app no ha podido arrancar su parte interna.\n\n"
-            "Ciérrala y vuelve a abrirla. Si se repite, reinicia el equipo.\n\n"
-            f"Detalle en el registro: {ruta_log}"
-        )
+        _mensaje(t("ventana.servidor-no-arranca", registro=ruta_log))
         servidor.should_exit = True
         return
 

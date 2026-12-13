@@ -6,6 +6,7 @@ import time
 from collections import deque
 from typing import Callable
 
+from asistente.idiomas import t
 from asistente.trabajos import Cancelado
 
 SIN_VENTANA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -51,7 +52,7 @@ def ejecutar_ffmpeg(ctx, argumentos: list[str], duracion: float,
         proceso = subprocess.Popen(orden, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    stdin=subprocess.DEVNULL, creationflags=SIN_VENTANA)
     except OSError as error:
-        raise FfmpegFallido("No he podido ejecutar ffmpeg.", str(error)) from error
+        raise FfmpegFallido(t("procesos.no-ejecutado"), str(error)) from error
 
     estado: dict = {"segundos": None}
     ultimas: deque = deque(maxlen=20)
@@ -73,11 +74,9 @@ def ejecutar_ffmpeg(ctx, argumentos: list[str], duracion: float,
             if ctx is not None:
                 ctx.comprobar_cancelado()
             if ahora - ultimo_avance > sin_avance:
-                raise FfmpegFallido("ffmpeg se ha quedado parado con este archivo y lo he detenido.",
-                                    f"{sin_avance:g} s sin avanzar")
+                raise FfmpegFallido(t("procesos.sin-avance"), t("procesos.segundos-sin-avance", segundos=sin_avance))
             if ahora - inicio > limite:
-                raise FfmpegFallido("ffmpeg ha tardado demasiado con este archivo y lo he detenido.",
-                                    f"Límite: {limite:g} s")
+                raise FfmpegFallido(t("procesos.tiempo-agotado"), t("procesos.limite", limite=limite))
             time.sleep(0.05)
     except (Cancelado, FfmpegFallido):
         matar_arbol(proceso)
@@ -87,5 +86,5 @@ def ejecutar_ffmpeg(ctx, argumentos: list[str], duracion: float,
     if estado["segundos"] is not None and (visto is None or estado["segundos"] > visto) and al_avanzar:
         al_avanzar(estado["segundos"])
     if proceso.returncode != 0:
-        raise FfmpegFallido("ffmpeg no ha podido procesar este archivo.",
-                            "\n".join(ultimas) or f"ffmpeg terminó con código {proceso.returncode}")
+        raise FfmpegFallido(t("procesos.fallo-archivo"),
+                            "\n".join(ultimas) or t("procesos.codigo", codigo=proceso.returncode))

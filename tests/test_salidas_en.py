@@ -1,10 +1,11 @@
 import csv
+import json
 
 from asistente import bd, documentos, idiomas, informe, proyecto
 from asistente.crear_xml import xml_de_fichas
 from asistente.parte import leer_tabla
 from asistente.plantilla_parte import plantilla_csv
-from asistente.plantillas import cargar_plantillas
+from asistente.plantillas import cargar_plantillas, guardar_plantilla
 from test_montaje import ficha
 
 
@@ -61,3 +62,54 @@ def test_plantilla_en_y_lectura_en_ambos_idiomas(tmp_path):
     antiguo.write_text("clip;escena;plano;valoracion\nA;3;24;dudosa\n", encoding="utf-8")
     idiomas.cambiar_idioma("en")
     assert leer_tabla(antiguo)[0].valoracion == "dudosa"
+
+
+def test_plantilla_previa_con_reports_se_conserva(tmp_path, datos_temporales):
+    datos = cargar_plantillas()["dia_camara"].a_dict()
+    datos.update(id="Rodaje", nombre="Rodaje", carpetas=["Reports"])
+    carpeta = datos_temporales / "plantillas"
+    carpeta.mkdir()
+    original = carpeta / "Rodaje.json"
+    original.write_text(json.dumps(datos), encoding="utf-8")
+    antes = original.read_bytes()
+
+    idiomas.cambiar_idioma("en")
+    plantilla = cargar_plantillas()["Rodaje"]
+    ruta = proyecto.crear_proyecto(tmp_path, "Sample", "cortometraje", plantilla)
+    informes = proyecto.carpeta_del_proyecto(ruta, "informes")
+    assert informes != ruta / "Reports"
+    assert informes.is_dir() and (ruta / "Reports").is_dir()
+    copia = guardar_plantilla({**plantilla.a_dict(), "id": ""})
+    assert copia.id != plantilla.id and original.read_bytes() == antes
+
+
+def test_un_catalogo_nuevo_tambien_localiza_las_plantillas(tmp_path, monkeypatch):
+    recursos = idiomas.ruta_recurso
+    idiomas_temporales = tmp_path / "idiomas"
+    idiomas_temporales.mkdir()
+    for codigo in ("es", "en"):
+        (idiomas_temporales / f"{codigo}.json").write_bytes(recursos("idiomas", f"{codigo}.json").read_bytes())
+    catalogo = {
+        "idioma.nombre": "Italiano",
+        "parte.columna.valoracion": "valutazione",
+        "web.partes.buena": "Buona",
+        "plantillas.serie.dia_camara.nombre": "Giorno e camera",
+        "plantillas.serie.dia_camara.destinos.video": "Riprese/{dia}/{camara}",
+    }
+    (idiomas_temporales / "it.json").write_text(json.dumps(catalogo), encoding="utf-8")
+    monkeypatch.setattr(idiomas, "ruta_recurso",
+                        lambda grupo, *partes: idiomas_temporales.joinpath(*partes)
+                        if grupo == "idiomas" else recursos(grupo, *partes))
+    idiomas.idiomas_disponibles.cache_clear()
+    idiomas.textos.cache_clear()
+    try:
+        idiomas.cambiar_idioma("it")
+        base = cargar_plantillas()["dia_camara"]
+        assert base.nombre == "Giorno e camera" and base.destinos["video"] == "Riprese/{dia}/{camara}"
+        archivo = plantilla_csv(tmp_path / "parte.csv")
+        assert "valutazione" in archivo.read_text(encoding="utf-8-sig").splitlines()[0]
+        idiomas.cambiar_idioma("es")
+        assert leer_tabla(archivo)[1].valoracion == "buena"
+    finally:
+        idiomas.idiomas_disponibles.cache_clear()
+        idiomas.textos.cache_clear()

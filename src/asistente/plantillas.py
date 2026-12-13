@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from asistente.idiomas import idioma_actual, t_en
+from asistente.idiomas import idioma_actual, t, t_en, textos
 from asistente.nombres import nombre_seguro
 from asistente.rutas import carpeta_datos, ruta_recurso
 
@@ -18,7 +18,7 @@ registro = logging.getLogger(__name__)
 
 CLASES_PLANTILLA = ("video", "audio", "foto", "documento", "revisar")
 MARCADORES = ("{dia}", "{camara}", "{tarjeta}")
-RESERVADAS = ("xml", "informes", "reports", "_asistente")  # las pone la app, no la plantilla
+RESERVADAS = ("xml", "informes", "_asistente")
 PLANTILLA_POR_DEFECTO = "dia_camara"
 # La que se propone al elegir el tipo de trabajo (se puede cambiar).
 PLANTILLA_POR_TIPO = {"cortometraje": "ficcion", "reel": "reel", "videoclip": "videoclip",
@@ -91,31 +91,31 @@ def _errores_de_ruta(ruta: str, que: str, marcadores: bool) -> list[str]:
     errores = []
     texto = ruta.replace("\\", "/")
     if texto.startswith("/") or re.match(r"^[A-Za-z]:", texto):
-        errores.append(f"{que}: tiene que ser una ruta dentro del proyecto, no una ruta absoluta.")
+        errores.append(t("plantillas.ruta-absoluta", que=que))
     partes = [p for p in texto.split("/") if p]
     if ".." in partes:
-        errores.append(f"{que}: no puede usar «..» para salir del proyecto.")
+        errores.append(t("plantillas.ruta-fuera", que=que))
     if partes and partes[0].lower() in RESERVADAS:
-        errores.append(f"{que}: «{partes[0]}» la gestiona la app; usa otro nombre.")
+        errores.append(t("plantillas.ruta-reservada", que=que, carpeta=partes[0]))
     for desconocido in re.findall(r"\{[^}]*\}", texto):
         if not marcadores or desconocido not in MARCADORES:
-            errores.append(f"{que}: no conozco el marcador {desconocido}. "
-                           + ("Usa {dia}, {camara} o {tarjeta}." if marcadores else "Aquí no se usan marcadores."))
+            errores.append(t("plantillas.marcador-desconocido", que=que, marcador=desconocido)
+                           + t("plantillas.marcadores-permitidos" if marcadores else "plantillas.sin-marcadores"))
     return errores
 
 
 def validar(datos: dict) -> list[str]:
-    """Errores en español sencillo; lista vacía si la plantilla vale."""
+    """Lista de errores en el idioma de la app, o vacía si la plantilla vale."""
     errores = []
     if not str(datos.get("nombre", "")).strip():
-        errores.append("La plantilla necesita un nombre.")
+        errores.append(t("plantillas.falta-nombre"))
     for clase, ruta in (datos.get("destinos") or {}).items():
         if clase not in CLASES_PLANTILLA:
-            errores.append(f"No conozco la clase de archivo «{clase}».")
+            errores.append(t("plantillas.clase-desconocida", clase=clase))
         elif ruta:
-            errores += _errores_de_ruta(str(ruta), f"Carpeta para {clase}", marcadores=True)
+            errores += _errores_de_ruta(str(ruta), t("plantillas.carpeta-para", clase=clase), marcadores=True)
     for ruta in datos.get("carpetas") or []:
-        errores += _errores_de_ruta(str(ruta), f"Carpeta fija «{ruta}»", marcadores=False)
+        errores += _errores_de_ruta(str(ruta), t("plantillas.carpeta-fija", ruta=ruta), marcadores=False)
     return errores
 
 
@@ -137,6 +137,14 @@ def _leer(carpeta: Path, de_serie: bool) -> dict[str, Plantilla]:
             datos = json.loads(ruta.read_text(encoding="utf-8"))
             if de_serie:
                 datos.update(datos.get("traducciones", {}).get(idioma, {}))
+                catalogo = textos(idioma)
+                prefijo = f"plantillas.serie.{datos['id']}"
+                for campo in ("nombre", "descripcion"):
+                    datos[campo] = catalogo.get(f"{prefijo}.{campo}", datos[campo])
+                datos["destinos"] = {clase: catalogo.get(f"{prefijo}.destinos.{clase}", destino)
+                                     for clase, destino in datos["destinos"].items()}
+                datos["carpetas"] = [catalogo.get(f"{prefijo}.carpetas.{i}", carpeta)
+                                     for i, carpeta in enumerate(datos.get("carpetas", []))]
             if validar(datos) or set(datos["destinos"]) != set(CLASES_PLANTILLA):
                 raise ValueError(validar(datos) or "faltan clases")
             p = plantilla_desde_dict(datos, de_serie, idioma)
@@ -173,9 +181,9 @@ def guardar_plantilla(datos: dict) -> Plantilla:
     id_ = datos["id"]
     if not id_ or id_.lower() not in propias:  # nueva, o copia de una de serie
         if datos["nombre"] in {p.nombre for p in serie.values()}:
-            datos["nombre"] += " (mía)"
+            datos["nombre"] += t("plantillas.sufijo-propia")
         base = id_ = nombre_seguro(datos["nombre"])
-        ocupados = propias | {k.lower() for k in serie}
+        ocupados = {archivo.stem.lower() for archivo in carpeta.glob("*.json")} | {k.lower() for k in serie}
         numero = 2
         while id_.lower() in ocupados:
             id_, numero = f"{base} {numero}", numero + 1

@@ -6,6 +6,7 @@ import re
 import struct
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.salida import dentro_de
 from asistente.trabajos import ErrorParaUsuario
 
@@ -19,7 +20,7 @@ def nombre_seguro(texto: str, maximo: int = 80) -> str:
     limpio = " ".join(_PROHIBIDOS.sub(" ", texto or "").split())
     limpio = limpio[:maximo].rstrip(" .")
     if not limpio:
-        return "Sin nombre"
+        return t("nombres.sin-nombre")
     if limpio.split(".")[0].upper() in _RESERVADOS:
         limpio += "_"
     return limpio
@@ -30,22 +31,16 @@ def validar_destinos(origenes: list[Path], proyecto: Path, copia: Path | None) -
     for origen in origenes:
         if dentro_de(proyecto, origen):
             raise ErrorParaUsuario(
-                "El proyecto no puede estar dentro de la carpeta del material: el original no se toca. "
-                "Elige otro sitio para el proyecto.", f"Proyecto: {proyecto}\nMaterial: {origen}")
+                t("nombres.proyecto-en-material"), t("nombres.detalle-proyecto-material", proyecto=proyecto, origen=origen))
         if dentro_de(origen, proyecto):
             raise ErrorParaUsuario(
-                "Esa carpeta ya está dentro del proyecto: no hace falta importarla.",
-                f"Carpeta: {origen}\nProyecto: {proyecto}")
+                t("nombres.material-en-proyecto"), t("nombres.detalle-material-proyecto", proyecto=proyecto, origen=origen))
         if copia is not None and (dentro_de(copia, origen) or dentro_de(origen, copia)):
             raise ErrorParaUsuario(
-                "La copia de seguridad no puede estar dentro de la carpeta del material ni al revés. "
-                "Elige otra carpeta para la copia de seguridad, mejor en otro disco.",
-                f"Copia: {copia}\nMaterial: {origen}")
+                t("nombres.copia-en-material"), t("nombres.detalle-copia-material", copia=copia, origen=origen))
     if copia is not None and (dentro_de(copia, proyecto) or dentro_de(proyecto, copia)):
         raise ErrorParaUsuario(
-            "La copia de seguridad no puede estar dentro del proyecto ni el proyecto dentro de ella. "
-            "Elige otra carpeta para la copia de seguridad, mejor en otro disco.",
-            f"Copia: {copia}\nProyecto: {proyecto}")
+            t("nombres.copia-en-proyecto"), t("nombres.detalle-copia-proyecto", copia=copia, proyecto=proyecto))
 
 
 _IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS = 0x00560000

@@ -7,6 +7,7 @@ _Última actualización: 2026-12-13 (app bilingüe 1.1.0, preparada en local)._
 - «Acerca de» permite elegir idioma con el teclado. La app recuerda la elección. La primera vez usa el idioma de Windows, con inglés como alternativa si no está disponible.
 - Los proyectos nuevos usan el idioma elegido para sus carpetas. Los anteriores se abren con sus nombres originales. Los partes y las hojas de visionado se leen en ambos idiomas.
 - Interfaz, mensajes, informes, XML, plantillas de serie, transcripciones e instalador disponibles en los dos idiomas. [Guía en español](Guia-de-instalacion.md) y [guía en inglés](Installation-guide.md).
+- La revisión independiente comprobó la compatibilidad con plantillas previas y detectó problemas de lectura en rutas de red y tras cierres bruscos. Se corrigieron con pruebas de regresión. Las rutas de red se simulan en las pruebas.
 - Para regenerar el instalador con las herramientas guardadas, ejecuta `scripts\build.ps1 -SinInternet`. La publicación de la 1.1.0 queda pendiente de la revisión del autor.
 
 ## Publicación en GitHub (2026-12-13)

@@ -3,7 +3,7 @@
 La app no usa ninguna IA: solo lee una tabla (CSV o Excel) con el formato de `COLUMNAS`. Acepta
 cabeceras parecidas, «;» o «,», BOM, y «lo mismo que arriba» si la IA no lo resolvió.
 """
-from asistente.idiomas import t
+from asistente.idiomas import idiomas_disponibles, t, t_en
 
 import csv
 import io
@@ -75,7 +75,8 @@ def _columna_de(cabecera: str) -> str | None:
     limpio = _plano(cabecera)
     limpio = re.sub(r"^(?:n|no|num|numero)\s+|\s+(?:n|no|num)$", "", limpio)    # «Nº clip», «Plano n.º»
     for columna, nombres in _SINONIMOS.items():
-        if limpio in nombres:
+        if limpio in nombres or any(limpio == _plano(t_en(idioma, f"parte.columna.{columna}"))
+                                    for idioma in idiomas_disponibles()):
             return columna
     return None
 
@@ -90,6 +91,12 @@ def normalizar_valoracion(texto) -> str:
         return "mala"
     if t in _DUDOSA or _plano(t) in _DUDOSA:
         return "dudosa"
+    limpio = _plano(t)
+    if limpio:
+        for idioma in idiomas_disponibles():
+            for nota in ("buena", "mala", "dudosa"):
+                if limpio == _plano(t_en(idioma, f"web.partes.{nota}")):
+                    return nota
     return ""
 
 

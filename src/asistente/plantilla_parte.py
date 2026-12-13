@@ -8,7 +8,7 @@ import csv
 import io
 from pathlib import Path
 
-from asistente.idiomas import idioma_actual, t, t_en
+from asistente.idiomas import t, t_en
 from asistente.notas import texto_nota
 from asistente.parte import COLUMNAS
 from asistente.salida import guardar_seguro
@@ -21,12 +21,8 @@ EJEMPLO = [
      "La toma puede ser 1 o 7"],
 ]
 
-COLUMNAS_EN = ["day", "date", "scene", "shot", "take", "camera", "clip", "sound", "timecode",
-               "rating", "image", "audio", "notes", "uncertain"]
-
-
 def _columnas() -> list[str]:
-    return COLUMNAS_EN if idioma_actual() == "en" else COLUMNAS
+    return [t(f"parte.columna.{columna}") for columna in COLUMNAS]
 
 
 def prompt() -> str:
@@ -37,11 +33,9 @@ PROMPT = t_en("es", "plantilla_parte.prompt", columnas=";".join(COLUMNAS))
 
 
 def _filas() -> list[list[str]]:
-    if idioma_actual() == "es":
-        return [COLUMNAS] + EJEMPLO
     filas = [fila.copy() for fila in EJEMPLO]
     for fila in filas:
-        fila[1] = "2026-04-22"
+        fila[1] = t("plantilla_parte.ejemplo-fecha")
         fila[9:12] = [texto_nota(nota) for nota in fila[9:12]]
     filas[0][12] = t("plantilla_parte.ejemplo-ruido")
     filas[2][12] = t("plantilla_parte.ejemplo-frase")

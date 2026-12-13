@@ -4,11 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ayudas import Ctx
-from asistente import acerca, cancion, comprobar, idiomas, servidor, sonda
+from asistente import acerca, cancion, comprobar, idiomas, servidor, sonda, tarjetas
 from asistente.analisis import Evento, texto_evento
 from asistente.copia import FalloCopia, copiar_verificado
 from asistente.importar import _importar
+from asistente.nombres import validar_destinos
 from asistente.pasos import beats
+from asistente.procesos import FfmpegFallido, ejecutar_ffmpeg
 from asistente.trabajos import ErrorParaUsuario, GestorTrabajos
 from test_trabajos import esperar
 
@@ -64,3 +66,22 @@ def test_plan_de_sonido(tmp_path, monkeypatch):
 def test_error_de_sonda(tmp_path):
     with pytest.raises(sonda.SondaFallida, match="Could not run ffprobe"):
         sonda.sondear(tmp_path / "clip", tmp_path / "no-existe.exe")
+
+
+def test_archivo_del_sistema_omitido_en_ingles(tmp_path):
+    tarjeta = tmp_path / "card"
+    tarjeta.mkdir()
+    (tarjeta / "Thumbs.db").touch()
+    ctx = Ctx()
+    assert tarjetas.clasificar(ctx, tarjeta) == []
+    assert any("System files skipped (1)" in texto for texto in ctx.incidencias)
+
+
+def test_destino_dentro_del_original_da_aviso_en_ingles(tmp_path):
+    with pytest.raises(ErrorParaUsuario, match="The project cannot be inside the media folder"):
+        validar_destinos([tmp_path], tmp_path / "subfolder", None)
+
+
+def test_error_ffmpeg_en_ingles(tmp_path):
+    with pytest.raises(FfmpegFallido, match="Could not run ffmpeg"):
+        ejecutar_ffmpeg(None, [str(tmp_path / "no-existe.exe")], 1)

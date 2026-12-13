@@ -10,6 +10,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path, PurePath
+from asistente.idiomas import t
 
 from asistente.inventario import listar_archivos, tipo_de
 
@@ -105,7 +106,7 @@ def clasificar(ctx, origen: Path) -> list[Entrada]:
         try:
             datos = entrada.stat()
         except OSError as error:
-            ctx.incidencia(f"No he podido leer «{ruta}»: {error.strerror or error}")
+            ctx.incidencia(t("inventario.no-lee-archivo", path=ruta, valor=error.strerror or error))
             continue
         raiz = _raiz_de_tarjeta(partes)
         if raiz:
@@ -143,5 +144,5 @@ def clasificar(ctx, origen: Path) -> list[Entrada]:
     if basura:
         total = sum(basura.values())
         detalle = ", ".join(f"{n} ({c})" for n, c in basura.most_common())
-        ctx.incidencia(f"He dejado fuera {total} archivos del sistema que no son material: {detalle}.")
+        ctx.incidencia(t("tarjetas.sistema-omitido", total=total, detalle=detalle))
     return entradas
