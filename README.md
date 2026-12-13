@@ -63,7 +63,7 @@ Está pensada para proyectos pequeños: reels, videoclips, eventos, entrevistas 
 | Windows 10 u 11 de 64 bits | |
 | Unos 500 MB libres | más el sitio de la copia del material |
 | Tarjeta NVIDIA | **opcional**: con ella transcribe y convierte más rápido |
-| Internet | solo la primera vez que transcribas, para bajar el modelo de voz |
+| Internet | solo la primera vez que transcribas: baja el modelo de voz (unos GB, una sola vez) |
 
 La [guía de instalación](docs/Guia-de-instalacion.md) lo explica paso a paso, con tu primer proyecto.
 
@@ -84,6 +84,8 @@ Todo vale: un fallo, una pantalla que no se entiende, una función que te falta 
 
 Python 3.12 con una interfaz HTML/CSS en una ventana WebView2 (pywebview) y un servidor local (FastAPI). ffmpeg y ffprobe van como programas aparte. Whisper (faster-whisper) se ejecuta en local.
 
+Necesitas también ffmpeg y ffprobe: en el PATH, o en `tools/` con `scripts\preparar_herramientas.py`.
+
 ```powershell
 uv venv --python 3.12
 uv pip install -e ".[dev]"
@@ -97,5 +99,5 @@ uv pip install -e ".[dev]"
 
 ## Licencia
 
-[GPL-3.0](LICENSE). Puedes usarla, estudiarla, cambiarla y compartirla, siempre que lo que compartas siga siendo libre.
+[GPL-3.0 o posterior](LICENSE). Puedes usarla, estudiarla, cambiarla y compartirla, siempre que lo que compartas siga siendo libre.
 ffmpeg va aparte, con su propia licencia GPL. Los avisos de todo lo que lleva el instalador están en [licencias/](licencias/).

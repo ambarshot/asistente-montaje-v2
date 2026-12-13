@@ -145,7 +145,10 @@ def cruzar(filas: list[Fila], fichas: list, sincronizados: dict | None = None) -
         c.avisos.append(Aviso(0, f"{c.ignoradas} filas son de clips que no están en este proyecto: no pasa nada si "
                                  "el parte tiene más jornadas."))
     vistos = {e.video.ruta for e in c.emparejadas}
-    fuera = [v.ruta.name for v in videos if v.ruta not in vistos] if c.emparejadas else []
+    sin_parte = [v for v in videos if v.ruta not in vistos] if c.emparejadas else []
+    repetidos = {v.ruta.name for v in sin_parte if sum(o.ruta.name == v.ruta.name for o in sin_parte) > 1}
+    # Si dos clips sin parte se llaman igual (dos tarjetas), se dice la cámara para distinguirlos.
+    fuera = [f"{v.ruta.name} (cámara {v.camara})" if v.ruta.name in repetidos else v.ruta.name for v in sin_parte]
     if 0 < len(fuera) <= 5:
         c.avisos += [Aviso(0, f"{nombre} no aparece en el parte.") for nombre in fuera]
     elif fuera:

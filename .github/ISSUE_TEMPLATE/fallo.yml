@@ -37,6 +37,10 @@ body:
     validations:
       required: true
   - type: input
+    id: otra-version
+    attributes:
+      label: Si es otra versión, ¿cuál?
+  - type: input
     id: equipo
     attributes:
       label: Tu equipo

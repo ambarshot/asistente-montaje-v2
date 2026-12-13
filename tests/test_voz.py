@@ -42,16 +42,16 @@ def _frase(texto, inicio=0.0):
 
 
 def test_injertar_solo_el_termino():
-    vieja = _frase("Hoy viene Agustim a la grabación.")
+    vieja = _frase("Hoy viene Agusttin a la grabación.")
     nueva = _frase("Hoy viene Agustín a grabación.")
     frase, cambios = voz.injertar(vieja, nueva, ["Agustín"])
     assert frase.texto == "Hoy viene Agustín a la grabación."   # lo demás no cambia («la» se queda)
-    assert [(c.original, c.nuevo) for c in cambios] == [("Agustim", "Agustín")]
+    assert [(c.original, c.nuevo) for c in cambios] == [("Agusttin", "Agustín")]
     assert voz.injertar(_frase("en la boca"), _frase("en la Castellarri"), ["Castellarri"]) is None
 
 
 def test_puede_tener():
-    assert voz.puede_tener("Hoy viene Agustim", ["Agustín"])
+    assert voz.puede_tener("Hoy viene Agusttin", ["Agustín"])
     assert not voz.puede_tener("Hoy viene Agustín", ["Agustín"])
     assert not voz.puede_tener("Hoy viene Ana", ["Ane"])   # términos cortos: no
 

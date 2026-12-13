@@ -40,7 +40,7 @@ El éxito se mide por las opiniones útiles que lleguen, no por las estrellas.
 - Enfoque A y licencia GPL-3.0 (decididos por el usuario).
 - **Auditoría** (mi decisión): la hace un revisor independiente con contexto limpio. Busca
   claves y tokens, rutas de usuario (`C:\Users\...`), correos, nombres de clientes o proyectos
-  reales (p. ej. «Faro» en docs y tests), material o binarios grandes, y archivos de
+  reales (p. ej. el nombre del corto de prueba en docs y tests), material o binarios grandes, y archivos de
   configuración local. Lo que encuentre en los archivos actuales se arregla. Lo que esté solo
   en el historial se valora con el usuario: o se reescribe el historial o se pasa a B.
 - **Archivos sin seguimiento** `AGENTS.md` y `.agents/` (mi decisión): se dejan fuera y se
@@ -65,7 +65,7 @@ El éxito se mide por las opiniones útiles que lleguen, no por las estrellas.
   «Idea o mejora». También `config.yml` con enlaces al formulario y a Debates, y
   `CONTRIBUTING.md` corto. El usuario crea el formulario de Google con las preguntas que se
   le dan y se enlaza.
-- **Release**: etiqueta `v1.0.1`, marcada como «pre-release», con el instalador y notas
+- **Release**: etiqueta `v1.0.1`, Release normal con «beta» en el título (`/releases/latest` ignora las pre-releases), con el instalador y notas
   sacadas de ESTADO.md. Se crea con `gh` cuando el usuario lo apruebe.
 
 ## Lo que hace el usuario (con pasos exactos)

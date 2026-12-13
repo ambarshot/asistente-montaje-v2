@@ -31,8 +31,8 @@
 
 ### Tarea 1: Auditoría del código y del historial (revisor independiente)
 
-- [ ] **Paso 1:** Lanzar un subagente con contexto limpio y el modelo más capaz, solo lectura. Debe revisar `git ls-files` y `git log -p --all` buscando: claves y tokens, `.env`, rutas `C:\Users\...`/`<usuario>`, correos, nombres propios de personas, clientes o proyectos reales (p. ej. «Faro»), material de vídeo, audio o imagen ajeno, y blobs grandes. Devuelve una lista: archivo o commit, qué hay, gravedad (bloquea / conviene / da igual).
-- [ ] **Paso 2:** Pasar al usuario lo que sea suyo de decidir (p. ej. si «Faro» es un cliente real).
+- [ ] **Paso 1:** Lanzar un subagente con contexto limpio y el modelo más capaz, solo lectura. Debe revisar `git ls-files` y `git log -p --all` buscando: claves y tokens, `.env`, rutas `C:\Users\...`/`<usuario>`, correos, nombres propios de personas, clientes o proyectos reales (p. ej. el nombre del corto de prueba), material de vídeo, audio o imagen ajeno, y blobs grandes. Devuelve una lista: archivo o commit, qué hay, gravedad (bloquea / conviene / da igual).
+- [ ] **Paso 2:** Pasar al usuario lo que sea suyo de decidir (p. ej. si el nombre del corto de prueba es un cliente real).
 
 ### Tarea 2: Arreglos de la auditoría
 
@@ -82,4 +82,4 @@
 
 - [ ] **Paso 1:** Revisor independiente (contexto limpio, modelo más capaz) sobre todos los cambios y los archivos publicados. Lo que encuentre se arregla con su test (rojo → verde).
 - [ ] **Paso 2:** Actualizar `docs/ESTADO.md`, commit y push.
-- [ ] **Paso 3:** Dar al usuario los pasos exactos: banner en fal.ai, formulario, activar Debates, hacer público el repositorio y crear la Release 1.0.1 «pre-release» (con `gh` si lo aprueba).
+- [ ] **Paso 3:** Dar al usuario los pasos exactos: banner en fal.ai, formulario, activar Debates, hacer público el repositorio y crear la Release 1.0.1 normal con «beta» en el título (`/releases/latest` ignora las pre-releases) (con `gh` si lo aprueba).

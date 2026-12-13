@@ -93,3 +93,13 @@ def test_clip_repetido_en_dos_camaras_sin_camara_es_ambiguo():
     b = dataclasses.replace(a, ruta=Path("C:/corto/CamB/C0001.MP4"), camara="B")
     c = cruzar([fila(2, "C0001")], [a, b])
     assert not c.emparejadas and any("C0001" in x.texto and "cámara" in x.texto for x in c.avisos)
+
+
+def test_clips_fuera_del_parte_con_el_mismo_nombre_dicen_su_camara():
+    """Dos C0001.MP4 de cámaras distintas: dos avisos que se distinguen, no el mismo texto repetido."""
+    a = ficha("C0001.MP4", tc="10:00:00:00")
+    b = Ficha(**{**a.__dict__, "ruta": Path("C:/corto/B/C0001.MP4"), "camara": "Sony FX3 2"})
+    c = cruzar([fila(2, "C0341")], [VIDEOS[0], a, b])
+    textos = [x.texto for x in c.avisos if "no aparece en el parte" in x.texto]
+    assert textos == ["C0001.MP4 (cámara A) no aparece en el parte.",
+                      "C0001.MP4 (cámara Sony FX3 2) no aparece en el parte."]

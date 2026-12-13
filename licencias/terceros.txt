@@ -12,7 +12,7 @@ Paquetes Python:
   bottle 0.13.4 — MIT License
   cffi 2.1.1 — MIT-0
   click 8.5.1 — BSD-3-Clause
-  clr_loader 0.3.1 — ver el paquete
+  clr_loader 0.3.1 — MIT
   colorama 0.4.6 — BSD License
   ctranslate2 4.9.2 — MIT
   et_xmlfile 2.0.0 — MIT License
@@ -55,7 +55,10 @@ Programas aparte (no enlazados con la app):
   ffmpeg y ffprobe — GPL-3.0 (ver ffmpeg-AVISO.txt y GPL-3.0.txt)
 
 Bibliotecas de FFmpeg dentro de PyAV («av», lo usa faster-whisper para leer el audio):
-  van en la carpeta «av.libs» como DLL aparte, compiladas con licencia LGPL-2.1 o posterior.
+  van en la carpeta «av.libs» como DLL aparte, con licencia LGPL-2.1 o posterior; se reparten
+  con la LGPL versión 3 (textos en LGPL-3.0.txt y GPL-3.0.txt). Puedes cambiarlas por otras.
   Código fuente: https://ffmpeg.org/download.html y https://github.com/PyAV-Org/pyav-ffmpeg
+
+El texto de licencia de cada paquete está en la carpeta «paquetes».
 
 La ventana usa Microsoft Edge WebView2, que es parte de Windows y no va en el instalador.

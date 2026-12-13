@@ -1,32 +1,72 @@
-"""Lo que se publica en GitHub: licencia, plantillas válidas, portada sin enlaces rotos
+"""Lo que se publica en GitHub: licencia, plantillas válidas, enlaces que existen en el repositorio
 y ningún dato personal en los archivos con seguimiento."""
 
 import re
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote
 
 import yaml
 
 RAIZ = Path(__file__).resolve().parents[1]
 PLANTILLAS = RAIZ / ".github" / "ISSUE_TEMPLATE"
 
-# Texto que nunca debe publicarse. Se escribe partido para que este archivo no se delate a sí mismo.
-PROHIBIDO = ["amb" + "_8", "C:\\" + "Users\\", "C:/" + "Users/", "@" + "gmail.com",
-             "Plan" + " Y", "PLAN" + "Y", "DA" + "GA", "Joaqu" + "ín", "Montg" + "arri"]
-# Excepciones con su motivo: (archivo, texto)
+# Texto que nunca debe publicarse (expresiones partidas para que este archivo no se delate a sí mismo).
+PROHIBIDO = [
+    re.compile("amb" + "_8", re.I),
+    re.compile(r"[a-z]:[\\/]+" + "users" + r"[\\/]+", re.I),
+    re.compile("@" + r"gmail\.com", re.I),
+    re.compile(r"\bPlan" + r" Y\b"), re.compile("plan" + "y", re.I),
+    re.compile(r"\bDA" + r"GA\b"), re.compile("ubicate" + " lila", re.I),
+    re.compile(r"(?<!San[_ ])joaqu" + "[ií]n", re.I), re.compile("joa" + "kin", re.I), re.compile("montg" + "arr?i", re.I),
+]
+# Excepciones con su motivo: (archivo, patrón)
 PERMITIDO = {
-    ("tests/test_xmeml.py", "C:/" + "Users/"),  # ruta inventada de prueba («Ana María»)
+    ("tests/test_xmeml.py", PROHIBIDO[1].pattern),  # ruta inventada de prueba («Ana María»)
     # El diseño y el plan de la publicación nombran estos textos como lo que hay que buscar.
-    ("docs/superpowers/plans/2026-12-13-publicar-en-github.md", "C:\\" + "Users\\"),
-    ("docs/superpowers/plans/2026-12-13-publicar-en-github.md", "C:/" + "Users/"),
-    ("docs/superpowers/plans/2026-12-13-publicar-en-github.md", "@" + "gmail.com"),
-    ("docs/superpowers/specs/2026-12-13-publicar-en-github-design.md", "C:\\" + "Users\\"),
+    ("docs/superpowers/plans/2026-12-13-publicar-en-github.md", PROHIBIDO[1].pattern),
+    ("docs/superpowers/plans/2026-12-13-publicar-en-github.md", PROHIBIDO[2].pattern),
+    ("docs/superpowers/specs/2026-12-13-publicar-en-github-design.md", PROHIBIDO[1].pattern),
 }
 
 
-def _archivos_publicados() -> list[str]:
+def _publicados() -> list[str]:
     salida = subprocess.run(["git", "ls-files"], cwd=RAIZ, capture_output=True, text=True, check=True).stdout
     return [a for a in salida.splitlines() if a]
+
+
+def prohibido_en(texto: str) -> list[str]:
+    return [p.pattern for p in PROHIBIDO if p.search(texto)]
+
+
+def enlaces_rotos(texto: str, publicados: list[str]) -> list[str]:
+    """Destinos relativos que no existen en git tal cual (GitHub distingue mayúsculas)."""
+    existentes = set(publicados)
+    for archivo in publicados:
+        existentes.update(str(p) for p in PurePosixPath(archivo).parents if str(p) != ".")
+    destinos = [d.strip("<>") for d in re.findall(r"\]\(([^)]+)\)", texto)]
+    destinos += re.findall(r'(?:src|href)="([^"]+)"', texto)
+    rotos = []
+    for destino in destinos:
+        ruta = unquote(destino.split("#")[0]).rstrip("/")
+        if not ruta or destino.startswith(("http://", "https://", "mailto:", "../")):
+            continue
+        if ruta not in existentes:
+            rotos.append(destino)
+    return rotos
+
+
+def test_detecta_variantes_de_lo_prohibido():
+    assert prohibido_en(r'ruta = "c:\\users\\x\\video"') and prohibido_en("agustin") and prohibido_en("D:/faro/")
+    assert prohibido_en("Castellari") and not prohibido_en("el plan y la arquitectura")
+
+
+def test_enlaces_rotos_distingue_mayusculas_y_espacios():
+    publicados = ["docs/Guia-de-instalacion.md", "docs/imagenes/a b.gif", "LICENSE"]
+    assert enlaces_rotos("[g](docs/guia-de-instalacion.md)", publicados) == ["docs/guia-de-instalacion.md"]
+    assert enlaces_rotos('[g](docs/Guia-de-instalacion.md#paso) <img src="docs/imagenes/a%20b.gif"> [d](docs/)',
+                         publicados) == []
+    assert enlaces_rotos('<a href="NOEXISTE.md">x</a> [l](<docs/imagenes/a b.gif>)', publicados) == ["NOEXISTE.md"]
 
 
 def test_licencia_gpl3():
@@ -44,21 +84,22 @@ def test_plantillas_yaml_validas():
                 assert campo["id"] and campo["attributes"]["label"]
     config = yaml.safe_load((PLANTILLAS / "config.yml").read_text(encoding="utf-8"))
     assert config["blank_issues_enabled"] is False
-    assert all(e["url"].startswith("https://") for e in config["contact_links"])
+    assert all(e["url"].startswith("https://") and e["url"].isascii() for e in config["contact_links"])
 
 
-def test_enlaces_locales_del_readme_existen():
-    texto = (RAIZ / "README.md").read_text(encoding="utf-8")
-    destinos = re.findall(r"\]\(([^)\s]+)\)", texto) + re.findall(r'src="([^"]+)"', texto)
-    locales = [d.split("#")[0] for d in destinos if not d.startswith(("http", "#", "mailto:"))]
-    assert locales, "la portada debería enlazar imágenes y documentos del repositorio"
-    for destino in locales:
-        assert (RAIZ / destino).exists(), destino
+def test_enlaces_de_la_portada_y_la_guia_existen():
+    publicados = _publicados()
+    for documento in ("README.md", "CONTRIBUTING.md"):
+        texto = (RAIZ / documento).read_text(encoding="utf-8")
+        assert re.search(r"\]\((?!http)", texto), documento
+        assert enlaces_rotos(texto, publicados) == [], documento
 
 
 def test_sin_datos_personales():
     encontrados = []
-    for archivo in _archivos_publicados():
+    for archivo in _publicados():
+        if archivo == "tests/test_publicacion.py":  # sus ejemplos inventados de lo que hay que detectar
+            continue
         ruta = RAIZ / archivo
         if ruta.suffix.lower() in {".ico", ".jpg", ".png", ".gif", ".pdf"} or not ruta.is_file():
             continue
@@ -66,7 +107,5 @@ def test_sin_datos_personales():
             texto = ruta.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        for p in PROHIBIDO:
-            if p in texto and (archivo, p) not in PERMITIDO:
-                encontrados.append(f"{archivo}: {p}")
+        encontrados += [f"{archivo}: {p}" for p in prohibido_en(texto) if (archivo, p) not in PERMITIDO]
     assert not encontrados, encontrados
