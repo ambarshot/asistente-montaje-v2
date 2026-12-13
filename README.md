@@ -6,7 +6,7 @@
 
 Para Windows · Gratis y de código abierto · Todo en tu ordenador, sin subir nada
 
-*A free, offline assistant for video editors on Windows. The app is in Spanish for now: **English and more languages are coming soon.** Feedback in English is welcome.*
+*A free, offline assistant for video editors on Windows. Version 1.1 and later support English and Spanish. Open About to change the language. Feedback in English is welcome.* [Installation guide](docs/Installation-guide.md)
 
 [**⬇ Descargar la beta**](https://github.com/ambarshot/asistente-montaje-v2/releases/latest) · [Cómo instalarla](docs/Guia-de-instalacion.md) · [Dar mi opinión](#cómo-dar-tu-opinión)
 
@@ -17,7 +17,7 @@ Para Windows · Gratis y de código abierto · Todo en tu ordenador, sin subir n
 > [!NOTE]
 > **Esto es una beta y busco gente que la pruebe.** Si montas vídeo, úsala en un proyecto de verdad y cuéntame qué falla, qué sobra y qué echas en falta. [Aquí está cómo](#cómo-dar-tu-opinión).
 >
-> Por ahora la app está solo en español. **Pronto estará en inglés y en más idiomas.**
+> Desde la versión 1.1 puedes elegir español o inglés en «Acerca de».
 
 ## Qué hace
 

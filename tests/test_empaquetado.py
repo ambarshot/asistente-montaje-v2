@@ -3,6 +3,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 RAIZ = Path(__file__).resolve().parent.parent
 
 
@@ -31,10 +33,10 @@ def test_una_sola_instalacion_que_se_actualiza():
     assert "ChangesAssociations=yes" in iss                               # refresca los iconos de Windows
 
 
-def test_version_101():
+def test_version_110():
     from asistente import __version__
-    assert __version__ == "1.0.1"
-    assert 'version = "1.0.1"' in (RAIZ / "pyproject.toml").read_text(encoding="utf-8")
+    assert __version__ == "1.1.0"
+    assert 'version = "1.1.0"' in (RAIZ / "pyproject.toml").read_text(encoding="utf-8")
 
 
 def test_desinstalar_otra_solo_si_es_la_nuestra_y_nunca_en_silencio():
@@ -42,3 +44,25 @@ def test_desinstalar_otra_solo_si_es_la_nuestra_y_nunca_en_silencio():
     si en su carpeta está nuestro .exe."""
     iss = (RAIZ / "empaquetado" / "instalador.iss").read_text(encoding="utf-8-sig")
     assert "MB_YESNO, IDNO) = IDYES" in iss and "FileExists(AddBackslash(Carpeta) + '{#AppExe}')" in iss
+
+
+def test_instalador_y_guia_en_ingles():
+    iss = (RAIZ / "empaquetado" / "instalador.iss").read_text(encoding="utf-8-sig")
+    assert 'Name: "en"; MessagesFile: "compiler:Default.isl"' in iss
+    for mensaje in ("AccesoEscritorio", "AbrirApp", "OtraInstalacion", "FaltaWebView", "Desinstalada"):
+        assert f"en.{mensaje}=" in iss and f"es.{mensaje}=" in iss
+    guia = RAIZ / "docs" / "Installation-guide.md"
+    assert "Apply language" in guia.read_text(encoding="utf-8")
+    readme = (RAIZ / "README.md").read_text(encoding="utf-8")
+    assert "docs/Installation-guide.md" in readme and "coming soon" not in readme.lower()
+
+
+def test_build_sin_internet_no_descarga_si_falta_cache(tmp_path, monkeypatch):
+    from scripts import preparar_herramientas as herramientas
+
+    def red_prohibida(*args, **kwargs):
+        pytest.fail("La build sin internet intentó abrir una URL.")
+
+    monkeypatch.setattr(herramientas.urllib.request, "urlopen", red_prohibida)
+    with pytest.raises(OSError, match="caché"):
+        herramientas.descargar("https://example.invalid", tmp_path / "ausente.zip", "0" * 64, sin_internet=True)

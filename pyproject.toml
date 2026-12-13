@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "asistente-montaje"
-version = "1.0.1"
+version = "1.1.0"
 description = "Asistente de montaje: prepara el material de rodaje para el editor de vídeo"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12,<3.13"

@@ -27,6 +27,8 @@ Todo pasa en tu ordenador: no sube nada a internet.
    año), no porque tenga nada malo.
 3. Sigue los pasos. No pide permisos de administrador: se instala solo para tu usuario.
 4. Al terminar, marca «Abrir Asistente de montaje».
+5. Para cambiar el idioma de la app, abre «Acerca de», elige «Español» o «English» y pulsa
+   «Aplicar idioma». Los proyectos mantienen los nombres de carpeta con los que nacieron.
 
 Para actualizar: instala la versión nueva encima, sin desinstalar antes. Sustituye a la anterior
 (en «Aplicaciones instaladas» queda una sola, con su número de versión). Si encuentra una

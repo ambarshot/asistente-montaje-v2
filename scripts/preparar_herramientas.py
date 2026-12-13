@@ -9,6 +9,7 @@ Inno Setup portátil. Todo queda dentro del proyecto:
 Uso: .venv\\Scripts\\python scripts\\preparar_herramientas.py
 """
 
+import argparse
 import hashlib
 import json
 import shutil
@@ -37,10 +38,12 @@ def sha256_de(ruta: Path) -> str:
     return h.hexdigest()
 
 
-def descargar(url: str, destino: Path, sha256: str) -> Path:
+def descargar(url: str, destino: Path, sha256: str, *, sin_internet: bool = False) -> Path:
     """Descarga a `destino` si no está ya con la huella correcta. Si no coincide, para."""
     if destino.is_file() and sha256_de(destino) == sha256:
         return destino
+    if sin_internet:
+        raise OSError(f"{destino.name}: falta una copia válida en la caché local.")
     destino.parent.mkdir(parents=True, exist_ok=True)
     parte = destino.with_name(destino.name + ".parte")
     print(f"Descargando {url}")
@@ -87,14 +90,14 @@ def extraer_inno(nupkg: Path, destino: Path) -> Path:
     return iscc
 
 
-def main() -> int:
+def main(sin_internet: bool = False) -> int:
     datos = json.loads((RAIZ / "empaquetado" / "herramientas.json").read_text(encoding="utf-8"))
     try:
         archivos = {
-            clave: descargar(d["url"], DESCARGAS / d["archivo"], d["sha256"])
+            clave: descargar(d["url"], DESCARGAS / d["archivo"], d["sha256"], sin_internet=sin_internet)
             for clave, d in datos.items() if not clave.startswith("_")
         }
-    except HuellaIncorrecta as error:
+    except (HuellaIncorrecta, OSError) as error:
         print(f"PARO: una descarga no es la esperada ({error}). No se usa.")
         return 1
     extraer_ffmpeg(archivos["ffmpeg"], TOOLS, LICENCIAS)
@@ -104,4 +107,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    opciones = argparse.ArgumentParser(description=__doc__)
+    opciones.add_argument("--sin-internet", action="store_true", help="Usa solo archivos de la caché local.")
+    sys.exit(main(opciones.parse_args().sin_internet))

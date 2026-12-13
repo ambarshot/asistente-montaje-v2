@@ -2,7 +2,7 @@
 ; Uso: scripts\build.ps1 (compila con .herramientas\innosetup\ISCC.exe)
 
 #ifndef AppVersion
-  #define AppVersion "0.4.0"
+  #define AppVersion "1.1.0"
 #endif
 #define AppName "Asistente de montaje"
 #define AppExe "AsistenteMontaje.exe"
@@ -36,9 +36,34 @@ CloseApplications=yes
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+es.AccesoEscritorio=Crear un acceso directo en el escritorio
+en.AccesoEscritorio=Create a desktop shortcut
+es.AbrirApp=Abrir Asistente de montaje
+en.AbrirApp=Open Editing Assistant
+es.Licencias=licencias
+en.Licencias=licenses
+es.OtraInstalacion=Hay otra instalación del programa:
+en.OtraInstalacion=Another installation was found:
+es.QuitarOtra=¿La desinstalo antes de seguir? Así solo te queda la versión nueva.
+en.QuitarOtra=Uninstall it before continuing?
+es.ConservarProyectos=Tus proyectos y tu material no se tocan.
+en.ConservarProyectos=Your projects and media will be kept.
+es.NoDesinstalada=No he podido desinstalar «%1». Quítala luego desde Configuración > Aplicaciones > Aplicaciones instaladas.
+en.NoDesinstalada=Could not uninstall “%1”. You can remove it later in Settings > Apps > Installed apps.
+es.FaltaWebView=La app necesita Microsoft Edge WebView2 y no lo encuentro en este equipo.
+en.FaltaWebView=Editing Assistant needs Microsoft Edge WebView2, which was not found on this computer.
+es.DescargarWebView=¿Abro la página de Microsoft para descargarlo? Instálalo y luego abre la app.
+en.DescargarWebView=Open Microsoft's download page? Install WebView2 and then open the app.
+es.Desinstalada=La app se ha desinstalado. Tus ajustes y el registro se conservan en
+en.Desinstalada=The app was uninstalled. Your settings and log are kept in
+es.ConservarDatos=por si la vuelves a instalar. Puedes borrar esa carpeta si no la necesitas.
+en.ConservarDatos=in case you reinstall the app. You can delete that folder if you no longer need it.
 
 [Tasks]
-Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; Flags: unchecked
+Name: "escritorio"; Description: "{cm:AccesoEscritorio}"; Flags: unchecked
 
 [InstallDelete]
 ; Al actualizar, borrar las bibliotecas de la versión anterior para que no se mezclen.
@@ -49,11 +74,11 @@ Source: "..\dist\AsistenteMontaje\*"; DestDir: "{app}"; Flags: recursesubdirs cr
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "Ambarshot.AsistenteMontaje.2"
-Name: "{autoprograms}\{#AppName} - licencias"; Filename: "{app}\licencias"
+Name: "{autoprograms}\{#AppName} - {cm:Licencias}"; Filename: "{app}\licencias"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: escritorio; AppUserModelID: "Ambarshot.AsistenteMontaje.2"
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "Abrir {#AppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "{cm:AbrirApp}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
@@ -109,16 +134,15 @@ begin
     if not FileExists(AddBackslash(Carpeta) + '{#AppExe}') then
       continue;
     Log('Otra instalación (' + NombreRaiz + '): ' + Nombre + ' ' + Version + ' en ' + Carpeta);
-    if SuppressibleMsgBox('Hay otra instalación del programa:' + #13#10#13#10 + Nombre + ' ' + Version + #13#10 +
-        Carpeta + #13#10#13#10 + '¿La desinstalo antes de seguir? Así solo te queda la versión nueva.' + #13#10 +
-        'Tus proyectos y tu material no se tocan.', mbConfirmation, MB_YESNO, IDNO) = IDYES then
+    if SuppressibleMsgBox(CustomMessage('OtraInstalacion') + #13#10#13#10 + Nombre + ' ' + Version + #13#10 +
+        Carpeta + #13#10#13#10 + CustomMessage('QuitarOtra') + #13#10 + CustomMessage('ConservarProyectos'),
+        mbConfirmation, MB_YESNO, IDNO) = IDYES then
     begin
       Partir(Quitar, Programa, Parametros);
       if Pos('unins', Lowercase(ExtractFileName(Programa))) = 1 then
         Parametros := '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART';
       if not Exec(Programa, Parametros, '', SW_SHOW, ewWaitUntilTerminated, Codigo) or (Codigo <> 0) then
-        SuppressibleMsgBox('No he podido desinstalar «' + Nombre + '». Quítala luego desde Configuración > ' +
-          'Aplicaciones > Aplicaciones instaladas.', mbInformation, MB_OK, IDOK);
+        SuppressibleMsgBox(FmtMessage(CustomMessage('NoDesinstalada'), [Nombre]), mbInformation, MB_OK, IDOK);
     end;
   end;
 end;
@@ -154,8 +178,7 @@ var
 begin
   if (CurStep = ssPostInstall) and not WebView2Instalado then
   begin
-    if SuppressibleMsgBox('La app necesita Microsoft Edge WebView2 y no lo encuentro en este equipo.' + #13#10#13#10 +
-        '¿Abro la página de Microsoft para descargarlo? Instálalo y luego abre la app.',
+    if SuppressibleMsgBox(CustomMessage('FaltaWebView') + #13#10#13#10 + CustomMessage('DescargarWebView'),
         mbConfirmation, MB_YESNO, IDNO) = IDYES then
       ShellExec('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOWNORMAL, ewNoWait, Codigo);
   end;
@@ -164,7 +187,7 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
-    SuppressibleMsgBox('La app se ha desinstalado. Tus ajustes y el registro se conservan en' + #13#10 +
-      ExpandConstant('{userappdata}\AsistenteMontajeV2') + #13#10 + 'por si la vuelves a instalar. Puedes borrar esa carpeta si no la necesitas.',
+    SuppressibleMsgBox(CustomMessage('Desinstalada') + #13#10 +
+      ExpandConstant('{userappdata}\AsistenteMontajeV2') + #13#10 + CustomMessage('ConservarDatos'),
       mbInformation, MB_OK, IDOK);
 end;

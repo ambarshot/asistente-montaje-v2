@@ -3,6 +3,8 @@
 # Resultado: dist\instalador\AsistenteMontaje-<versión>-instalador.exe
 #            dist\instalador\codigo-fuente-ffmpeg\ (obligatorio repartirlo con la GPL)
 
+param([switch]$SinInternet)
+
 $ErrorActionPreference = "Stop"
 $Raiz = Split-Path -Parent $PSScriptRoot
 Set-Location $Raiz
@@ -17,11 +19,15 @@ function Paso($texto) { Write-Host ""; Write-Host "== $texto" }
 function Comprobar($codigo, $texto) { if ($codigo -ne 0) { throw "Ha fallado: $texto (código $codigo)" } }
 
 Paso "1/7 Tests"
-& $Python -m pytest -q -p no:cacheprovider
+& $Python -m pytest -q
 Comprobar $LASTEXITCODE "los tests"
 
 Paso "2/7 Herramientas (ffmpeg GPL, Inno Setup)"
-& $Python scripts\preparar_herramientas.py
+if ($SinInternet) {
+    & $Python scripts\preparar_herramientas.py --sin-internet
+} else {
+    & $Python scripts\preparar_herramientas.py
+}
 Comprobar $LASTEXITCODE "preparar herramientas"
 
 Paso "3/7 Avisos de licencia"
@@ -39,7 +45,7 @@ Paso "5/7 Comprobación de la app empaquetada (sin ventana)"
 $Informe = Join-Path $Raiz "build\comprobacion.json"
 Remove-Item $Informe -ErrorAction SilentlyContinue
 $env:ASISTENTE_DATOS = Join-Path $Raiz "build\datos-comprobacion"
-$p = Start-Process -FilePath (Join-Path $App "AsistenteMontaje.exe") -ArgumentList "--comprobar", "`"$Informe`"" -Wait -PassThru
+$p = Start-Process -FilePath (Join-Path $App "AsistenteMontaje.exe") -ArgumentList "--comprobar", "`"$Informe`"" -Wait -PassThru -WindowStyle Hidden
 Remove-Item Env:\ASISTENTE_DATOS
 Get-Content $Informe -Encoding UTF8
 Comprobar $p.ExitCode "la comprobación del .exe"
@@ -73,6 +79,7 @@ foreach ($b in $lista.bibliotecas) {
 }
 Copy-Item -Force empaquetado\fuentes-gpl.json (Join-Path $Bibliotecas "lista.json")
 Copy-Item -Force docs\Guia-de-instalacion.md (Join-Path $Raiz "dist\instalador\Cómo instalar y usar.txt")
+Copy-Item -Force docs\Installation-guide.md (Join-Path $Raiz "dist\instalador\Installation guide.txt")
 
 $Instalador = Join-Path $Raiz "dist\instalador\AsistenteMontaje-$Version-instalador.exe"
 $mb = [math]::Round((Get-Item $Instalador).Length / 1MB, 1)

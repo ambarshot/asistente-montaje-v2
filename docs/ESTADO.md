@@ -1,6 +1,13 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-13 (publicado: repositorio público, Release v1.0.1 beta.)_
+_Última actualización: 2026-12-13 (app bilingüe 1.1.0, preparada en local)._
+
+## App en español e inglés (1.1.0)
+
+- «Acerca de» permite elegir idioma con el teclado. La app recuerda la elección. La primera vez usa el idioma de Windows, con inglés como alternativa si no está disponible.
+- Los proyectos nuevos usan el idioma elegido para sus carpetas. Los anteriores se abren con sus nombres originales. Los partes y las hojas de visionado se leen en ambos idiomas.
+- Interfaz, mensajes, informes, XML, plantillas de serie, transcripciones e instalador disponibles en los dos idiomas. [Guía en español](Guia-de-instalacion.md) y [guía en inglés](Installation-guide.md).
+- Para regenerar el instalador con las herramientas guardadas, ejecuta `scripts\build.ps1 -SinInternet`. La publicación de la 1.1.0 queda pendiente de la revisión del autor.
 
 ## Publicación en GitHub (2026-12-13)
 Hecho: licencia GPL-3.0, README con 4 animaciones (`tests/grabar_demos.py` las vuelve a grabar),
@@ -15,7 +22,6 @@ historial antiguo en `C:\dev\asistente-montaje-v2-respaldo-antes-de-publicar.bun
 2. ~~Formulario de opiniones~~: hecho (Google Forms, enlazado en README y `config.yml`).
 3. ~~Debates y etiquetas~~: hecho.
 4. ~~Público y Release v1.0.1~~: hecho (2026-12-13).
-6. App en inglés: plan para Codex en `docs/superpowers/plans/2026-12-13-app-en-ingles.md` (después de las primeras opiniones).
 5. Borrar `C:\Rodajes` (rodaje inventado de las animaciones).
 
 ## 1.0.1 — arreglos tras probar la 1.0.0 con Faro (2026-12-09)
