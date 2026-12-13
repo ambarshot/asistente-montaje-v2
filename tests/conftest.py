@@ -10,6 +10,13 @@ def datos_temporales(tmp_path, monkeypatch):
     return carpeta
 
 
+@pytest.fixture(autouse=True)
+def idioma_de_prueba(monkeypatch):
+    from asistente import idiomas
+
+    monkeypatch.setattr(idiomas, "_idioma_sistema", lambda: "es-ES")
+
+
 class _VozDePrueba:
     """Motor de voz falso para todas las pruebas: nunca se descarga ni se carga Whisper de verdad."""
 
