@@ -58,9 +58,9 @@ def enlaces_rotos(texto: str, publicados: list[str]) -> list[str]:
 
 
 def test_detecta_variantes_de_lo_prohibido():
-    assert prohibido_en(r'ruta = "c:\\users\\x\\video"') and prohibido_en("agustin") and prohibido_en("D:/faro/")
-    assert prohibido_en("Castellari") and not prohibido_en("el plan y la arquitectura")
-    assert prohibido_en("decisión de ANDRES") and prohibido_en("el autor")
+    assert prohibido_en(r'ruta = "c:\\users\\x\\video"') and prohibido_en("JOA" + "QUIN") and prohibido_en("D:/Pla" + "nY/")
+    assert prohibido_en("Montg" + "ari") and not prohibido_en("el plan y la arquitectura")
+    assert prohibido_en("decisión de AND" + "RES") and prohibido_en("Andr" + "és")
 
 
 def test_enlaces_rotos_distingue_mayusculas_y_espacios():
