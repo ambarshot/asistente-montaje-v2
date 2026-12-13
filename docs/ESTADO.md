@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-13 (publicación en GitHub preparada: falta que el autor haga los pasos manuales de abajo)_
+_Última actualización: 2026-12-13 (publicado: repositorio público, Release v1.0.1 beta. Falta el formulario de opiniones)_
 
 ## Publicación en GitHub (2026-12-13)
 Hecho: licencia GPL-3.0, README con 4 animaciones (`tests/grabar_demos.py` las vuelve a grabar),
@@ -13,8 +13,9 @@ historial antiguo en `C:\dev\asistente-montaje-v2-respaldo-antes-de-publicar.bun
 **Pendiente (manual, del autor):**
 1. ~~Portada~~: hecha (`docs/imagenes/portada.jpg`, fondo de Krea 3 + logo y título; el original de 5 MB `banner.png` no se sube).
 2. Formulario de opiniones (`docs/publicacion-formulario.md`): pasar el enlace para README y `config.yml`.
-3. Activar Debates (Discussions) y crear las etiquetas «fallo» e «idea».
-4. Hacer público el repositorio y crear la Release v1.0.1 (normal, «beta» en el título) con el instalador.
+3. ~~Debates y etiquetas~~: hecho.
+4. ~~Público y Release v1.0.1~~: hecho (2026-12-13).
+6. App en inglés: plan para Codex en `docs/superpowers/plans/2026-12-13-app-en-ingles.md` (después de las primeras opiniones).
 5. Borrar `C:\Rodajes` (rodaje inventado de las animaciones).
 
 ## 1.0.1 — arreglos tras probar la 1.0.0 con Faro (2026-12-09)
