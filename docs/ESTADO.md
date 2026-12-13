@@ -9,7 +9,8 @@ _Última actualización: 2026-12-13 (Mise 1.1.0: nuevo nombre y app en español 
 - **No cambian** (para no perder nada al actualizar): la carpeta de datos `%APPDATA%\AsistenteMontajeV2`,
   el AppId del instalador y el AppUserModelID `Ambarshot.AsistenteMontaje.2`. Al actualizar desde la 1.0,
   el instalador quita el `AsistenteMontaje.exe` viejo y sus accesos directos.
-- Sin probar a mano: actualizar encima de una 1.0.1 instalada (accesos directos viejos fuera, uno nuevo «Mise»).
+- **Probado por el autor (2026-12-14):** instalada encima de la 1.0.1. Solo queda «Mise» en Inicio, escritorio
+  y Aplicaciones; los proyectos antiguos se abren igual; el cambio de idioma funciona.
 - Las animaciones del README son de la 1.0 (cabecera con el nombre antiguo): regrabarlas con
   `tests/grabar_demos.py` cuando haga falta.
 
