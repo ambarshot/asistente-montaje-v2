@@ -9,20 +9,27 @@ Uso: .venv\\Scripts\\python scripts\\licencias.py
 import json
 import re
 import sys
+import tomllib
 from importlib import metadata
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 LICENCIAS = RAIZ / "licencias"
-RAICES = ["fastapi", "uvicorn", "pywebview"]
+
+
+def raices_del_proyecto() -> list[str]:
+    """Las dependencias de pyproject.toml: lo mismo que se instala y se empaqueta."""
+    datos = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+    return [_nombre(r) for r in datos["project"]["dependencies"]]
 
 
 def _nombre(requisito: str) -> str:
     return re.split(r"[\s;<>=!~\[(]", requisito, maxsplit=1)[0].lower().replace("_", "-")
 
 
-def paquetes_incluidos(raices: list[str] = RAICES) -> list[metadata.Distribution]:
+def paquetes_incluidos(raices: list[str] | None = None) -> list[metadata.Distribution]:
     """Las dependencias de ejecución (sin extras opcionales), recorridas en profundidad."""
+    raices = raices_del_proyecto() if raices is None else raices
     vistos: dict[str, metadata.Distribution] = {}
     pendientes = list(raices)
     while pendientes:
@@ -71,6 +78,10 @@ def texto_terceros() -> str:
         "",
         "Programas aparte (no enlazados con la app):",
         "  ffmpeg y ffprobe — GPL-3.0 (ver ffmpeg-AVISO.txt y GPL-3.0.txt)",
+        "",
+        "Bibliotecas de FFmpeg dentro de PyAV («av», lo usa faster-whisper para leer el audio):",
+        "  van en la carpeta «av.libs» como DLL aparte, compiladas con licencia LGPL-2.1 o posterior.",
+        "  Código fuente: https://ffmpeg.org/download.html y https://github.com/PyAV-Org/pyav-ffmpeg",
         "",
         "La ventana usa Microsoft Edge WebView2, que es parte de Windows y no va en el instalador.",
     ]

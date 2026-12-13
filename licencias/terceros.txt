@@ -8,26 +8,54 @@ Paquetes Python:
   annotated-doc 0.0.5 — MIT
   annotated-types 0.8.0 — MIT
   anyio 4.16.0 — MIT
+  av 19.0.2 — BSD-3-Clause
   bottle 0.13.4 — MIT License
   cffi 2.1.1 — MIT-0
   click 8.5.1 — BSD-3-Clause
   clr_loader 0.3.1 — ver el paquete
+  colorama 0.4.6 — BSD License
+  ctranslate2 4.9.2 — MIT
+  et_xmlfile 2.0.0 — MIT License
   fastapi 0.162.2 — MIT
+  faster-whisper 1.2.1 — MIT License
+  filelock 4.3.3 — MIT
+  flatbuffers 25.12.19 — Apache Software License
+  fsspec 2026.9.0 — BSD-3-Clause
   h11 0.16.0 — MIT License
+  hf-xet 1.8.2 — Apache-2.0
+  httpcore2 2.18.1 — BSD-3-Clause
+  httpx2 2.18.1 — BSD-3-Clause
+  huggingface_hub 2.6.0 — Apache Software License
   idna 3.20 — BSD-3-Clause
+  lxml 6.2.1 — BSD-3-Clause
+  numpy 2.5.4 — BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
+  onnxruntime 1.32.0 — MIT License
+  openpyxl 3.1.5 — MIT License
   opentelemetry-api 1.45.2 — Apache-2.0
+  packaging 26.3 — Apache-2.0 OR BSD-2-Clause
+  protobuf 7.36.2 — 3-Clause BSD License
   proxy_tools 0.1.0 — MIT License
   pycparser 3.12 — BSD-3-Clause
   pydantic 2.14.3 — MIT
   pydantic_core 2.50.4 — MIT
+  python-docx 1.2.0 — MIT License
   pythonnet 3.2.1 — MIT
   pywebview 6.2.1 — BSD License
+  PyYAML 6.0.4 — MIT License
   starlette 1.10.0 — BSD-3-Clause
+  tokenizers 0.23.3 — Apache Software License
+  tqdm 4.70.1 — MPL-2.0 AND MIT
+  truststore 0.10.5 — MIT
   typing-inspection 0.4.5 — MIT
   typing_extensions 4.16.0 — PSF-2.0
   uvicorn 0.54.0 — BSD-3-Clause
+  xxhash 4.1.0 — BSD-2-Clause
 
 Programas aparte (no enlazados con la app):
   ffmpeg y ffprobe — GPL-3.0 (ver ffmpeg-AVISO.txt y GPL-3.0.txt)
+
+Bibliotecas de FFmpeg dentro de PyAV («av», lo usa faster-whisper para leer el audio):
+  van en la carpeta «av.libs» como DLL aparte, compiladas con licencia LGPL-2.1 o posterior.
+  Código fuente: https://ffmpeg.org/download.html y https://github.com/PyAV-Org/pyav-ffmpeg
 
 La ventana usa Microsoft Edge WebView2, que es parte de Windows y no va en el instalador.
