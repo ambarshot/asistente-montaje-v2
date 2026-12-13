@@ -30,7 +30,7 @@ class InfoClip:
 
     @property
     def solo_imagen(self) -> bool:
-        """El parte dice imagen buena y audio malo: no cuenta como mala (decisión de el autor, 2026-12-08).
+        """El parte dice imagen buena y audio malo: no cuenta como mala (decisión del autor, 2026-12-08).
         Si el parte la da por buena en conjunto, es buena; tu nota de Visionado manda siempre."""
         return (not self.nota_manual and self.nota_parte != "buena" and self.imagen == "buena"
                 and self.audio == "mala")

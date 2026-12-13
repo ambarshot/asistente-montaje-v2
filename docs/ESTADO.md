@@ -1,6 +1,21 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-09 (1.0.1: arreglos tras tu prueba con Faro. Faltan tus pruebas en Premiere y Windows de la lista de abajo. Fases 9 y 10, para la v2)_
+_Última actualización: 2026-12-13 (publicación en GitHub preparada: falta que el autor haga los pasos manuales de abajo)_
+
+## Publicación en GitHub (2026-12-13)
+Hecho: licencia GPL-3.0, README con 4 animaciones (`tests/grabar_demos.py` las vuelve a grabar),
+CONTRIBUTING, plantillas de fallo/idea, licencias de todas las dependencias en el instalador
+(`scripts/licencias.py`, aviso LGPL de PyAV), nombres reales de rodajes cambiados por inventados,
+nombre del autor y correo quitados (también del historial, reescrito con git-filter-repo; copia del
+historial antiguo en `C:\dev\asistente-montaje-v2-respaldo-antes-de-publicar.bundle`).
+`tests/test_publicacion.py` vigila que no vuelvan datos personales. Instalador 1.0.1 regenerado.
+
+**Pendiente (manual, del autor):**
+1. Portada: generar con `docs/publicacion-banner.md`, guardar como `docs/imagenes/banner.png` y ponerla en el README.
+2. Formulario de opiniones (`docs/publicacion-formulario.md`): pasar el enlace para README y `config.yml`.
+3. Activar Debates (Discussions) y crear las etiquetas «fallo» e «idea».
+4. Hacer público el repositorio y crear la Release v1.0.1 (normal, «beta» en el título) con el instalador.
+5. Borrar `C:\Rodajes` (rodaje inventado de las animaciones).
 
 ## 1.0.1 — arreglos tras probar la 1.0.0 con Faro (2026-12-09)
 1. **Secuencias numeradas** en el orden del montaje: bin `00_Stringouts` (Todo el material, Por día,
@@ -424,7 +439,7 @@ en Premiere 27.0 sin clips sin conexión. Todo bien. Pidió los bins por plantil
 
 **Bins en Premiere 27.0 (probado):** bins anidados y «Secuencias» bien; los bins vacíos
 los borra, pero conserva un bin con una secuencia dentro → relleno «(vacío, puedes
-borrarla)» (decisión de el autor). La secuencia vacía salía acabando en 23:00:00:01: ahora
+borrarla)» (decisión del autor). La secuencia vacía salía acabando en 23:00:00:01: ahora
 dura 1 fotograma desde 00:00:00:00 (falta confirmarlo en Premiere). Detalle en la skill
 `premiere-xml`; XML de prueba: `.venv\Scripts\python scripts\xml_bins_de_prueba.py`.
 
@@ -482,7 +497,7 @@ comprobación; «Continuar» describe siempre el resultado como copia.
 
 ## Fallo conocido: vídeo vertical de móvil sale tumbado en Premiere
 El mismo vídeo, importado directo en Premiere se ve de pie; importado por nuestro XML se
-ve tumbado. Decisión de el autor: se deja así y se gira a mano. La app avisa en "Cosas a
+ve tumbado. Decisión del autor: se deja así y se gira a mano. La app avisa en "Cosas a
 revisar" de cada clip con giro. **Falta** una referencia exportada por Premiere con el
 vídeo importado directo (la que se intentó salió del clip importado por XML y no vale).
 Se revisará con material real de móvil. Detalle en la skill `premiere-xml`.

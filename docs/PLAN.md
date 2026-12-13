@@ -466,7 +466,7 @@ con 0 si todo está bien (prueba la build sin abrir ventana).
 # Fase 2 — XML cuanto antes: plan detallado
 
 > **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea,
-> casillas `- [ ]`. Escrito el 2026-11-10; **visto bueno de el autor el mismo día** (con los
+> casillas `- [ ]`. Escrito el 2026-11-10; **visto bueno del autor el mismo día** (con los
 > cambios en las decisiones 1 y 3).
 
 **Objetivo:** elijo una carpeta, pulso **Crear XML** y obtengo un XML FCP7 (Premiere,
@@ -693,14 +693,14 @@ vertical tipo iPhone, solo audio, nombre con `&`) y deja el `.xml` y el `.fcpxml
   comprobaciones; además, **exportar desde Premiere un XML con marcadores de 3 colores**
   para leer el valor real de `pproColor`.
 - [ ] `docs/ESTADO.md` → comprobar que no se sube ninguna clave ni vídeo → commit → push.
-- [ ] Tras la prueba de el autor: apuntar el resultado en `premiere-xml` → "Comprobado en editores".
+- [ ] Tras la prueba del autor: apuntar el resultado en `premiere-xml` → "Comprobado en editores".
 
 ---
 
 # Fase 3 — Importar de verdad: plan detallado
 
 > **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea,
-> casillas `- [ ]`. Escrito el 2026-11-11; **visto bueno de el autor el mismo día**, con sus
+> casillas `- [ ]`. Escrito el 2026-11-11; **visto bueno del autor el mismo día**, con sus
 > matices: plantillas de carpetas elegibles y editables (como la v1), aviso de móviles
 > sin número de serie mezclados, aviso fuerte en "usar donde está" y repetidos solo por
 > contenido (nunca por nombre).
@@ -1037,7 +1037,7 @@ cancela y espera hasta 5 s a que limpie sus `.parte`.
   `test_abrir_no_acepta_rutas_de_la_pagina`, `test_sin_clave_403` (rutas nuevas).
 - [ ] Rojo → verde. Commit.
 
-### Tarea 9: Diseño de las vistas (Hallmark) — **parada: capturas a el autor**
+### Tarea 9: Diseño de las vistas (Hallmark) — **parada: capturas al autor**
 **Archivos:** `src/asistente/web/{index.html,app.css}`.
 **Proyecto:** "Nuevo proyecto" (nombre, dónde con "Elegir carpeta…", tipo de trabajo,
 **plantilla de carpetas** con vista previa en árbol y "Crear o editar plantillas…") ·
@@ -1053,7 +1053,7 @@ terminar" (marcado) → **Revisar antes de copiar** → resumen (qué hay, cáma
 repetidos, cosas a revisar, **espacio necesario y libre por disco**) → **Copiar y
 verificar** → progreso con Cancelar → resultado (informe, XML, abrir carpeta, cosas a
 revisar). Aviso "Hay una importación sin terminar" con **Continuar**.
-- [ ] Maqueta con datos falsos; capturas de cada estado → **enseñarlas a el autor y esperar
+- [ ] Maqueta con datos falsos; capturas de cada estado → **enseñarlas al autor y esperar
   su visto bueno** antes de la Tarea 10.
 
 ### Tarea 10: Interfaz conectada y accesible
@@ -1082,7 +1082,7 @@ revisar). Aviso "Hay una importación sin terminar" con **Continuar**.
 # Fase 4 — Preparar: plan detallado
 
 > **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea,
-> casillas `- [ ]`. Escrito el 2026-11-11; **visto bueno de el autor el mismo día**, con sus
+> casillas `- [ ]`. Escrito el 2026-11-11; **visto bueno del autor el mismo día**, con sus
 > matices (ya incluidos abajo): audio de cámara en los stringouts, el convertido con las
 > mismas pistas que ve Premiere, proxies con lado largo 1280 y comprobados como exige
 > «Adjuntar proxies», proxies también en reel, y dos XML con nombres claros y aviso.
@@ -1352,7 +1352,7 @@ Premiere). API: `GET /api/proyectos/pasos` (nombre, descripción, encendido y aj
   `test_dos_a_la_vez_rechaza`, `test_api_pasos_por_tipo`.
 - [ ] Rojo → verde. Commit.
 
-### Tarea 9: Diseño de la vista Preparar (Hallmark) — **parada: capturas a el autor**
+### Tarea 9: Diseño de la vista Preparar (Hallmark) — **parada: capturas al autor**
 Lista de pasos (interruptor, nombre, una línea de qué hace y, en Proxies, «Solo clips
 pesados»), qué gráfica se usará y **Empezar**. Mientras va: progreso por paso
 («Proxies · clip 4 de 20 · quedan 6 min») y Cancelar (y Esc). Al acabar: incidencias
@@ -1384,7 +1384,7 @@ acceso desde el proyecto abierto. Solo tokens de Hallmark.
 # Fase 5 — Sonido y ritmo: plan detallado
 
 > **Para quien lo ejecute:** superpowers:executing-plans en esta sesión, tarea a tarea,
-> casillas `- [ ]`. Escrito el 2026-11-12; **visto bueno de el autor el mismo día**, con dos
+> casillas `- [ ]`. Escrito el 2026-11-12; **visto bueno del autor el mismo día**, con dos
 > cambios ya incluidos: en videoclip una pista por toma (compactar es opcional) y los clips
 > dudosos van a «Sin sincronizar» con su mejor candidato en el informe.
 
@@ -1466,7 +1466,7 @@ la necesita). Sin librosa, scipy ni similares.
    pista de la secuencia; estéreo → 2 (como ahora); 4 canales (Sony, grabadora «poly») → 4
    pistas mono. Vale para **todas** las secuencias (también «Todo el material» y stringouts).
    La forma exacta del XML se copia de **un XML exportado por Premiere** con un clip real de
-   4 canales (pedido a el autor); el iPhone sigue como está (solo la estéreo).
+   4 canales (pedido al autor); el iPhone sigue como está (solo la estéreo).
 8. **FCPXML:** las mismas secuencias, con las pistas como «lanes». Sigue sin probar en
    DaVinci/Final Cut (como el resto del FCPXML).
 9. **XML «preparado»:** ahora se escribe también cuando hay secuencias sincronizadas o beats
@@ -1694,7 +1694,7 @@ motivo y dónde iría: timecode, contra qué clip y lo seguro que está; deriva,
   `test_informe_dice_lo_que_quedo_fuera_y_donde_iria`.
 - [ ] Rojo → verde. Commit.
 
-### Tarea 10: Diseño de los pasos nuevos en Preparar (Hallmark) — **parada: capturas a el autor**
+### Tarea 10: Diseño de los pasos nuevos en Preparar (Hallmark) — **parada: capturas al autor**
 En la lista de pasos: «Sincronizar por sonido» (una línea que dice qué hará en este
 proyecto: «Cada toma con la canción *tema.wav*» / «2 cámaras y la grabadora entre sí» /
 «No hay nada que sincronizar», y en videoclip la canción con «Cambiar…» y «Añadir canción…»
@@ -2044,7 +2044,7 @@ guía de instalación y uso que entienda alguien no técnico, perfiles afinados 
 las pruebas reales y un repaso de accesibilidad.
 
 ## Tareas
-1. **Código fuente de las bibliotecas de ffmpeg** (decisión de el autor del 2026-11-10).
+1. **Código fuente de las bibliotecas de ffmpeg** (decisión del autor del 2026-11-10).
    `scripts/fuentes_gpl.py`: lee la receta de BtbN ya fijada (`ffmpeg_scripts` en
    `empaquetado/herramientas.json`), saca qué bibliotecas entran en `win64-gpl-shared` con la
    versión 9.0 y su commit o revisión exactos, descarga cada código fuente una vez a

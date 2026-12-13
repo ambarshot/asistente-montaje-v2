@@ -120,7 +120,7 @@ estéreo en dos pistas (`premiereChannelType="stereo"`) se unen en un solo clip 
   secuencia, exportar "Final Cut Pro XML" y leer cómo escribe el giro (¿tamaño sin
   girar?, ¿un `<filter>` de rotación?, ¿atributo propio?). El intento que se hizo
   partía del clip importado por XML, así que no vale.
-- Decisión de el autor (2026-11-10): se deja así; gira a mano. La app avisa en "Cosas a
+- Decisión del autor (2026-11-10): se deja así; gira a mano. La app avisa en "Cosas a
   revisar" de cada clip con giro (`montaje.incidencias_de`). Se revisará con material
   real de móvil. Al arreglarlo, quitar ese aviso.
 
@@ -170,7 +170,7 @@ con `scripts\xml_bins_de_prueba.py`:
 - Importa sin errores; clips en su bin anidado; «Todo el material» dentro de «Secuencias».
 - **Premiere BORRA los bins vacíos** (`<bin><name>MUSICA</name><children/></bin>`): no
   apareció ninguno.
-- **Un bin con una secuencia vacía dentro SÍ se conserva.** Decisión de el autor: cada bin
+- **Un bin con una secuencia vacía dentro SÍ se conserva.** Decisión del autor: cada bin
   vacío (carpetas fijas de la plantilla) lleva una secuencia mínima
   **«(vacío, puedes borrarla)»**, con el formato de «Todo el material» y un id propio
   (uuid distinto) para que Premiere no las junte.
@@ -184,7 +184,7 @@ con `scripts\xml_bins_de_prueba.py`:
   `Color`): la secuencia sí dura 00:00:00:01 (fin 00:00:00:00), **pero Premiere crea en el
   bin elementos sueltos «Slug» / «Color» de 12:00:00:00** y saca el aviso «Compruebe el
   informe de resultados de conversión de FCP» con un elemento «Resultados de la conversión».
-- **Decisión de el autor (2026-11-11): secuencia de relleno VACÍA.** El 23:00:00:01 es solo
+- **Decisión del autor (2026-11-11): secuencia de relleno VACÍA.** El 23:00:00:01 es solo
   cosmético; no queremos «Slug»/«Color» repartidos por el proyecto. No meter generadores.
 
 ### Stringouts por día y por cámara y sub-bins (Fase 4)

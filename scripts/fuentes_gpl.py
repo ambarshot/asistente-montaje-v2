@@ -1,4 +1,4 @@
-"""Código fuente de cada biblioteca que lleva nuestro ffmpeg (GPL completa; decisión de el autor,
+"""Código fuente de cada biblioteca que lleva nuestro ffmpeg (GPL completa; decisión del autor,
 2026-11-10). La receta de BtbN que ya está fijada en `empaquetado/herramientas.json` dice qué
 bibliotecas entran en `win64-gpl-shared` (versión 9.0) y el commit o revisión exactos de cada una.
 

@@ -19,6 +19,7 @@ PROHIBIDO = [
     re.compile(r"\bPlan" + r" Y\b"), re.compile("plan" + "y", re.I),
     re.compile(r"\bDA" + r"GA\b"), re.compile("ubicate" + " lila", re.I),
     re.compile(r"(?<!San[_ ])joaqu" + "[ií]n", re.I), re.compile("joa" + "kin", re.I), re.compile("montg" + "arr?i", re.I),
+    re.compile(r"\bandr" + r"[eé]s\b", re.I),
 ]
 # Excepciones con su motivo: (archivo, patrón)
 PERMITIDO = {
@@ -59,6 +60,7 @@ def enlaces_rotos(texto: str, publicados: list[str]) -> list[str]:
 def test_detecta_variantes_de_lo_prohibido():
     assert prohibido_en(r'ruta = "c:\\users\\x\\video"') and prohibido_en("agustin") and prohibido_en("D:/faro/")
     assert prohibido_en("Castellari") and not prohibido_en("el plan y la arquitectura")
+    assert prohibido_en("decisión de ANDRES") and prohibido_en("el autor")
 
 
 def test_enlaces_rotos_distingue_mayusculas_y_espacios():
