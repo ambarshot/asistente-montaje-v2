@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-13 (publicado: repositorio público, Release v1.0.1 beta. Falta el formulario de opiniones)_
+_Última actualización: 2026-12-13 (publicado: repositorio público, Release v1.0.1 beta.)_
 
 ## Publicación en GitHub (2026-12-13)
 Hecho: licencia GPL-3.0, README con 4 animaciones (`tests/grabar_demos.py` las vuelve a grabar),
@@ -12,7 +12,7 @@ historial antiguo en `C:\dev\asistente-montaje-v2-respaldo-antes-de-publicar.bun
 
 **Pendiente (manual, del autor):**
 1. ~~Portada~~: hecha (`docs/imagenes/portada.jpg`, fondo de Krea 3 + logo y título; el original de 5 MB `banner.png` no se sube).
-2. Formulario de opiniones (`docs/publicacion-formulario.md`): pasar el enlace para README y `config.yml`.
+2. ~~Formulario de opiniones~~: hecho (Google Forms, enlazado en README y `config.yml`).
 3. ~~Debates y etiquetas~~: hecho.
 4. ~~Público y Release v1.0.1~~: hecho (2026-12-13).
 6. App en inglés: plan para Codex en `docs/superpowers/plans/2026-12-13-app-en-ingles.md` (después de las primeras opiniones).

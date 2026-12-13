@@ -3,3 +3,6 @@ contact_links:
   - name: Preguntas y charla
     url: https://github.com/ambarshot/asistente-montaje-v2/discussions
     about: Dudas de uso, cómo lo usas tú, ideas a medio pensar.
+  - name: Opinión rápida sin cuenta de GitHub
+    url: https://docs.google.com/forms/d/e/1FAIpQLSeipP3w3bXIguhocxrzyXbkyMjoii9i1dq--I78Nt3tHjSQ5A/viewform
+    about: Un formulario de 2 minutos para contar qué tal te ha ido.

@@ -78,7 +78,7 @@ Todo vale: un fallo, una pantalla que no se entiende, una función que te falta 
 | Algo va mal o se cuelga | [Abrir una incidencia «Algo va mal»](https://github.com/ambarshot/asistente-montaje-v2/issues/new?template=fallo.yml) |
 | Tienes una idea o cambiarías algo | [Abrir una «Idea o mejora»](https://github.com/ambarshot/asistente-montaje-v2/issues/new?template=idea.yml) |
 | Quieres preguntar o comentar cómo la usas | [Debates](https://github.com/ambarshot/asistente-montaje-v2/discussions) |
-| No tienes cuenta de GitHub | El formulario de opinión (enlace en preparación) |
+| No tienes cuenta de GitHub | [El formulario de opinión](https://docs.google.com/forms/d/e/1FAIpQLSeipP3w3bXIguhocxrzyXbkyMjoii9i1dq--I78Nt3tHjSQ5A/viewform) (2 minutos, sin registrarte) |
 
 **No subas tus vídeos ni tu audio.** Si algo falla, adjunta el informe de la importación (carpeta «Informes» del proyecto). Con eso y tu explicación es suficiente.
 
