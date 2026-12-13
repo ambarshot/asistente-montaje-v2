@@ -535,11 +535,11 @@
     $("preparado-resumen").textContent = `${minutos < 1 ? t("web.preparar.tardo-menos-minuto") : t("web.preparar.tardo-minutos", { valor: formatoNumero.format(minutos) })}. `
       + t("web.proyecto.originales-intactos");
     $("abrir-xml-preparar").hidden = !r.xml;
-    const yaContados = fallidos.filter((f) => f.archivo).map((f) => `«${f.archivo}»:`);
-    const revisar = (info.incidencias || []).filter((t) => !yaContados.some((p) => t.startsWith(p))
-      && !fallidos.some((f) => !f.archivo && t.startsWith(t("web.preparar.paso-ha-fallado", { paso: f.paso }))));
+    const yaContados = fallidos.filter((f) => f.archivo).map((f) => `${t("web.comun.cita", { texto: f.archivo })}:`);
+    const revisar = (info.incidencias || []).filter((texto) => !yaContados.some((p) => texto.startsWith(p))
+      && !fallidos.some((f) => !f.archivo && texto.startsWith(t("web.preparar.paso-ha-fallado", { paso: f.paso }))));
     $("preparado-incidencias").hidden = revisar.length === 0;
-    $("preparado-incidencias-lista").replaceChildren(...revisar.map((t) => elemento("li", t)));
+    $("preparado-incidencias-lista").replaceChildren(...revisar.map((texto) => elemento("li", texto)));
     mostrarFase("hecho");
     $("preparado-titulo").focus();
     const sueltos = $("preparado-sueltos").hidden ? ""

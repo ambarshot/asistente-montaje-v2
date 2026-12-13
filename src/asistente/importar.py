@@ -123,10 +123,10 @@ def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
             estado = "error"
             motivo = t(_FASES.get(error.fase, error.fase)).capitalize()
             incidencia = f"{motivo}: {error.detalle}"
-            ctx.incidencia(f"«{origen.name}»: {incidencia}")
+            ctx.incidencia(f"{t('comun.cita', texto=origen.name)}: {incidencia}")
         except OSError as error:  # p. ej. el original existe pero no se deja leer
             estado, incidencia = "error", t("importar.copia-fallida", valor=error.strerror or error)
-            ctx.incidencia(f"«{origen.name}»: {incidencia}")
+            ctx.incidencia(f"{t('comun.cita', texto=origen.name)}: {incidencia}")
         with con:
             con.execute("UPDATE archivos SET estado = ?, huella = ?, incidencia = ? WHERE id = ?",
                         (estado, huella, incidencia, fila["id"]))

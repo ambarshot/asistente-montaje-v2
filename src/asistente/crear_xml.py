@@ -4,7 +4,7 @@ import logging
 from collections import Counter
 from pathlib import Path
 
-from asistente.idiomas import idioma_actual, t, t_en
+from asistente.idiomas import con_idioma, idioma_actual, t, t_en
 from asistente.fcpxml import escribir_fcpxml
 from asistente.fichas import FichaNoValida, ficha_desde_ffprobe
 from asistente.inventario import listar_archivos, tipo_de
@@ -45,7 +45,14 @@ def nombre_archivo_xml(base: str, idioma: str, formato: str) -> str:
     return t_en(idioma, f"crear_xml.archivo-{formato}", base=base)
 
 
-def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | None = None,
+def xml_de_fichas(*args, idioma_archivo: str | None = None, **kwargs) -> tuple[Path, Path, int]:
+    """Bins, secuencias y marcadores en el idioma del proyecto (`idioma_archivo`), no en el de la app:
+    un proyecto creado en español sigue en español aunque la app esté en inglés."""
+    with con_idioma(idioma_archivo):
+        return _xml_de_fichas(*args, idioma_archivo=idioma_archivo, **kwargs)
+
+
+def _xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | None = None,
                   bins_vacios=(), stringouts=STRINGOUTS, etiqueta: str | None = None,
                   sobrescribir: bool = False, sincronia=None, beats=None, compactar: bool = False,
                   cancion: Path | None = None, analisis: dict | None = None,
@@ -152,9 +159,9 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
             datos = sondear(ruta, ffprobe)
             fichas.append(ficha_desde_ffprobe(datos, ruta, entrada.stat().st_mtime))
         except SondaFallida as error:
-            ctx.incidencia(f"«{_relativa(ruta, carpeta)}»: {error.mensaje}")
+            ctx.incidencia(f"{t('comun.cita', texto=_relativa(ruta, carpeta))}: {error.mensaje}")
         except (FichaNoValida, OSError) as error:
-            ctx.incidencia(f"«{_relativa(ruta, carpeta)}»: {error}")
+            ctx.incidencia(f"{t('comun.cita', texto=_relativa(ruta, carpeta))}: {error}")
         except Exception as error:  # un archivo raro nunca tumba el trabajo
             registro.exception("Fallo inesperado leyendo %s", ruta)
             ctx.incidencia(t("crear_xml.lectura-fallida", valor=_relativa(ruta, carpeta), error=error))

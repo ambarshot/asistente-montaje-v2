@@ -113,7 +113,7 @@ def validar(datos: dict) -> list[str]:
         if clase not in CLASES_PLANTILLA:
             errores.append(t("plantillas.clase-desconocida", clase=clase))
         elif ruta:
-            errores += _errores_de_ruta(str(ruta), t("plantillas.carpeta-para", clase=clase), marcadores=True)
+            errores += _errores_de_ruta(str(ruta), t("plantillas.carpeta-para", clase=t(f"plantillas.clase.{clase}")), marcadores=True)
     for ruta in datos.get("carpetas") or []:
         errores += _errores_de_ruta(str(ruta), t("plantillas.carpeta-fija", ruta=ruta), marcadores=False)
     return errores

@@ -1,6 +1,8 @@
 """Catálogos locales y preferencia de idioma de la aplicación."""
 
 import ctypes
+from contextlib import contextmanager
+from contextvars import ContextVar
 import json
 import locale
 import os
@@ -24,11 +26,32 @@ def textos(codigo: str) -> dict[str, str]:
     return json.loads(archivo.read_text(encoding="utf-8"))
 
 
+# Idioma principal de Windows (LANGID & 0x3FF) → idioma de la app. Catalán, gallego y euskera: español.
+_PRINCIPAL = {0x0A: "es", 0x03: "es", 0x56: "es", 0x2D: "es", 0x09: "en"}
+
+
+def _idioma_de_langid(langid: int) -> str:
+    """Por el idioma principal: así entra cualquier variante (es-419, es-MX, en-GB…)."""
+    return _PRINCIPAL.get(langid & 0x3FF, "")
+
+
 def _idioma_sistema() -> str:
     if os.name == "nt":
-        codigo = ctypes.windll.kernel32.GetUserDefaultUILanguage()
-        return locale.windows_locale.get(codigo, "")
+        return _idioma_de_langid(ctypes.windll.kernel32.GetUserDefaultUILanguage())
     return locale.getlocale()[0] or ""
+
+
+_forzado: ContextVar[str | None] = ContextVar("idioma_forzado", default=None)
+
+
+@contextmanager
+def con_idioma(codigo: str | None):
+    """Mientras dura, `t()` usa `codigo` (p. ej. el idioma del proyecto al escribir su XML)."""
+    marca = _forzado.set(codigo if codigo in idiomas_disponibles() else None)
+    try:
+        yield
+    finally:
+        _forzado.reset(marca)
 
 
 def idioma_actual() -> str:
@@ -58,7 +81,7 @@ def cambiar_idioma(codigo: str) -> None:
 
 
 def t(clave: str, **datos) -> str:
-    return t_en(idioma_actual(), clave, **datos)
+    return t_en(_forzado.get() or idioma_actual(), clave, **datos)
 
 
 def t_en(idioma: str, clave: str, **datos) -> str:

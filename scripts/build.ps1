@@ -19,7 +19,7 @@ function Paso($texto) { Write-Host ""; Write-Host "== $texto" }
 function Comprobar($codigo, $texto) { if ($codigo -ne 0) { throw "Ha fallado: $texto (código $codigo)" } }
 
 Paso "1/7 Tests"
-& $Python -m pytest -q
+& $Python -m pytest -q -p no:cacheprovider
 Comprobar $LASTEXITCODE "los tests"
 
 Paso "2/7 Herramientas (ffmpeg GPL, Inno Setup)"

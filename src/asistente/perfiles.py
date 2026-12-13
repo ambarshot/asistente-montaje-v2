@@ -24,9 +24,16 @@ PERFILES = {"reel": {**_CON_BEATS, **_CON_VOZ}, "videoclip": _CON_BEATS, "evento
 PERFIL_POR_DEFECTO = "cortometraje"
 
 
+def idioma_de_voz(con) -> str:
+    """El idioma del proyecto (los antiguos no lo guardan: eran todos en español)."""
+    idioma = (bd.leer_dato(con, "idioma_carpetas") if con is not None else None) or "es"
+    return idioma if idioma in ("es", "en") else "es"
+
+
 def pasos_del_proyecto(con, tipo: str | None) -> dict:
     """El perfil del tipo con lo guardado la última vez encima (lo guardado manda)."""
     pasos = copy.deepcopy(PERFILES.get(tipo or "", PERFILES[PERFIL_POR_DEFECTO]))
+    pasos["transcribir"]["idioma"] = idioma_de_voz(con)
     try:
         guardados = json.loads(bd.leer_dato(con, "pasos") or "{}")
     except ValueError:

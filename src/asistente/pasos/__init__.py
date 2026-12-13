@@ -51,7 +51,7 @@ def ejecutar_pasos(ctx, entorno: Entorno, pasos: dict[str, dict]) -> dict[str, R
         ctx.comprobar_cancelado()
         apagadas = [d for d in paso.depende_de if not activo.get(d)]
         if apagadas:
-            nombres = ", ".join(f"«{t(p.nombre)}»" for p in lista if p.id in apagadas)
+            nombres = ", ".join(t("comun.cita", texto=t(p.nombre)) for p in lista if p.id in apagadas)
             ctx.incidencia(t("pasos.dependencia", nombre=t(paso.nombre), nombres=nombres))
             fila["estado"] = "apagado"
             publicar()

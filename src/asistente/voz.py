@@ -308,13 +308,15 @@ class Motor:
         self.modelo = None
         gc.collect()
 
-    def idioma_de(self, audio: np.ndarray) -> tuple[str, float]:
-        """Detección automática. Si no está clara (clips cortos), español."""
+    idioma_por_defecto = "es"   # el paso pone el del proyecto
+
+    def idioma_de(self, audio: np.ndarray, defecto: str = "es") -> tuple[str, float]:
+        """Detección automática. Si no está clara (clips cortos), `defecto` (el idioma del proyecto)."""
         try:
             idioma, prob, _todos = self.modelo.detect_language(audio, vad_filter=True)
         except Exception:
-            return "es", 0.0
-        return (idioma, prob) if prob >= 0.6 else ("es", prob)
+            return defecto, 0.0
+        return (idioma, prob) if prob >= 0.6 else (defecto, prob)
 
     def _segmentos(self, ctx, audio, idioma, pistas, avance, desplazamiento=0.0, **extra):
         duracion = len(audio) / FRECUENCIA
@@ -362,7 +364,7 @@ class Motor:
         duracion = len(audio) / FRECUENCIA
         prob_idioma = 1.0
         if idioma == "auto":
-            idioma, prob_idioma = self.idioma_de(audio)
+            idioma, prob_idioma = self.idioma_de(audio, self.idioma_por_defecto)
         frases, voz_s = self._pasada(ctx, audio, idioma, None, avance)
         return Resultado(idioma, round(prob_idioma, 3), round(duracion, 3), round(voz_s, 3), frases)
 

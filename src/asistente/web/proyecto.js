@@ -90,7 +90,7 @@
 
   // Al elegir el tipo de trabajo se propone su plantilla; se puede cambiar después.
   function proponerPlantilla() {
-    const tipo = estado.tipos.find((t) => t.id === $("nuevo-tipo").value);
+    const tipo = estado.tipos.find((x) => x.id === $("nuevo-tipo").value);
     const plantilla = tipo && estado.plantillas.find((p) => p.id === tipo.plantilla);
     if (!plantilla) return null;
     $("nuevo-plantilla").value = plantilla.id;
@@ -121,11 +121,24 @@
     return lineas.join("\n");
   }
 
+  // Igual que proyecto.py (_nombre_informes): si la plantilla ya usa ese nombre, la app usa el suyo propio.
+  function nombreInformes(rutas) {
+    const ocupadas = new Set(rutas.filter(Boolean)
+      .map((r) => r.replaceAll("\\", "/").split("/").find(Boolean)).filter(Boolean)
+      .map((r) => r.toLocaleLowerCase()));
+    const preferida = t("web.proyecto.informes");
+    if (!ocupadas.has(preferida.toLocaleLowerCase())) return preferida;
+    const base = t("web.proyecto.informes-propia");
+    let nombre = base;
+    for (let numero = 2; ocupadas.has(nombre.toLocaleLowerCase()); numero += 1) nombre = `${base} (${numero})`;
+    return nombre;
+  }
+
   function pintarArbol() {
     const p = estado.plantillas.find((x) => x.id === $("nuevo-plantilla").value);
     if (!p) { $("plantilla-vista").textContent = ""; return; }
     const rutas = ["video", "audio", "foto", "documento"].map((c) => rellenar(p.destinos[c]));
-    rutas.push(...p.carpetas, "XML", t("web.proyecto.informes"));
+    rutas.push(...p.carpetas, "XML", nombreInformes(rutas.concat(p.carpetas)));
     $("plantilla-vista").textContent = arbol($("nuevo-nombre").value.trim() || t("web.html.proyecto"), rutas);
   }
 
@@ -169,7 +182,7 @@
     estado.origenes = [];
     estado.importacion = null;
     $("importar-titulo").textContent = t("web.proyecto.importar-a", { nombre: datos.nombre });
-    const tipo = estado.tipos.find((t) => t.id === datos.tipo);
+    const tipo = estado.tipos.find((x) => x.id === datos.tipo);
     $("importar-datos").textContent =
       t("web.proyecto.datos", { tipo: tipo ? tipo.nombre : datos.tipo, plantilla: datos.plantilla, ruta: datos.ruta });
     mostrarInicioImportar();
@@ -194,9 +207,9 @@
   function anadirOrigenes(rutas) {
     let nuevas = 0;
     for (const ruta of rutas) {
-      const t = String(ruta || "").trim();
-      if (t && !estado.origenes.some((o) => o.toLowerCase() === t.toLowerCase())) {
-        estado.origenes.push(t);
+      const limpia = String(ruta || "").trim();
+      if (limpia && !estado.origenes.some((o) => o.toLowerCase() === limpia.toLowerCase())) {
+        estado.origenes.push(limpia);
         nuevas += 1;
       }
     }
@@ -366,7 +379,7 @@
   }
 
   function lista(idBloque, idLista, textos) {
-    $(idLista).replaceChildren(...textos.map((t) => elemento("li", t)));
+    $(idLista).replaceChildren(...textos.map((texto) => elemento("li", texto)));
     $(idBloque).hidden = textos.length === 0;
   }
 
@@ -458,9 +471,9 @@
     archivos.append(elemento("dt", t("web.proyecto.informe")), elemento("dd", r.informe_html));
     $("abrir-xml").hidden = !r.xml;
 
-    const yaContados = fallidos.map((f) => `«${f.archivo}»:`);
+    const yaContados = fallidos.map((f) => `${t("web.comun.cita", { texto: f.archivo })}:`);
     lista("hecho-incidencias", "hecho-incidencias-lista",
-      info.incidencias.filter((t) => !yaContados.some((p) => t.startsWith(p))));
+      info.incidencias.filter((texto) => !yaContados.some((p) => texto.startsWith(p))));
     for (const id of ["zona-imp", "origenes-bloque", "resumen", "pendiente"]) $(id).hidden = true;
     $("hecho").hidden = false;
     $("hecho-titulo").focus();

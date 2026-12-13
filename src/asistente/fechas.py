@@ -40,7 +40,7 @@ def aviso_fecha(archivos: list[tuple[str, datetime]], idioma_carpetas: str | Non
         nombre, fecha = archivos[0]
         que = t("fechas.dudosa", nombre=nombre, fecha=fecha)
     else:
-        lista = ", ".join(f"«{n}»" for n, _f in archivos[:10]) + (t("fechas.mas") if len(archivos) > 10 else "")
+        lista = ", ".join(t("comun.cita", texto=n) for n, _f in archivos[:10]) + (t("fechas.mas") if len(archivos) > 10 else "")
         que = t("fechas.dudosas", cantidad=len(archivos), ejemplo=archivos[0][1], lista=lista)
     nombre_carpeta = t_en(idioma_carpetas or idioma_actual(), "carpetas.sin-fecha")
     return t("fechas.consejo", que=que, carpeta=nombre_carpeta)

@@ -88,7 +88,7 @@ def _leer_medio(ctx, fila: _Fila, ffprobe: Path, sony_xml: dict, modo: str = "co
     except (SondaFallida, FichaNoValida, OSError) as error:
         mensaje = getattr(error, "mensaje", None) or str(error)
         fila.clase, fila.incidencia = "revisar", mensaje
-        ctx.incidencia(f"«{e.relativa}»: {mensaje} {destino}")
+        ctx.incidencia(f"{t('comun.cita', texto=e.relativa)}: {mensaje} {destino}")
         return
     except Exception as error:  # un archivo raro nunca tumba el trabajo
         registro.exception("Fallo inesperado leyendo %s", e.ruta)
@@ -352,7 +352,7 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
             sin_serie[f.camara or f.ficha.get("camara", "")].add(f.entrada.tarjeta)
     for camara, tarjetas in sorted(sin_serie.items()):
         if len(tarjetas) > 1:
-            nombres = ", ".join(f"«{t}»" for t in sorted(tarjetas))
+            nombres = ", ".join(t("comun.cita", texto=tarjeta) for tarjeta in sorted(tarjetas))
             avisos.append(t("plan_importacion.camara-sin-serie", camara=camara, nombres=nombres))
     if copia is not None and mismo_disco_fisico(proyecto, copia):
         avisos.append(t("plan_importacion.misma-unidad"))

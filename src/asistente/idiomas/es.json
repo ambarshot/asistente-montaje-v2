@@ -968,5 +968,13 @@
   "informe.xml-titulo": "<h2>Crear XML</h2>",
   "informe.xml-archivos": "<ul><li>Premiere y DaVinci: {valor}</li><li>Final Cut: {valor2}</li></ul>",
   "informe.html-preparacion": "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Informe de preparación — {valor}</title><style>{tokens}{_CSS}</style></head><body><main>{valor2}</main></body></html>",
-  "informe.archivo-preparacion": "Preparación — {valor:%Y-%m-%d %H-%M}.html"
+  "informe.archivo-preparacion": "Preparación — {valor:%Y-%m-%d %H-%M}.html",
+  "comun.cita": "«{texto}»",
+  "plantillas.clase.video": "vídeo",
+  "plantillas.clase.audio": "audio",
+  "plantillas.clase.foto": "fotos",
+  "plantillas.clase.documento": "documentos",
+  "plantillas.clase.revisar": "archivos para revisar",
+  "web.comun.cita": "«{texto}»",
+  "web.proyecto.informes-propia": "Informes del asistente"
 }

@@ -301,6 +301,13 @@ def apartado_analisis(r) -> list[str]:
     return partes
 
 
+def _por_revisar(incidencias: list[str], fallidos: list[dict]) -> list[str]:
+    """Las incidencias que no repiten un clip o un paso que ya sale en la tabla de fallidos."""
+    prefijos = [t("comun.cita", texto=f["archivo"]) + ":" for f in fallidos if f["archivo"]]
+    prefijos += [t("informe.paso-fallido", valor=f["paso"]) for f in fallidos]
+    return [texto for texto in incidencias if not any(texto.startswith(p) for p in prefijos)]
+
+
 def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: dict,
                                  incidencias: list[str], fallidos: list[dict] = ()) -> Path:
     """Incidencias arriba; después, qué ha hecho cada paso y con qué, y cómo seguir en Premiere."""
@@ -317,9 +324,7 @@ def escribir_informe_preparacion(proyecto: Path, resultados: dict, codificador: 
                       + _tabla([t("informe.clip"), t("informe.paso"), t("informe.motivo"), t("informe.consejo")],
                                [[f["archivo"] or t("informe.paso-entero"), f["paso"], f["motivo"], f["consejo"]]
                                 for f in fallidos]))
-    ya = [f"«{f['archivo']}»:" for f in fallidos if f["archivo"]]
-    prefijos = ya + [t("informe.paso-fallido", valor=f["paso"]) for f in fallidos]
-    revisar = [texto for texto in incidencias if not any(texto.startswith(p) for p in prefijos)]
+    revisar = _por_revisar(incidencias, fallidos)
     if revisar:
         partes.append(t("informe.revisar-titulo") + _lista(revisar))
     partes.append(t("informe.originales-preparacion"))

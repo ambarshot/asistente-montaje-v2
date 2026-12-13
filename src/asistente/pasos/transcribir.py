@@ -13,6 +13,7 @@ from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 
+from asistente.perfiles import idioma_de_voz
 from asistente.idiomas import t as traducir
 from asistente import bd, voz
 from asistente.derivados import clave, limpiar_partes
@@ -43,8 +44,8 @@ def _firma_archivo(ruta: Path) -> str:
         return "?"
 
 
-def ajustes_limpios(ajustes: dict) -> dict:
-    idioma = ajustes.get("idioma") if ajustes.get("idioma") in IDIOMAS else "es"
+def ajustes_limpios(ajustes: dict, defecto: str = "es") -> dict:
+    idioma = ajustes.get("idioma") if ajustes.get("idioma") in IDIOMAS else defecto
     modelo = ajustes.get("modelo") if ajustes.get("modelo") in MODELOS else "auto"
     return {"idioma": idioma, "modelo": modelo}
 
@@ -166,8 +167,9 @@ def _motor_procesador(ctx, ajustes: dict, avance_descarga=None):
 
 
 def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
-    ajustes = ajustes_limpios(ajustes)
     con, proyecto = entorno.con, entorno.proyecto
+    defecto = idioma_de_voz(con)
+    ajustes = ajustes_limpios(ajustes, defecto)
     glosario = glosario_del_proyecto(con)
     clips = _que_se_transcribe(entorno)
     pendientes, repasar, ya, corregidas = [], [], 0, 0
@@ -197,6 +199,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
         trabajo = pendientes + repasar
         if trabajo:
             motor, nombre, gpu = _preparar_motor(ctx, entorno, ajustes)
+            motor.idioma_por_defecto = defecto
         for numero, (ruta, f) in enumerate(trabajo, start=1):
             ctx.comprobar_cancelado()
             entorno.avance(numero - 1, len(trabajo))
@@ -227,7 +230,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                     hechas += aplicar_glosario(t, glosario)[0]
                 terminos = _sin_repasar(t, glosario)
                 if terminos and voz.necesita_repaso(t.resultado.frases, terminos):
-                    for injerto in motor.repasar(ctx, audio, t.resultado.frases, t.resultado.idioma or "es",
+                    for injerto in motor.repasar(ctx, audio, t.resultado.frases, t.resultado.idioma or defecto,
                                                  glosario, terminos):
                         t.correcciones.append(Correccion(injerto.original, injerto.nuevo, injerto.inicio, "glosario"))
                         hechas += 1
@@ -248,6 +251,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                     motor.cerrar()
                     motor = None
                     motor, nombre, gpu = _motor_procesador(ctx, ajustes)
+                    motor.idioma_por_defecto = defecto
                     firma = {**firma, "modelo": nombre}
                     if not nueva:
                         previa = leer(con, proyecto, ruta)[0]

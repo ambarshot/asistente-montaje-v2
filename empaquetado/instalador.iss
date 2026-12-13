@@ -35,8 +35,9 @@ SetupIconFile=..\assets\logo.ico
 CloseApplications=yes
 
 [Languages]
-Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+; Inglés primero: si Windows no está en español ni en inglés, propone inglés (como la app).
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [CustomMessages]
 es.AccesoEscritorio=Crear un acceso directo en el escritorio
