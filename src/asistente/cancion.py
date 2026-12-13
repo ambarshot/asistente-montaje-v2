@@ -9,6 +9,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
+from asistente.idiomas import t
 from asistente import bd
 from asistente.copia import DiscoLleno, FalloCopia, copiar_verificado
 from asistente.derivados import clave
@@ -74,10 +75,10 @@ def anadir(ctx, con, proyecto: Path, origen: Path, ffprobe: Path) -> Path:
     try:
         ficha = ficha_desde_ffprobe(sondear(origen, ffprobe), origen, origen.stat().st_mtime)
     except (SondaFallida, FichaNoValida, OSError) as error:
-        raise ErrorParaUsuario("No he podido leer ese archivo como sonido. Prueba con un WAV o un MP3.",
+        raise ErrorParaUsuario(t("cancion.ilegible"),
                                str(getattr(error, "mensaje", None) or error)) from error
     if ficha.tipo != "audio":
-        raise ErrorParaUsuario("Ese archivo no es de sonido. La canción tiene que ser un WAV, MP3 o parecido.",
+        raise ErrorParaUsuario(t("cancion.no-es-sonido"),
                                str(origen))
     relativa = carpeta_de_musica(con) / origen.name
     destino = proyecto / relativa
@@ -88,15 +89,14 @@ def anadir(ctx, con, proyecto: Path, origen: Path, ffprobe: Path) -> Path:
         elegir(con, proyecto, destino)
         return destino
     if destino.exists():
-        raise ErrorParaUsuario(f"Ya hay otro archivo que se llama «{origen.name}» en la carpeta de música del "
-                               "proyecto. Cambia el nombre de la canción y vuelve a añadirla.", str(destino))
-    ctx.progreso(0, None, f"Copiando {origen.name}…")
+        raise ErrorParaUsuario(t("cancion.nombre-ocupado", name=origen.name), str(destino))
+    ctx.progreso(0, None, t("cancion.copiando", name=origen.name))
     try:
         huella = copiar_verificado(origen, [destino], lambda _: None, lambda: _cancelado(ctx))
     except DiscoLleno as error:
-        raise ErrorParaUsuario("No queda sitio en el disco del proyecto para copiar la canción.", str(error)) from error
+        raise ErrorParaUsuario(t("cancion.sin-espacio"), str(error)) from error
     except FalloCopia as error:
-        raise ErrorParaUsuario("No he podido copiar la canción. El original no se ha tocado.", str(error)) from error
+        raise ErrorParaUsuario(t("cancion.no-copiada"), str(error)) from error
     ficha_dict = ficha_a_dict(ficha)
     with con:
         importacion = con.execute(
@@ -125,10 +125,10 @@ def _texto_directo(fichas: list) -> str:
     camaras = len({f.camara for f in fichas if f.tipo == "video"})
     hay_grabadora = any(f.tipo == "audio" for f in fichas)
     if camaras == 1:
-        return "La cámara y la grabadora."
+        return t("cancion.camara-grabadora")
     if hay_grabadora:
-        return f"{camaras} cámaras y la grabadora entre sí."
-    return f"{camaras} cámaras entre sí."
+        return t("cancion.camaras-grabadora", camaras=camaras)
+    return t("cancion.camaras", camaras=camaras)
 
 
 def resumen(con, proyecto: Path, fichas: list, carpetas: dict, tipo: str | None) -> dict:
@@ -139,11 +139,11 @@ def resumen(con, proyecto: Path, fichas: list, carpetas: dict, tipo: str | None)
     audios = [{"ruta": clave(f.ruta, proyecto), "nombre": f.ruta.name,
                "carpeta": "/".join(carpetas.get(f.ruta, ()))} for f in fichas if f.tipo == "audio"]
     if ruta is not None:
-        plan = f"Cada toma con la canción «{ruta.name}»."
+        plan = t("cancion.con-cancion", name=ruta.name)
     elif hay_algo_que_sincronizar(fichas, None):
         plan = _texto_directo(fichas)
     else:
-        plan = "No hay nada que sincronizar: hace falta una canción, o audio de grabadora, o dos cámaras."
+        plan = t("cancion.sin-material")
     from asistente.montaje import _formato_mayoritario
     videos = [f for f in fichas if f.tipo == "video" and f.fps]
     fps = float(_formato_mayoritario(videos).fps) if videos else None
@@ -160,4 +160,4 @@ def elegir_por_clave(con, proyecto: Path, fichas: list, valor: str | None) -> No
         if f.tipo == "audio" and clave(f.ruta, Path(proyecto)) == valor:
             elegir(con, proyecto, f.ruta)
             return
-    raise ErrorParaUsuario("Esa canción ya no está en el proyecto. Vuelve a abrir Preparar.", valor)
+    raise ErrorParaUsuario(t("cancion.ya-no-esta"), valor)

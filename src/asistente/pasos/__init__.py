@@ -8,6 +8,7 @@ misma carpeta (bin) que el original.
 
 import logging
 
+from asistente.idiomas import t
 from asistente.pasos.base import Entorno, Paso, ResultadoPaso
 from asistente.pasos.analizar import PASO_ANALIZAR
 from asistente.pasos.beats import PASO_BEATS
@@ -36,7 +37,7 @@ def ejecutar_pasos(ctx, entorno: Entorno, pasos: dict[str, dict]) -> dict[str, R
     """`pasos`: id → ajustes (con `activo`). Publica el estado de cada paso con `ctx.detalle(pasos=…)`."""
     lista = list(PASOS)
     activo = {p.id: bool(pasos.get(p.id, {}).get("activo")) for p in lista}
-    estado = [{"id": p.id, "nombre": p.nombre, "estado": "esperando" if activo[p.id] else "apagado",
+    estado = [{"id": p.id, "nombre": t(p.nombre), "estado": "esperando" if activo[p.id] else "apagado",
                "hecho": 0, "total": None} for p in lista]
 
     def publicar():
@@ -50,8 +51,8 @@ def ejecutar_pasos(ctx, entorno: Entorno, pasos: dict[str, dict]) -> dict[str, R
         ctx.comprobar_cancelado()
         apagadas = [d for d in paso.depende_de if not activo.get(d)]
         if apagadas:
-            nombres = ", ".join(f"«{p.nombre}»" for p in lista if p.id in apagadas)
-            ctx.incidencia(f"«{paso.nombre}» no se ha hecho: necesita {nombres}, que está apagado.")
+            nombres = ", ".join(f"«{t(p.nombre)}»" for p in lista if p.id in apagadas)
+            ctx.incidencia(t("pasos.dependencia", nombre=t(paso.nombre), nombres=nombres))
             fila["estado"] = "apagado"
             publicar()
             continue
@@ -71,12 +72,12 @@ def ejecutar_pasos(ctx, entorno: Entorno, pasos: dict[str, dict]) -> dict[str, R
             raise
         except Exception as error:  # un paso roto no para los demás
             registro.exception("Fallo en el paso %s", paso.id)
-            texto = f"«{paso.nombre}» ha fallado y no se ha terminado ({error}). Los demás pasos siguen."
+            nombre = t(paso.nombre)
+            texto = t("pasos.fallo", nombre=nombre, error=error)
             ctx.incidencia(texto)
             resultados[paso.id] = ResultadoPaso(errores=[texto], datos={"fallidos": [{
-                "archivo": None, "paso": paso.nombre, "motivo": str(error),
-                "consejo": "Vuelve a pulsar Empezar: lo ya hecho no se repite. Si se repite el fallo, "
-                           "guarda el informe y pásaselo a quien te dio la app."}]})
+                "archivo": None, "paso": nombre, "motivo": str(error),
+                "consejo": t("pasos.consejo")}]})
             fila["estado"] = "error"
             publicar()
             continue

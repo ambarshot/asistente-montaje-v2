@@ -9,6 +9,7 @@ import os
 from fractions import Fraction
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.codificadores import args_video, orden
 from asistente.derivados import apuntar, fila_de, limpiar_partes, ya_hecho
 from asistente.salida import ruta_libre
@@ -85,18 +86,18 @@ def _verificar(original: dict, proxy: dict) -> str | None:
     vo, vp = _video(original), _video(proxy)
     esperado = tamano_proxy(vo.get("width") or 0, vo.get("height") or 0)
     if (vp.get("width"), vp.get("height")) != esperado:
-        return f"tamaño {vp.get('width')}×{vp.get('height')}, esperado {esperado[0]}×{esperado[1]}"
+        return t("pasos.proxies.tamano-distinto", valor=vp.get('width'), valor2=vp.get('height'), valor3=esperado[0], valor4=esperado[1])
     if vp.get("r_frame_rate") != vo.get("r_frame_rate"):
-        return f"fps {vp.get('r_frame_rate')}, el original {vo.get('r_frame_rate')}"
+        return t("pasos.proxies.fps-distinto", valor=vp.get('r_frame_rate'), valor2=vo.get('r_frame_rate'))
     if vo.get("nb_frames") and vp.get("nb_frames") != vo.get("nb_frames"):
-        return f"{vp.get('nb_frames')} fotogramas, el original {vo.get('nb_frames')}"
+        return t("pasos.proxies.fotogramas-distintos", valor=vp.get('nb_frames'), valor2=vo.get('nb_frames'))
     if _timecode(proxy) != _timecode(original):
-        return f"timecode {_timecode(proxy)}, el original {_timecode(original)}"
+        return t("pasos.proxies.timecode-distinto", valor=_timecode(proxy), valor2=_timecode(original))
     canales = [s.get("channels") for s in _audios_visibles(original)]
     if [s.get("channels") for s in _audios_visibles(proxy)] != canales:
-        return f"pistas de audio distintas (el original: {canales})"
+        return t("pasos.proxies.pistas-distintas", canales=canales)
     if _rotacion(proxy) != _rotacion(original):
-        return "ha perdido el giro del vídeo vertical"
+        return t("pasos.proxies.giro-perdido")
     return None
 
 
@@ -125,7 +126,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
             ctx.comprobar_cancelado()
             entorno.avance(numero - 1, total)
             nombre = ficha.ruta.name
-            ctx.progreso(numero - 1, total, f"Clip {numero} de {total}: {nombre}")
+            ctx.progreso(numero - 1, total, t("pasos.cfr.progreso", numero=numero, total=total, nombre=nombre))
             if ya_hecho(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta):
                 resultado.saltados += 1
                 continue
@@ -146,26 +147,23 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                                     float(ficha.duracion))
                     problema = _verificar(original, sondear(parte, entorno.ffprobe))
                     if problema:
-                        raise FfmpegFallido("El proxy no coincide con el original.", problema)
+                        raise FfmpegFallido(t("pasos.proxies.proxy-no-coincide"), problema)
                 except Cancelado:
                     borrar(parte)
                     raise
                 except (FfmpegFallido, SondaFallida) as error:
                     borrar(parte)
                     if sin_espacio(error.detalle):
-                        raise ErrorParaUsuario(f"No queda espacio en {destino.anchor or destino.parent}. Libera espacio "
-                                               "y pulsa Empezar otra vez: lo ya hecho no se repite.", error.detalle)
+                        raise ErrorParaUsuario(t("pasos.cfr.sin-espacio", valor=destino.anchor or destino.parent), error.detalle)
                     fallos.append((codificador, error))
                     continue
                 os.replace(parte, destino)
                 apuntar(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta, destino, codificador, "hecho")
                 if destino.stem not in (Path(nombre).stem + SUFIJO, Path(nombre).stem):   # «Path.stem» = proxy de la 1.0.0
-                    ctx.incidencia(f"«{nombre}»: su proxy se llama «{destino.name}» porque otro clip del mismo bin se "
-                                   "llama igual; en Premiere adjúntalo a mano.")
+                    ctx.incidencia(t("pasos.proxies.proxy-otro-nombre", nombre=nombre, name=destino.name))
                 if fallos:
-                    con_que = "el procesador" if codificador.startswith("lib") else codificador
-                    ctx.incidencia(f"«{nombre}»: la gráfica ({fallos[0][0]}) falló con este clip; "
-                                   f"he hecho el proxy con {con_que}.")
+                    con_que = t("pasos.cfr.procesador") if codificador.startswith("lib") else codificador
+                    ctx.incidencia(t("pasos.proxies.gpu-fallo", nombre=nombre, valor=fallos[0][0], con_que=con_que))
                 resultado.hechos += 1
                 break
             else:
@@ -182,16 +180,15 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
 
 
 def _fallo(ctx, entorno, resultado, ficha, receta, mensaje, detalle) -> None:
-    texto = f"«{ficha.ruta.name}»: no he podido hacer su proxy ({mensaje})."
+    texto = t("pasos.proxies.fallo-clip", name=ficha.ruta.name, mensaje=mensaje)
     ctx.incidencia(texto)
     resultado.errores.append(texto)
     resultado.datos.setdefault("fallidos", []).append({
-        "archivo": ficha.ruta.name, "paso": "Proxies", "motivo": mensaje,
-        "consejo": "Ese clip se monta sin proxy: funciona igual, solo va más lento. Si no se reproduce bien, "
-                   "cópialo otra vez de la tarjeta y pulsa Empezar."})
+        "archivo": ficha.ruta.name, "paso": t("pasos.proxies.etiqueta"), "motivo": mensaje,
+        "consejo": t("pasos.proxies.consejo")})
     apuntar(entorno.con, entorno.proyecto, ficha.ruta, "proxy", receta, ficha.ruta, None, "error", detalle or mensaje)
 
 
-PASO_PROXIES = Paso("proxies", "Proxies",
-                    "Copias ligeras para montar con fluidez; en Premiere se usan con «Adjuntar proxies».",
+PASO_PROXIES = Paso("proxies", "pasos.proxies.nombre",
+                    "pasos.proxies.descripcion",
                     (), ejecutar)

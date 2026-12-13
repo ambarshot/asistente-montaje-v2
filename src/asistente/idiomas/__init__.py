@@ -33,7 +33,7 @@ def _idioma_sistema() -> str:
 
 def idioma_actual() -> str:
     try:
-        elegido = (carpeta_datos() / "idioma.txt").read_text(encoding="utf-8").strip()
+        elegido = (carpeta_datos(crear=False) / "idioma.txt").read_text(encoding="utf-8").strip()
     except (OSError, UnicodeError):
         elegido = ""
     if elegido in idiomas_disponibles():

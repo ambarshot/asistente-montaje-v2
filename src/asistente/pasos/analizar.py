@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from asistente.idiomas import t as traducir
 from asistente import medir as medidor
 from asistente.analisis import PESOS, VERSION, Medidas, eventos, referencia_nitidez, texto_evento, tramos
 from asistente.derivados import clave, limpiar_partes
@@ -92,15 +93,15 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
             if m is not None:
                 saltados += 1
             else:
-                ctx.progreso(n, len(lista), f"Analizando {ficha.ruta.name}…")
+                ctx.progreso(n, len(lista), traducir("pasos.analizar.analizando", name=ficha.ruta.name))
                 try:
                     def al_avanzar(fraccion, n=n, nombre=ficha.ruta.name):
-                        ctx.progreso(n, len(lista), f"Analizando {nombre}… ({int(fraccion * 100)} %)")
+                        ctx.progreso(n, len(lista), traducir("pasos.analizar.progreso", nombre=nombre, valor=int(fraccion * 100)))
 
                     m = medidor.medir(ctx, entorno.ffmpeg, ficha, tmp, al_avanzar)
                 except (medidor.NoMedible, FfmpegFallido, OSError) as error:
-                    motivo = str(error) or "no se ha podido leer"
-                    texto = f"«{ficha.ruta.name}»: no lo he podido analizar ({motivo}). Los demás siguen."
+                    motivo = str(error) or traducir("pasos.analizar.no-leido")
+                    texto = traducir("pasos.analizar.no-analizado", name=ficha.ruta.name, motivo=motivo)
                     ctx.incidencia(texto)
                     no_medibles.append(ficha.ruta.name)
                     errores.append(texto)
@@ -108,8 +109,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                 try:
                     m.guardar(ruta)
                 except OSError as error:      # sin sitio, sin permiso…: se usa igual y se mide otra vez la próxima
-                    ctx.incidencia(f"No he podido guardar el análisis de «{ficha.ruta.name}» ({error}); "
-                                   "lo repetiré la próxima vez.")
+                    ctx.incidencia(traducir("pasos.analizar.no-guardado", name=ficha.ruta.name, error=error))
                 hechos += 1
             medidas[origen] = (ficha, m, ruta)
     finally:
@@ -143,6 +143,5 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     return ResultadoPaso(hechos=hechos, saltados=saltados, errores=errores, datos=datos)
 
 
-PASO_ANALIZAR = Paso("analizar", "Analizar y Selects",
-                     "Avisos de desenfoque, imagen movida, exposición y sonido saturado (marcadores rojos), y la "
-                     "secuencia «Selects» con los mejores tramos.", (), ejecutar)
+PASO_ANALIZAR = Paso("analizar", "pasos.analizar.nombre",
+                     "pasos.analizar.descripcion", (), ejecutar)

@@ -11,6 +11,7 @@ from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.codificadores import args_video, orden
 from asistente.derivados import apuntar, fila_de, limpiar_partes, ya_hecho
 from asistente.pasos.base import Paso, ResultadoPaso
@@ -76,11 +77,11 @@ def _verificar(original: dict, convertido: dict, fps: Fraction, diez_bits: bool)
         if valor is None or abs(valor - fps) / fps > Fraction(1, 1000):
             return f"{clave} = {v.get(clave)}, esperado {_texto_fps(fps)}"
     if abs(_duracion(convertido) - _duracion(original)) > 1.5 / float(fps):
-        return f"duración {_duracion(convertido):.3f} s, el original {_duracion(original):.3f} s"
+        return t("pasos.cfr.duracion-distinta", valor=_duracion(convertido), valor2=_duracion(original))
     if _audio(convertido) != _audio(original):
-        return f"pistas de audio {_audio(convertido)}, el original {_audio(original)}"
+        return t("pasos.cfr.pistas-distintas", valor=_audio(convertido), valor2=_audio(original))
     if diez_bits and not _diez_bits(convertido):
-        return f"ha perdido los 10 bits ({v.get('pix_fmt')})"
+        return t("pasos.cfr.diez-bits", valor=v.get('pix_fmt'))
     return None
 
 
@@ -114,10 +115,10 @@ def _destino(entorno, ficha) -> Path:
 
 def motivo_sistema(error: Exception) -> str:
     if isinstance(error, PermissionError):
-        return "el archivo está abierto en otro programa o no hay permiso para escribirlo"
+        return t("pasos.cfr.sin-permiso")
     if isinstance(error, OSError):
-        return f"Windows no ha podido leer o escribir el archivo: {error.strerror or error}"
-    return f"datos inesperados del archivo ({error})"
+        return t("pasos.cfr.error-windows", valor=error.strerror or error)
+    return t("pasos.cfr.datos-inesperados", error=error)
 
 
 def sin_espacio(detalle: str) -> bool:
@@ -140,7 +141,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
             ctx.comprobar_cancelado()
             entorno.avance(numero - 1, total)
             nombre = ficha.ruta.name
-            ctx.progreso(numero - 1, total, f"Clip {numero} de {total}: {nombre}")
+            ctx.progreso(numero - 1, total, t("pasos.cfr.progreso", numero=numero, total=total, nombre=nombre))
             fps = fps_destino(por_camara[ficha.camara])
             receta = {"fps": _texto_fps(fps), "version": VERSION}
             hecho = ya_hecho(entorno.con, entorno.proyecto, ficha.ruta, "cfr", receta)
@@ -171,23 +172,21 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                     convertido = sondear(parte, entorno.ffprobe)
                     problema = _verificar(original, convertido, fps, diez)
                     if problema:
-                        raise FfmpegFallido("El convertido no ha salido igual que el original.", problema)
+                        raise FfmpegFallido(t("pasos.cfr.conversion-no-coincide"), problema)
                 except Cancelado:
                     borrar(parte)
                     raise
                 except (FfmpegFallido, SondaFallida) as error:
                     borrar(parte)
                     if sin_espacio(error.detalle):
-                        raise ErrorParaUsuario(f"No queda espacio en {destino.anchor or destino.parent}. Libera espacio "
-                                               "y pulsa Empezar otra vez: lo ya hecho no se repite.", error.detalle)
+                        raise ErrorParaUsuario(t("pasos.cfr.sin-espacio", valor=destino.anchor or destino.parent), error.detalle)
                     fallos.append((codificador, error))
                     continue
                 os.replace(parte, destino)
                 apuntar(entorno.con, entorno.proyecto, ficha.ruta, "cfr", receta, destino, codificador, "hecho")
                 if fallos:
-                    con_que = "el procesador" if codificador.startswith("lib") else codificador
-                    ctx.incidencia(f"«{nombre}»: la gráfica ({fallos[0][0]}) falló con este clip; "
-                                   f"lo he convertido con {con_que}.")
+                    con_que = t("pasos.cfr.procesador") if codificador.startswith("lib") else codificador
+                    ctx.incidencia(t("pasos.cfr.gpu-fallo", nombre=nombre, valor=fallos[0][0], con_que=con_que))
                 resultado.sustituciones[ficha.ruta] = _ficha_convertida(ficha, destino, fps, convertido)
                 resultado.hechos += 1
                 break
@@ -208,17 +207,16 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
 
 
 def _fallo(ctx, entorno, resultado, ficha, receta, destino, mensaje, detalle) -> None:
-    texto = f"«{ficha.ruta.name}»: no he podido convertirlo a fps fijos ({mensaje}). Se usa el original."
+    texto = t("pasos.cfr.fallo-clip", name=ficha.ruta.name, mensaje=mensaje)
     ctx.incidencia(texto)
     resultado.errores.append(texto)
     resultado.datos.setdefault("fallidos", []).append({
-        "archivo": ficha.ruta.name, "paso": "Convertir a fps fijos", "motivo": mensaje,
-        "consejo": "El XML usa el original (puede desfasarse el sonido). Comprueba si el clip se reproduce bien; "
-                   "si no, cópialo otra vez de la tarjeta y pulsa Empezar: lo ya hecho no se repite."})
+        "archivo": ficha.ruta.name, "paso": t("pasos.cfr.etiqueta"), "motivo": mensaje,
+        "consejo": t("pasos.cfr.consejo")})
     apuntar(entorno.con, entorno.proyecto, ficha.ruta, "cfr", receta, destino or ficha.ruta, None, "error",
             detalle or mensaje)
 
 
-PASO_CFR = Paso("cfr", "Convertir a fps fijos",
-                "Los clips de móvil con velocidad variable pasan a fps fijos para que el sonido no se desfase.",
+PASO_CFR = Paso("cfr", "pasos.cfr.nombre",
+                "pasos.cfr.descripcion",
                 (), ejecutar)

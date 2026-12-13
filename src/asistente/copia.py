@@ -15,6 +15,7 @@ from pathlib import Path
 
 import xxhash
 
+from asistente.idiomas import t
 from asistente.trabajos import Cancelado
 
 registro = logging.getLogger(__name__)
@@ -112,7 +113,7 @@ def copiar_verificado(origen: Path, destinos: list[Path], avance: Callable[[int]
     origen, destinos = Path(origen), [Path(d) for d in destinos]
     for destino in destinos:
         if destino.exists():
-            raise FalloCopia("escritura", f"Ya existe «{destino}» y no se sobrescribe nada.")
+            raise FalloCopia("escritura", t("copia.destino-existe", destino=destino))
     partes = [d.with_name(d.name + ".parte") for d in destinos]
     abiertos = []
     try:
@@ -121,7 +122,7 @@ def copiar_verificado(origen: Path, destinos: list[Path], avance: Callable[[int]
                 destino.parent.mkdir(parents=True, exist_ok=True)
             entrada = open(origen, "rb")
         except FileNotFoundError as error:
-            raise FalloCopia("lectura", f"No encuentro el original: {error}") from error
+            raise FalloCopia("lectura", t("copia.falta-original", error=error)) from error
         except OSError as error:
             if _es_disco_lleno(error):
                 raise DiscoLleno(str(error)) from error
@@ -176,12 +177,12 @@ def copiar_verificado(origen: Path, destinos: list[Path], avance: Callable[[int]
             try:
                 obtenida = leer_sin_cache(parte, cancelado)
             except OSError as error:
-                raise FalloCopia("verificacion", f"No he podido releer la copia: {error}") from error
+                raise FalloCopia("verificacion", t("copia.relectura", error=error)) from error
             if obtenida != esperada:
-                raise FalloCopia("verificacion", f"La copia de «{origen.name}» no es idéntica al original.")
+                raise FalloCopia("verificacion", t("copia.no-identica", name=origen.name))
         for parte, destino in zip(partes, destinos):
             if destino.exists():
-                raise FalloCopia("escritura", f"Ya existe «{destino}» y no se sobrescribe nada.")
+                raise FalloCopia("escritura", t("copia.destino-existe", destino=destino))
             os.replace(parte, destino)
         return esperada
     except BaseException:

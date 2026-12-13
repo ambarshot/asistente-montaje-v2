@@ -4,6 +4,7 @@ import logging
 from collections import Counter
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.fcpxml import escribir_fcpxml
 from asistente.fichas import FichaNoValida, ficha_desde_ffprobe
 from asistente.inventario import listar_archivos, tipo_de
@@ -33,11 +34,11 @@ def _relativa(ruta: Path, carpeta: Path) -> str:
 
 def _aviso_de_otros(otros: list) -> str:
     """Una sola línea con lo que no entra en el XML, agrupado por tipo: nada se salta en silencio."""
-    cuenta = Counter(Path(e.name).suffix.lower() or "sin extensión" for e in otros)
+    cuenta = Counter(Path(e.name).suffix.lower() or t("crear_xml.sin-extension") for e in otros)
     detalle = ", ".join(f"{ext} ({n})" for ext, n in sorted(cuenta.items(), key=lambda par: (-par[1], par[0])))
     if len(otros) == 1:
-        return f"1 archivo no es vídeo ni sonido y no entra en el XML: {detalle}."
-    return f"{len(otros)} archivos no son vídeo ni sonido y no entran en el XML: {detalle}."
+        return t("crear_xml.no-es-medio", detalle=detalle)
+    return t("crear_xml.no-son-medios", valor=len(otros), detalle=detalle)
 
 
 def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | None = None,
@@ -89,7 +90,7 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
         if assembly is not None:
             proyecto.secuencias.append(assembly)
         elif any(t.escena or t.plano for t in tomas.values()):
-            de_assembly.append("No he creado el «03_Assembly»: ninguna toma del parte es buena ni dudosa.")
+            de_assembly.append(t("crear_xml.sin-tomas"))
         if avisos is not None:
             avisos += de_assembly
     # En el orden del montaje: 00_Stringouts (con sus sub-bins) y luego 01, 02, 03… 99 por su número.
@@ -122,14 +123,13 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
     carpeta, destino = Path(carpeta), Path(destino)
     if dentro_de(destino, carpeta):
         raise ErrorParaUsuario(
-            "No puedo guardar el XML dentro de la carpeta del material: el original no se toca. "
-            "Elige la subcarpeta concreta del material (por ejemplo, la de la tarjeta), no una tan general.",
-            f"Destino: {destino}")
+            t("crear_xml.destino-en-original"),
+            t("crear_xml.destino", destino=destino))
     ffprobe = buscar_herramienta("ffprobe")
     if ffprobe is None:
-        raise ErrorParaUsuario("Falta una pieza de la app (ffprobe). Vuelve a instalarla.")
+        raise ErrorParaUsuario(t("servidor.falta-ffprobe"))
 
-    ctx.progreso(0, None, "Buscando archivos…")
+    ctx.progreso(0, None, t("crear_xml.buscando"))
     todos = listar_archivos(ctx, carpeta)
     utiles = [e for e in todos if tipo_de(e.name) != "otros" and not e.name.startswith("._")]
     otros = [e for e in todos if tipo_de(e.name) == "otros" or e.name.startswith("._")]
@@ -141,7 +141,7 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
     total = len(candidatos)
     for numero, entrada in enumerate(candidatos, start=1):
         ctx.comprobar_cancelado()
-        ctx.progreso(numero - 1, total, f"Leyendo {numero} de {total}")
+        ctx.progreso(numero - 1, total, t("crear_xml.leyendo", numero=numero, total=total))
         ruta = Path(entrada.path)
         try:
             datos = sondear(ruta, ffprobe)
@@ -152,7 +152,7 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
             ctx.incidencia(f"«{_relativa(ruta, carpeta)}»: {error}")
         except Exception as error:  # un archivo raro nunca tumba el trabajo
             registro.exception("Fallo inesperado leyendo %s", ruta)
-            ctx.incidencia(f"«{_relativa(ruta, carpeta)}»: no he podido leerlo ({error}). Lo he saltado.")
+            ctx.incidencia(t("crear_xml.lectura-fallida", valor=_relativa(ruta, carpeta), error=error))
 
     fichas, de_derivados = ajustar_derivados(fichas)     # C0363_stabilized.mp4 con la cámara de C0363
     for aviso in de_derivados:
@@ -164,15 +164,15 @@ def crear_xml(ctx, carpeta: Path, destino: Path) -> dict:
     cuenta = {t: sum(1 for f in fichas if f.tipo == t) for t in ("video", "audio", "foto")}
     cuenta["foto"] += fotos
     if not cuenta["video"]:
-        raise ErrorParaUsuario("No he encontrado vídeos en esta carpeta.",
-                               f"Audio: {cuenta['audio']} · Fotos: {cuenta['foto']} · Carpeta: {carpeta}")
+        raise ErrorParaUsuario(t("crear_xml.sin-videos"),
+                               t("crear_xml.resumen-sin-videos", valor=cuenta['audio'], valor2=cuenta['foto'], carpeta=carpeta))
     for aviso in incidencias_de(fichas):
         ctx.incidencia(aviso)
     if otros:
         ctx.incidencia(_aviso_de_otros(otros))
 
     ctx.comprobar_cancelado()
-    ctx.progreso(total, total, "Escribiendo los XML…")
+    ctx.progreso(total, total, t("importar.escribiendo-xml"))
     ruta_xml, ruta_fcpxml, stringouts = xml_de_fichas(fichas, carpeta.name or "Material", destino)
     return {"xml": str(ruta_xml), "fcpxml": str(ruta_fcpxml), "carpeta": str(destino), "stringouts": stringouts,
             "clips": cuenta["video"], "audios": cuenta["audio"], "fotos": cuenta["foto"],

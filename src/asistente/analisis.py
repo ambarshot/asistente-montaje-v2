@@ -4,6 +4,7 @@ Las medidas (imagen a 5 muestras/s, sonido a 50 ms) se guardan aparte; cambiar u
 recalcula esto. Umbrales de la v1 (`deteccion.py`), que se probaron con material real. Lo nuevo: el
 aviso «Borroso o barrido» (la v1 se lo tragaba) y «Barrido intencionado», que informa y no resta.
 """
+from asistente.idiomas import t
 
 import io
 import os
@@ -13,9 +14,9 @@ from pathlib import Path
 import numpy as np
 
 VERSION = 2
-NOMBRES = {"desenfoque": "Desenfocado", "borroso_barrido": "Borroso o barrido", "movida": "Imagen movida",
-           "sobreexpuesto": "Sobreexpuesto", "subexpuesto": "Subexpuesto", "saturado": "Audio saturado",
-           "silencio": "Silencio", "barrido": "Barrido intencionado", "corte": "Cambio de plano"}
+NOMBRES = {"desenfoque": "analisis.desenfoque", "borroso_barrido": "analisis.borroso-barrido", "movida": "analisis.movida",
+           "sobreexpuesto": "analisis.sobreexpuesto", "subexpuesto": "analisis.subexpuesto", "saturado": "analisis.saturado",
+           "silencio": "analisis.silencio", "barrido": "analisis.barrido", "corte": "analisis.corte"}
 PESOS = {"desenfoque": 40, "borroso_barrido": 25, "movida": 30, "sobreexpuesto": 25, "subexpuesto": 25,
          "saturado": 20, "silencio": 0, "barrido": 0}
 BONUS_NITIDEZ = 10
@@ -99,8 +100,8 @@ def _mmss(segundos: float) -> str:
 
 def texto_evento(e: Evento) -> str:
     if e.tipo == "corte" or _mmss(e.inicio) == _mmss(e.fin):
-        return f"{NOMBRES[e.tipo]} en {_mmss(e.inicio)}"
-    return f"{NOMBRES[e.tipo]} del {_mmss(e.inicio)} al {_mmss(e.fin)}"
+        return t("analisis.evento-en", valor=t(NOMBRES[e.tipo]), valor2=_mmss(e.inicio))
+    return t("analisis.evento-entre", valor=t(NOMBRES[e.tipo]), valor2=_mmss(e.inicio), valor3=_mmss(e.fin))
 
 
 def _rachas(mascara: np.ndarray, paso: float, minimo: float, hueco: float) -> list[tuple[float, float]]:
@@ -226,7 +227,7 @@ def tramos(m: Medidas, evs: list[Evento], duracion: float, pesos: dict | None = 
         for e in evs:
             if e.tipo in ("corte",) or pesos.get(e.tipo, 0) <= 0:
                 if e.tipo == "barrido" and e.inicio < b and a < e.fin:
-                    razones.append(f"{texto_evento(e)} (no resta: puede servir de transición)")
+                    razones.append(t("analisis.transicion", valor=texto_evento(e)))
                 continue
             comun = min(b, e.fin) - max(a, e.inicio)
             if comun >= min(0.5, 0.3 * (b - a)):
@@ -239,9 +240,9 @@ def tramos(m: Medidas, evs: list[Evento], duracion: float, pesos: dict | None = 
             extra = int(round(BONUS_NITIDEZ * min(1.0, max(0.0, propia / nitidez_proyecto - 1))))
             if extra:
                 nota += extra
-                razones.append(f"+{extra}: más nítido que la media del proyecto")
+                razones.append(t("analisis.nitidez", extra=extra))
         if vetado and nota > NOTA_VETADA:
             nota = NOTA_VETADA
-            razones.append(f"Como mucho {NOTA_VETADA}: el defecto ocupa casi todo el tramo")
+            razones.append(t("analisis.nota-limitada", NOTA_VETADA=NOTA_VETADA))
         salida.append(Tramo(round(a, 3), round(b, 3), max(0, min(100, nota)), razones))
     return salida

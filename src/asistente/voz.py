@@ -22,6 +22,7 @@ from typing import Callable
 
 import numpy as np
 
+from asistente.idiomas import t
 from asistente import descargas
 from asistente.descargas import Archivo
 from asistente.procesos import FfmpegFallido, ejecutar_ffmpeg
@@ -135,14 +136,14 @@ def descargar_cuda(ctx, avance=None) -> None:
         datos = descargas.leer_json(f"https://pypi.org/pypi/{paquete}/{version}/json")
         rueda = next((f for f in datos.get("urls", []) if f["filename"].endswith("win_amd64.whl")), None)
         if not rueda:
-            raise ErrorVoz(f"No encuentro {paquete} {version} para Windows.")
+            raise ErrorVoz(t("voz.falta-paquete", paquete=paquete, version=version))
         archivos.append(Archivo(rueda["url"], carpeta_cuda() / "descargas" / rueda["filename"], rueda["size"],
                                 rueda["digests"]["sha256"]))
     descargas.descargar_varios(ctx, archivos, avance)
     for a in archivos:
         descargas.extraer(a.destino, carpeta_cuda(), lambda n: n.lower().endswith(".dll") and "/bin/" in n)
     if not cuda_lista():
-        raise ErrorVoz("Las librerías de NVIDIA descargadas no están completas.")
+        raise ErrorVoz(t("voz.cuda-incompleta"))
     _marcar_completo(carpeta_cuda())
     for a in archivos:
         a.destino.unlink(missing_ok=True)
@@ -183,7 +184,7 @@ def descargar_modelo(ctx, nombre: str, avance=None) -> Path:
                         f.get("size", 0), (f.get("lfs") or {}).get("oid", ""))
                 for f in lista if f.get("type") == "file" and f["path"] in ARCHIVOS_MODELO]
     if not any(a.destino.name == "model.bin" for a in archivos):
-        raise ErrorVoz(f"El modelo «{nombre}» no está disponible.")
+        raise ErrorVoz(t("voz.falta-modelo", nombre=nombre))
     descargas.descargar_varios(ctx, archivos, avance)
     _marcar_completo(ruta_modelo(nombre))
     return ruta_modelo(nombre)
@@ -195,9 +196,9 @@ def leer_audio(ctx, ffmpeg: Path, ficha, tmp: Path) -> np.ndarray:
     """El sonido del clip en mono a 16 kHz (float32), como lo quiere Whisper. Prueba las primeras pistas
     (la `apac` del iPhone no se deja leer y se pasa a la siguiente). El temporal se borra siempre."""
     if not ficha.canales_audio:
-        raise SinVoz("No tiene sonido.")
+        raise SinVoz(t("voz.sin-sonido"))
     if float(ficha.duracion) < DURACION_MINIMA:
-        raise SinVoz(f"Dura menos de {DURACION_MINIMA:g} s.")
+        raise SinVoz(t("voz.audio-corto", DURACION_MINIMA=DURACION_MINIMA))
     tmp = Path(tmp)
     tmp.mkdir(parents=True, exist_ok=True)
     parte = tmp / f"voz-{uuid.uuid4().hex}.parte"
@@ -210,7 +211,7 @@ def leer_audio(ctx, ffmpeg: Path, ficha, tmp: Path) -> np.ndarray:
             except FfmpegFallido:
                 continue
             return np.fromfile(parte, dtype="<f4")
-        raise LecturaFallida("ffmpeg no ha podido sacar su sonido")
+        raise LecturaFallida(t("voz.audio-ffmpeg"))
     finally:
         parte.unlink(missing_ok=True)
 

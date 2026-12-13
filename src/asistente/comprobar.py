@@ -68,7 +68,13 @@ def comprobar(destino: Path) -> bool:
     except Exception:
         servidor_ok = False
     try:
-        interfaz_ok = "Trae el material" in _pedir(f"{base}/") and "function" in _pedir(f"{base}/web/app.js")
+        catalogo = json.loads(_pedir(f"{base}/api/textos", clave))
+        interfaz_ok = (
+            "catalogo-idioma" in _pedir(f"{base}/")
+            and bool(catalogo["textos"].get("web.html.trae-el-material"))
+            and "function t(" in _pedir(f"{base}/web/i18n.js")
+            and "function" in _pedir(f"{base}/web/app.js")
+        )
     except Exception:
         interfaz_ok = False
     servidor.should_exit = True

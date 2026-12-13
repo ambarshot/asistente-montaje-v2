@@ -7,6 +7,7 @@ proyecto para la próxima vez.
 import threading
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente import bd, cancion
 from asistente.codificadores import detectar, orden
 from asistente.importar import _fichas_del_proyecto
@@ -20,16 +21,16 @@ from asistente.trabajos import ErrorParaUsuario
 _CANDADO = threading.Lock()
 _EN_MARCHA: set[str] = set()
 
-_NOMBRES = {"nvenc": "la gráfica NVIDIA (NVENC)", "qsv": "la gráfica Intel (Quick Sync)",
-            "amf": "la gráfica AMD (AMF)"}
+_NOMBRES = {"nvenc": "preparar.nvenc", "qsv": "preparar.qsv",
+            "amf": "preparar.amf"}
 
 
 def codificador_previsto(disponibles: dict) -> dict:
     """Con qué se harán los proxies y convertidos (el primero de la lista; si falla, el siguiente)."""
     primero = orden(disponibles, "h264", False)[0]
     if primero.startswith("lib"):
-        return {"id": primero, "texto": "el procesador (no hay gráfica compatible)"}
-    return {"id": primero, "texto": _NOMBRES[primero.split("_", 1)[1]]}
+        return {"id": primero, "texto": t("preparar.sin-gpu")}
+    return {"id": primero, "texto": t(_NOMBRES[primero.split("_", 1)[1]])}
 
 
 class _Anotador:
@@ -59,8 +60,7 @@ def preparar(ctx, proyecto: Path, pasos: dict) -> dict:
     clave = str(proyecto.resolve()).lower()
     with _CANDADO:
         if clave in _EN_MARCHA:
-            raise ErrorParaUsuario("Ya hay una preparación en marcha en este proyecto. "
-                                   "Espera a que termine o cancélala.")
+            raise ErrorParaUsuario(t("preparar.bloqueo"))
         _EN_MARCHA.add(clave)
     try:
         return _preparar(_Anotador(ctx), proyecto, pasos)
@@ -77,11 +77,11 @@ def _preparar(ctx, proyecto: Path, pedidos: dict) -> dict:
         guardar_pasos(con, ajustes)
         fichas, carpetas = _fichas_del_proyecto(con, proyecto)
         if not fichas:
-            raise ErrorParaUsuario("Todavía no hay material en este proyecto. Importa primero una tarjeta o carpeta.")
+            raise ErrorParaUsuario(t("preparar.sin-material"))
         ffmpeg, ffprobe = buscar_herramienta("ffmpeg"), buscar_herramienta("ffprobe")
         if ffmpeg is None or ffprobe is None:
-            raise ErrorParaUsuario("Falta ffmpeg en la instalación. Vuelve a instalar la app.")
-        ctx.progreso(0, None, "Comprobando la gráfica…")
+            raise ErrorParaUsuario(t("servidor.falta-ffmpeg"))
+        ctx.progreso(0, None, t("web.html.comprobando-la-grafica"))
         disponibles = detectar(ffmpeg)
         codificador = codificador_previsto(disponibles)
         entorno = Entorno(proyecto=proyecto, con=con, ffmpeg=ffmpeg, ffprobe=ffprobe, fichas=fichas,

@@ -3,6 +3,7 @@
 Fase 1: cada trabajo corre en un hilo y se cancela de forma cooperativa.
 (ffmpeg corre como proceso aparte con vigilante: ver procesos.py.)
 """
+from asistente.idiomas import t
 
 import logging
 import threading
@@ -12,8 +13,8 @@ import uuid
 
 registro = logging.getLogger(__name__)
 
-MENSAJE_ERROR = "Algo ha fallado en este trabajo. La app sigue funcionando."
-TEXTO_CANCELADO = "Cancelado. No se ha cambiado nada."
+MENSAJE_ERROR = "trabajos.error"
+TEXTO_CANCELADO = "trabajos.cancelado"
 
 
 class Cancelado(Exception):
@@ -66,7 +67,7 @@ class GestorTrabajos:
         with self._lock:
             self._trabajos[id_] = {
                 "id": id_, "tipo": tipo, "estado": "en_marcha",
-                "hecho": 0, "total": None, "texto": "Empezando…",
+                "hecho": 0, "total": None, "texto": t("trabajos.empezando"),
                 "resultado": None, "incidencias": [], "error": None,
             }
             self._contextos[id_] = ctx
@@ -134,7 +135,7 @@ class GestorTrabajos:
         try:
             resultado = funcion(ctx, *args)
         except Cancelado:
-            self._actualizar(id_, estado="cancelado", texto=TEXTO_CANCELADO)
+            self._actualizar(id_, estado="cancelado", texto=t(TEXTO_CANCELADO))
         except ErrorParaUsuario as error:
             registro.info("Trabajo %s parado: %s (%s)", id_, error.mensaje, error.detalle)
             self._actualizar(id_, estado="error", texto=error.mensaje,
@@ -142,11 +143,10 @@ class GestorTrabajos:
         except Exception as error:  # un fallo nunca tumba la app
             registro.exception("Fallo en el trabajo %s", id_)
             detalle = "".join(traceback.format_exception_only(error)).strip()
-            self._actualizar(
-                id_, estado="error", texto=MENSAJE_ERROR,
-                error={"mensaje": MENSAJE_ERROR, "detalle": detalle},
-            )
+            mensaje = t(MENSAJE_ERROR)
+            self._actualizar(id_, estado="error", texto=mensaje,
+                             error={"mensaje": mensaje, "detalle": detalle})
         else:
-            self._actualizar(id_, estado="terminado", resultado=resultado, texto="Terminado.")
+            self._actualizar(id_, estado="terminado", resultado=resultado, texto=t("trabajos.terminado"))
         finally:
             self._olvidar_viejos(id_)

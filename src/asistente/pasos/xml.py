@@ -1,6 +1,7 @@
 """Paso «Crear XML»: el XML «preparado», con los clips convertidos, los stringouts elegidos y, si los
 pasos de sonido han hecho algo, la secuencia sincronizada y los marcadores de beat."""
 
+from asistente.idiomas import t
 from asistente.crear_xml import xml_de_fichas
 from asistente.importar import ETIQUETA_RAPIDO
 from asistente.montaje import STRINGOUTS
@@ -10,8 +11,7 @@ from asistente.salida import carpeta_xml
 from asistente.sincronizado import nombre_de_la_secuencia
 
 ETIQUETA_PREPARADO = "preparado"
-AVISO_SIN_CAMBIOS = ("No hay clips convertidos, ni sincronizados, ni beats: el XML «rápido para empezar» ya vale "
-                     "y no he creado otro (importarlo dos veces duplicaría los clips).")
+AVISO_SIN_CAMBIOS = ("pasos.xml.sin-cambios")
 
 
 def ejecutar(ctx, entorno, ajustes: dict):
@@ -26,12 +26,12 @@ def ejecutar(ctx, entorno, ajustes: dict):
             notas[nueva.ruta] = notas[original]
     if (not entorno.sustituciones and sincronia is None and not entorno.beats and not entorno.analisis
             and not notas and rapido.exists()):
-        return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None, "aviso": AVISO_SIN_CAMBIOS})
+        return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None, "aviso": t(AVISO_SIN_CAMBIOS)})
     if not any(f.tipo == "video" for f in entorno.fichas):
         return ResultadoPaso(saltados=1, datos={"xml": None, "fcpxml": None,
-                                                "aviso": "No hay vídeos en el proyecto: no he creado el XML."})
+                                                "aviso": t("importar.sin-videos")})
     ctx.comprobar_cancelado()
-    ctx.progreso(0, 1, "Escribiendo el XML…")
+    ctx.progreso(0, 1, t("pasos.xml.escribiendo"))
     entorno.avance(0, 1)
     stringouts = tuple(s for s in STRINGOUTS if ajustes.get(s, True))
     avisos: list[str] = []
@@ -49,6 +49,6 @@ def ejecutar(ctx, entorno, ajustes: dict):
                                           "avisos": avisos})
 
 
-PASO_XML = Paso("xml", "Crear XML",
-                "XML para Premiere, DaVinci y Final Cut con los clips preparados y los stringouts.",
+PASO_XML = Paso("xml", "pasos.xml.nombre",
+                "pasos.xml.descripcion",
                 (), ejecutar)

@@ -4,6 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.procesos import SIN_VENTANA as _SIN_VENTANA, matar_arbol
 
 
@@ -23,13 +24,13 @@ def sondear(ruta: Path, ffprobe: Path, limite: float = 30) -> dict:
             creationflags=_SIN_VENTANA,
         )
     except OSError as error:
-        raise SondaFallida("No he podido ejecutar ffprobe.", str(error)) from error
+        raise SondaFallida(t("sonda.no-ejecutada"), str(error)) from error
     try:
         salida, errores = proceso.communicate(timeout=limite)
     except subprocess.TimeoutExpired as error:
         matar_arbol(proceso)
-        raise SondaFallida("Leer este archivo ha tardado demasiado y lo he saltado.",
-                           f"Límite: {limite} s") from error
+        raise SondaFallida(t("sonda.tiempo-agotado"),
+                           t("sonda.limite", limite=limite)) from error
 
     try:
         datos = json.loads(salida.decode("utf-8", errors="replace") or "{}")
@@ -39,5 +40,5 @@ def sondear(ruta: Path, ffprobe: Path, limite: float = 30) -> dict:
     if datos.get("streams"):
         return datos
     detalle = errores.decode("utf-8", errors="replace").strip()
-    raise SondaFallida("No he podido leer este archivo: puede estar dañado o incompleto.",
-                       detalle or f"ffprobe terminó con código {proceso.returncode}")
+    raise SondaFallida(t("sonda.no-leido"),
+                       detalle or t("sonda.codigo", returncode=proceso.returncode))

@@ -14,6 +14,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
+from asistente.idiomas import t
 from asistente import bd
 from asistente.copia import huella_archivo
 from asistente.camaras import CAMARA_DESCONOCIDA, ajustar_derivados, original_de
@@ -32,8 +33,7 @@ registro = logging.getLogger(__name__)
 
 MARGEN = 1.02
 RUTA_LARGA = 240
-AVISO_DONDE_ESTA = ("Usas el material donde está: el XML depende de que no muevas ni renombres los "
-                    "originales ni desconectes el disco. Si lo haces, el editor no encontrará los clips.")
+AVISO_DONDE_ESTA = ("plan_importacion.aviso-en-sitio")
 
 
 @dataclasses.dataclass
@@ -77,8 +77,8 @@ def _carpeta_de_camara(con, modelo: str, serie: str) -> str:
 def _leer_medio(ctx, fila: _Fila, ffprobe: Path, sony_xml: dict, modo: str = "copiar") -> None:
     """Pasa ffprobe y deja en la fila la ficha, la clase real y la cámara. Si no se puede leer → revisar."""
     e = fila.entrada
-    destino = ("Lo copio a la carpeta de revisar." if modo == "copiar"
-               else "Se queda donde está y sale en el informe para que lo revises.")
+    destino = (t("plan_importacion.copiar-a-revisar") if modo == "copiar"
+               else t("plan_importacion.dejar-en-sitio"))
     if fila.clase == "foto":
         fecha = datetime.fromtimestamp(e.mtime_ns / 1e9)
         fila.camara, fila.ficha = camara_por_carpeta(e.ruta), {"fecha": fecha.isoformat()}
@@ -93,7 +93,7 @@ def _leer_medio(ctx, fila: _Fila, ffprobe: Path, sony_xml: dict, modo: str = "co
     except Exception as error:  # un archivo raro nunca tumba el trabajo
         registro.exception("Fallo inesperado leyendo %s", e.ruta)
         fila.clase, fila.incidencia = "revisar", str(error)
-        ctx.incidencia(f"«{e.relativa}»: no he podido leerlo ({error}). {destino}")
+        ctx.incidencia(t("plan_importacion.archivo-ilegible", relativa=e.relativa, error=error, destino=destino))
         return
     fila.clase = ficha.tipo
     fila.camara, fila.serie = ficha.camara, ""
@@ -165,12 +165,12 @@ def analizar(ctx, proyecto: Path, origenes: list[Path], modo: str, copia: Path |
     proyecto = Path(proyecto)
     origenes = list(dict.fromkeys(Path(o) for o in origenes))
     if modo not in ("copiar", "donde_esta"):
-        raise ErrorParaUsuario("Modo de importación desconocido.", modo)
+        raise ErrorParaUsuario(t("plan_importacion.modo-desconocido"), modo)
     copia = Path(copia) if copia and modo == "copiar" else None
     validar_destinos(origenes, proyecto, copia)
     ffprobe = buscar_herramienta("ffprobe")
     if ffprobe is None:
-        raise ErrorParaUsuario("Falta una pieza de la app (ffprobe). Vuelve a instalarla.")
+        raise ErrorParaUsuario(t("servidor.falta-ffprobe"))
 
     con = bd.abrir_bd(proyecto)
     try:
@@ -204,7 +204,7 @@ class _CtxQueAnota:
 def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
     ctx = _CtxQueAnota(ctx)
     plantilla = plantilla_del_proyecto(con)
-    ctx.progreso(0, None, "Buscando archivos…")
+    ctx.progreso(0, None, t("crear_xml.buscando"))
     entradas: list[Entrada] = []
     for origen in origenes:
         ctx.comprobar_cancelado()
@@ -216,7 +216,7 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
     medios = [f for f in filas if f.clase in ("video", "audio", "foto")]
     for numero, fila in enumerate(medios, start=1):
         ctx.comprobar_cancelado()
-        ctx.progreso(numero - 1, len(medios), f"Leyendo {numero} de {len(medios)}")
+        ctx.progreso(numero - 1, len(medios), t("plan_importacion.leyendo", numero=numero, valor=len(medios)))
         xml = xml_de.get(fila.entrada.ruta)
         _leer_medio(ctx, fila, ffprobe, sony.leer_xml(xml) if xml else {}, modo)
 
@@ -229,13 +229,12 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
         """None si no se deja leer: entonces no se da por repetido y se intentará copiar (y avisar)."""
         if fila.entrada.ruta not in huellas:
             ctx.comprobar_cancelado()
-            ctx.progreso(0, None, f"Comparando «{fila.entrada.ruta.name}» con otros del mismo tamaño…")
+            ctx.progreso(0, None, t("plan_importacion.comparando", name=fila.entrada.ruta.name))
             try:
                 huellas[fila.entrada.ruta] = huella_archivo(fila.entrada.ruta, cancelado=lambda: _cancelado(ctx))
             except OSError as error:
                 huellas[fila.entrada.ruta] = None
-                ctx.incidencia(f"«{fila.entrada.ruta.name}»: no he podido leerlo entero para buscar repetidos "
-                               f"({error.strerror or error}). Lo intentaré copiar igualmente.")
+                ctx.incidencia(t("plan_importacion.no-busca-repetido", name=fila.entrada.ruta.name, valor=error.strerror or error))
         fila.huella = huellas[fila.entrada.ruta]
         return fila.huella
 
@@ -251,7 +250,7 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
             previas[f["tamano"]].append(f)
     vistas: dict[int, list[_Fila]] = defaultdict(list)
     if modo == "copiar":
-        ctx.progreso(0, None, "Buscando archivos repetidos…")
+        ctx.progreso(0, None, t("plan_importacion.buscando-repetidos"))
         for fila in filas:
             if fila.clase in ("sistema", "auxiliar") or fila.entrada.tamano == 0:
                 continue  # los auxiliares siguen a su clip: nunca se descartan por su cuenta
@@ -341,12 +340,11 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
     # 4. Avisos.
     avisos = []
     if modo == "donde_esta":
-        avisos.append(AVISO_DONDE_ESTA)
+        avisos.append(t(AVISO_DONDE_ESTA))
     largas = [f for f in filas if modo == "copiar" and f.estado == "pendiente"
               and len(str(proyecto / f.destino)) > RUTA_LARGA]
     if largas:
-        avisos.append(f"Hay {len(largas)} rutas muy largas (más de {RUTA_LARGA} caracteres): algunos programas "
-                      "no las abren. Mejor crea el proyecto en una carpeta con una ruta más corta.")
+        avisos.append(t("plan_importacion.rutas-largas", valor=len(largas), RUTA_LARGA=RUTA_LARGA))
     sin_serie = defaultdict(set)
     for f in filas:
         if f.clase == "video" and f.estado == "pendiente" and not f.serie and f.ficha:
@@ -354,11 +352,9 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
     for camara, tarjetas in sorted(sin_serie.items()):
         if len(tarjetas) > 1:
             nombres = ", ".join(f"«{t}»" for t in sorted(tarjetas))
-            avisos.append(f"En la carpeta «{camara}» hay clips de {nombres}. Esa cámara no guarda número de serie: "
-                          "puede que sean dos aparatos del mismo modelo y queden mezclados.")
+            avisos.append(t("plan_importacion.camara-sin-serie", camara=camara, nombres=nombres))
     if copia is not None and mismo_disco_fisico(proyecto, copia):
-        avisos.append("La copia de seguridad está en el mismo disco que el proyecto: si ese disco falla, "
-                      "se pierden las dos. Mejor usa otro disco.")
+        avisos.append(t("plan_importacion.misma-unidad"))
 
     # 5. Espacio por unidad (proyecto y copia en la misma unidad suman).
     bytes_a_copiar = sum(f.entrada.tamano for f in filas if f.estado == "pendiente") if modo == "copiar" else 0

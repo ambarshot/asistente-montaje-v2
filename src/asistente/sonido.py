@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from asistente.idiomas import t
 from asistente.fichas import Ficha
 from asistente.procesos import FfmpegFallido, ejecutar_ffmpeg
 
@@ -36,9 +37,9 @@ class SinSonido(Exception):
 def sacar_mono(ctx, ffmpeg: Path, ficha: Ficha, tmp: Path) -> np.ndarray:
     """El sonido del clip a 8 kHz, mono (todos los canales de la pista mezclados), como int16."""
     if not ficha.canales_audio:
-        raise SinSonido("No tiene sonido.")
+        raise SinSonido(t("voz.sin-sonido"))
     if float(ficha.duracion) < DURACION_MINIMA:
-        raise SinSonido(f"Dura menos de {DURACION_MINIMA:g} s.")
+        raise SinSonido(t("voz.audio-corto", DURACION_MINIMA=DURACION_MINIMA))
     tmp = Path(tmp)
     tmp.mkdir(parents=True, exist_ok=True)
     parte = tmp / f"sonido-{uuid.uuid4().hex}.parte"
@@ -55,13 +56,13 @@ def sacar_mono(ctx, ffmpeg: Path, ficha: Ficha, tmp: Path) -> np.ndarray:
             mono = np.fromfile(parte, dtype="<i2")
             break
         else:
-            raise SinSonido("No he podido leer su sonido.", pasajero=True) from fallo
+            raise SinSonido(t("sonido.no-leido"), pasajero=True) from fallo
     finally:
         parte.unlink(missing_ok=True)
     if len(mono) < DURACION_MINIMA * HZ:
-        raise SinSonido(f"Tiene menos de {DURACION_MINIMA:g} s de sonido.")
+        raise SinSonido(t("sonido.audio-corto", DURACION_MINIMA=DURACION_MINIMA))
     if int(np.abs(mono[::7]).max()) < SILENCIO:
-        raise SinSonido("Su sonido está en silencio.")
+        raise SinSonido(t("sonido.silencio"))
     return mono
 
 

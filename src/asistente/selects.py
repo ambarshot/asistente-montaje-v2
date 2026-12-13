@@ -9,6 +9,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from asistente.analisis import NOMBRES, TRAMO_MINIMO, Evento, Tramo
+from asistente.idiomas import t
 from asistente.montaje import NOMBRE_SELECTS, Clip, Formato, Item, Marcador, Pista, Secuencia, _clave_rodaje
 from asistente.sonido_debajo import SonidoDebajo, pistas_de_sonido
 from asistente.tiempo import fotogramas_completos, segundos_a_fotogramas
@@ -31,7 +32,7 @@ def marcar_avisos(clip: Clip, eventos: list[Evento], fps_sin_video: Fraction = F
             continue
         entrada = min(_fotogramas(e.inicio, fps), max(0, largo - 1))
         salida = min(_fotogramas(e.fin, fps), largo)
-        clip.marcadores.append(Marcador(NOMBRES[e.tipo], "Aviso del análisis", entrada, max(entrada, salida),
+        clip.marcadores.append(Marcador(t(NOMBRES[e.tipo]), "Aviso del análisis", entrada, max(entrada, salida),
                                         "azul" if e.tipo == "barrido" else "rojo"))
 
 

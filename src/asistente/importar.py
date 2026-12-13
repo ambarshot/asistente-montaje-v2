@@ -11,6 +11,7 @@ import logging
 import time
 from pathlib import Path, PurePosixPath
 
+from asistente.idiomas import t
 from asistente import bd
 from asistente.copia import DiscoLleno, FalloCopia, copiar_verificado, huella_archivo
 from asistente.crear_xml import xml_de_fichas
@@ -24,8 +25,8 @@ from asistente.trabajos import Cancelado, ErrorParaUsuario
 
 registro = logging.getLogger(__name__)
 
-_FASES = {"lectura": "no he podido leer el original", "escritura": "no he podido escribir la copia",
-          "verificacion": "la copia no ha salido idéntica al original"}
+_FASES = {"lectura": "importar.motivo-lectura", "escritura": "importar.motivo-escritura",
+          "verificacion": "importar.motivo-verificacion"}
 
 
 ETIQUETA_RAPIDO = "rápido para empezar"   # el XML de la importación; el de Preparar será «preparado»
@@ -44,24 +45,20 @@ def _poner_estado(con, importacion: int, estado: str) -> None:
         con.execute("UPDATE importaciones SET estado = ? WHERE id = ?", (estado, importacion))
 
 
-_VERBOS = {"comprobando": "Comprobando", "copiando": "Copiando", "verificando": "Verificando"}
-
-
 def _texto_progreso(nombre: str, fase: str, numero: int, total: int, hecho: int, bytes_total: int,
                     inicio: float) -> str:
     """Dos líneas: qué archivo y qué se hace con él; luego cuánto va y cuánto queda."""
-    texto = (f"{_VERBOS[fase]} «{nombre}»\n"
-             f"Archivo {numero} de {total}. {tamano_legible(hecho)} de {tamano_legible(bytes_total)}.")
+    texto = t("importar.progreso", valor=t(f"importar.{fase}"), nombre=nombre, numero=numero,
+              total=total, valor2=tamano_legible(hecho), valor3=tamano_legible(bytes_total))
     transcurrido = time.monotonic() - inicio
     if hecho and transcurrido > 3:
         restante = transcurrido * (bytes_total - hecho) / hecho
-        texto += f" Quedan unos {max(1, round(restante / 60))} min." if restante >= 60 else " Queda menos de un minuto."
+        texto += t("importar.minutos-restantes", valor=max(1, round(restante / 60))) if restante >= 60 else t("importar.menos-de-un-minuto")
     return texto
 
 
 def _consejo(nombre: str) -> str:
-    return (f"No formatees la tarjeta: «{nombre}» solo está en el original. Cópialo a mano desde allí, "
-            "o vuelve a importar esa tarjeta: lo ya copiado se reconoce como repetido y solo se copia lo que falta.")
+    return t("importar.no-formatees", nombre=nombre)
 
 
 def importar(ctx, proyecto: Path, importacion: int, crear_xml: bool = True) -> dict:
@@ -98,13 +95,13 @@ def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
         if not origen.exists():
             perdida = next((o for o in origenes if origen.is_relative_to(o) and not o.exists()), None)
             if perdida is not None:
-                raise ErrorParaUsuario(f"No encuentro «{perdida}». Conecta la tarjeta o el disco y pulsa Continuar.",
+                raise ErrorParaUsuario(t("importar.origen-desconectado", perdida=perdida),
                                        str(origen))
         if not proyecto.is_dir():
-            raise ErrorParaUsuario("No encuentro la carpeta del proyecto. Conecta su disco y pulsa Continuar.",
+            raise ErrorParaUsuario(t("importar.proyecto-desconectado"),
                                    str(proyecto))
         if copia is not None and not Path(copia.anchor).exists():
-            raise ErrorParaUsuario("No encuentro el disco de la copia de seguridad. Conéctalo y pulsa Continuar.",
+            raise ErrorParaUsuario(t("importar.copia-desconectada"),
                                    str(copia))
         destinos = [proyecto / fila["destino"]] + ([copia / fila["destino"]] if copia is not None else [])
         estado, huella, incidencia = "verificado", fila["huella"], None
@@ -116,7 +113,7 @@ def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
                     huella = huella or huella_archivo(origen, cancelado=lambda: _cancelado(ctx))
                     if destino.stat().st_size != fila["tamano"] or huella_archivo(
                             destino, sin_cache=True, cancelado=lambda: _cancelado(ctx)) != huella:
-                        raise FalloCopia("escritura", f"Ya hay otro archivo distinto en «{destino}».")
+                        raise FalloCopia("escritura", t("importar.destino-ocupado", destino=destino))
                 else:
                     faltan.append(destino)
             if faltan:
@@ -124,10 +121,11 @@ def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
                                            fase=informar)
         except FalloCopia as error:
             estado = "error"
-            incidencia = f"{_FASES.get(error.fase, error.fase).capitalize()}: {error.detalle}"
+            motivo = t(_FASES.get(error.fase, error.fase)).capitalize()
+            incidencia = f"{motivo}: {error.detalle}"
             ctx.incidencia(f"«{origen.name}»: {incidencia}")
         except OSError as error:  # p. ej. el original existe pero no se deja leer
-            estado, incidencia = "error", f"No he podido copiarlo: {error.strerror or error}"
+            estado, incidencia = "error", t("importar.copia-fallida", valor=error.strerror or error)
             ctx.incidencia(f"«{origen.name}»: {incidencia}")
         with con:
             con.execute("UPDATE archivos SET estado = ?, huella = ?, incidencia = ? WHERE id = ?",
@@ -140,7 +138,7 @@ def _copiar(ctx, con, proyecto: Path, imp: dict, copia: Path | None) -> None:
                 bytes_total += sustituto["tamano"]
         elif fila["repetido_de"] is not None:
             _resuelto_con(con, imp["id"], fila)
-    ctx.progreso(bytes_total, bytes_total or None, "Copia terminada")
+    ctx.progreso(bytes_total, bytes_total or None, t("importar.copia-terminada"))
 
 
 def _sustituto(con, importacion: int, fallida: dict) -> dict | None:
@@ -159,8 +157,7 @@ def _sustituto(con, importacion: int, fallida: dict) -> dict | None:
 def _resuelto_con(con, importacion: int, copiada: dict) -> None:
     """Un sustituto verificado: el original que falló (y otros sustitutos fallidos) pasan a repetidos de él."""
     raiz = copiada["repetido_de"]
-    texto = (f"No he podido copiar este original; he copiado su copia idéntica «{copiada['origen']}», "
-             "que ya está verificada.")
+    texto = (t("importar.copia-identica", valor=copiada['origen']))
     with con:
         con.execute("UPDATE archivos SET estado = 'repetido', repetido_de = ?, incidencia = ? "
                     "WHERE importacion_id = ? AND estado = 'error' AND (id = ? OR repetido_de = ?)",
@@ -195,10 +192,10 @@ def _fichas_del_proyecto(con, proyecto: Path) -> tuple[list, dict]:
 def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> dict:
     fila = con.execute("SELECT * FROM importaciones WHERE id = ?", (importacion,)).fetchone()
     if fila is None:
-        raise ErrorParaUsuario("No encuentro esa importación en el proyecto.", str(importacion))
+        raise ErrorParaUsuario(t("importar.importacion-no-encontrada"), str(importacion))
     imp = dict(fila)
     if imp["estado"] == "terminada":
-        raise ErrorParaUsuario("Esta importación ya está terminada.", str(importacion))
+        raise ErrorParaUsuario(t("importar.importacion-terminada"), str(importacion))
     copia = Path(imp["copia_seguridad"]) / proyecto.name if imp["copia_seguridad"] else None
     inicio = time.monotonic()
     _poner_estado(con, importacion, "en_marcha")
@@ -210,8 +207,7 @@ def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> di
             raise
         except DiscoLleno as error:
             _poner_estado(con, importacion, "interrumpida")
-            raise ErrorParaUsuario("No queda espacio en el disco de destino. Libera espacio y pulsa Continuar: "
-                                   "lo ya copiado está verificado y no se repite.", str(error)) from error
+            raise ErrorParaUsuario(t("importar.sin-espacio"), str(error)) from error
         except ErrorParaUsuario:
             _poner_estado(con, importacion, "interrumpida")
             raise
@@ -227,14 +223,14 @@ def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> di
     stringouts = 0
     incidencias = []
     if crear_xml:
-        ctx.progreso(0, None, "Escribiendo los XML…")
+        ctx.progreso(0, None, t("importar.escribiendo-xml"))
         fichas, carpetas = _fichas_del_proyecto(con, proyecto)
         if any(f.tipo == "video" for f in fichas):
             xml, fcpxml, stringouts = xml_de_fichas(
                 fichas, bd.leer_dato(con, "nombre") or proyecto.name, carpeta_xml(proyecto), carpetas,
                 plantilla_del_proyecto(con).bins_fijos(), etiqueta=ETIQUETA_RAPIDO)
         else:
-            incidencias.append("No hay vídeos en el proyecto: no he creado el XML.")
+            incidencias.append(t("importar.sin-videos"))
             ctx.incidencia(incidencias[-1])
     html, csv_ = escribir_informe(proyecto, importacion, incidencias)
 

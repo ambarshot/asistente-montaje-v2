@@ -2,6 +2,7 @@
 
 Solo lista y lee tamaños (os.scandir + stat): nunca abre, mueve ni cambia archivos.
 """
+from asistente.idiomas import t
 
 import os
 from pathlib import Path
@@ -30,16 +31,15 @@ def _listar(ctx, carpeta: Path, encontrados: list) -> None:
             for entrada in entradas:
                 try:
                     if entrada.is_junction() or entrada.is_symlink():
-                        ctx.incidencia(f"«{entrada.path}» es un acceso directo a otra carpeta: "
-                                       "no lo sigo para no contar dos veces (ni dar vueltas en bucle).")
+                        ctx.incidencia(t("inventario.acceso-directo", path=entrada.path))
                     elif entrada.is_dir(follow_symlinks=False):
                         _listar(ctx, Path(entrada.path), encontrados)
                     elif entrada.is_file(follow_symlinks=False):
                         encontrados.append(entrada)
                 except OSError as error:
-                    ctx.incidencia(f"No he podido leer «{entrada.path}»: {error.strerror or error}")
+                    ctx.incidencia(t("inventario.no-lee-archivo", path=entrada.path, valor=error.strerror or error))
     except OSError as error:
-        ctx.incidencia(f"No he podido leer la carpeta «{carpeta}»: {error.strerror or error}")
+        ctx.incidencia(t("inventario.no-lee-carpeta", carpeta=carpeta, valor=error.strerror or error))
 
 
 def listar_archivos(ctx, ruta: Path) -> list[os.DirEntry]:
@@ -50,7 +50,7 @@ def listar_archivos(ctx, ruta: Path) -> list[os.DirEntry]:
 
 
 def revisar_carpeta(ctx, ruta: Path) -> dict:
-    ctx.progreso(0, None, "Buscando archivos…")
+    ctx.progreso(0, None, t("crear_xml.buscando"))
     encontrados = listar_archivos(ctx, ruta)
 
     total = len(encontrados)
@@ -60,12 +60,12 @@ def revisar_carpeta(ctx, ruta: Path) -> dict:
         try:
             tamano = entrada.stat(follow_symlinks=False).st_size
         except OSError as error:
-            ctx.incidencia(f"No he podido medir «{entrada.path}»: {error.strerror or error}")
+            ctx.incidencia(t("inventario.no-mide", path=entrada.path, valor=error.strerror or error))
         else:
             grupo = resumen[tipo_de(entrada.name)]
             grupo["archivos"] += 1
             grupo["bytes"] += tamano
-        ctx.progreso(numero, total, f"Revisando {numero} de {total}")
+        ctx.progreso(numero, total, t("inventario.revisando", numero=numero, total=total))
 
     return {
         "archivos": sum(g["archivos"] for g in resumen.values()),

@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel
 
+from asistente.idiomas import t
 from asistente import __version__, acerca, idiomas
 from asistente.carpetas import CarpetaNoValida, validar_carpeta
 from asistente.crear_xml import crear_xml
@@ -144,13 +145,13 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
 
     def exigir_clave(x_clave: str | None = Header(default=None)):
         if not x_clave or not secrets.compare_digest(x_clave, clave):
-            raise HTTPException(status_code=403, detail="Clave de sesión incorrecta")
+            raise HTTPException(status_code=403, detail=t("servidor.clave-incorrecta"))
 
     app.state.proyecto = None  # el proyecto abierto lo guarda el servidor, nunca lo dicta la página
 
     def proyecto_abierto() -> Path:
         if app.state.proyecto is None:
-            raise ErrorParaUsuario("Primero crea o abre un proyecto.")
+            raise ErrorParaUsuario(t("servidor.falta-proyecto"))
         return app.state.proyecto
 
     @app.exception_handler(ErrorParaUsuario)
@@ -159,7 +160,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
 
     @app.exception_handler(plantillas.PlantillaNoValida)
     async def plantilla_no_valida(_: Request, error: plantillas.PlantillaNoValida):
-        return JSONResponse(status_code=422, content={"mensaje": "La plantilla tiene errores.",
+        return JSONResponse(status_code=422, content={"mensaje": t("servidor.plantilla-invalida"),
                                                       "errores": error.errores, "detalle": ""})
 
     @app.exception_handler(CarpetaNoValida)
@@ -212,15 +213,15 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def lanzar(peticion: PeticionTrabajo):
         if peticion.tipo == "importar" and gestor.hay_en_marcha("preparar"):
             return JSONResponse(status_code=409, content={
-                "mensaje": "Hay una preparación en marcha. Espera a que termine o cancélala.", "detalle": ""})
+                "mensaje": t("servidor.preparacion-activa"), "detalle": ""})
         if peticion.tipo in ("analizar", "importar") and gestor.hay_en_marcha("analizar", "importar"):
             return JSONResponse(status_code=409, content={
-                "mensaje": "Ya hay una revisión o una copia en marcha. Espera a que termine o cancélala.",
+                "mensaje": t("servidor.revision-o-copia-activa"),
                 "detalle": ""})
         if peticion.tipo == "analizar":
             proyecto = proyecto_abierto()
             if not peticion.origenes:
-                raise ErrorParaUsuario("Añade al menos una tarjeta o carpeta.")
+                raise ErrorParaUsuario(t("servidor.anade-origen"))
             origenes = [validar_carpeta(o) for o in peticion.origenes]
             copia = validar_carpeta(peticion.copia) if peticion.copia.strip() else None
             return {"id": gestor.lanzar("analizar", analizar, proyecto, origenes, peticion.modo, copia)}
@@ -229,7 +230,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
                                         peticion.crear_xml)}
         funcion = TRABAJOS.get(peticion.tipo)
         if funcion is None:
-            raise CarpetaNoValida("Ese trabajo no existe.", f"Tipo: {peticion.tipo}")
+            raise CarpetaNoValida(t("servidor.trabajo-no-existe"), t("servidor.tipo", tipo=peticion.tipo))
         ruta = validar_carpeta(peticion.ruta)
         return {"id": gestor.lanzar(peticion.tipo, funcion, ruta)}
 
@@ -242,8 +243,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         # y «Ver informe» / «Abrir XML» abrirían las carpetas del nuevo.
         if gestor.hay_en_marcha("importar", "preparar"):
             return JSONResponse(status_code=409, content={
-                "mensaje": "Hay una copia o una preparación en marcha. Espera a que termine o cancélala "
-                           "antes de cambiar de proyecto.", "detalle": ""})
+                "mensaje": t("servidor.bloqueo-proyecto"), "detalle": ""})
         return None
 
     @app.post("/api/proyectos", dependencies=[Depends(exigir_clave)])
@@ -253,9 +253,9 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         padre = validar_carpeta(peticion.padre)
         plantilla = plantillas.cargar_plantillas().get(peticion.plantilla)
         if plantilla is None:
-            raise ErrorParaUsuario("Elige una plantilla de carpetas de la lista.", peticion.plantilla)
+            raise ErrorParaUsuario(t("servidor.elige-plantilla"), peticion.plantilla)
         if not peticion.nombre.strip():
-            raise ErrorParaUsuario("Escribe un nombre para el proyecto.")
+            raise ErrorParaUsuario(t("servidor.falta-nombre"))
         ruta = proyectos.crear_proyecto(padre, peticion.nombre, peticion.tipo, plantilla)
         return abrir(PeticionCarpeta(ruta=str(ruta)))
 
@@ -276,7 +276,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
             ajustes = pasos_del_proyecto(con, bd.leer_dato(con, "tipo_trabajo"))
         finally:
             con.close()
-        return [{"id": p.id, "nombre": p.nombre, "descripcion": p.descripcion,
+        return [{"id": p.id, "nombre": t(p.nombre), "descripcion": t(p.descripcion),
                  "activo": bool(ajustes[p.id].get("activo")),
                  "ajustes": {k: v for k, v in ajustes[p.id].items() if k != "activo"}} for p in PASOS]
 
@@ -297,8 +297,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def elegir_cancion(peticion: PeticionCancion = PeticionCancion()):
         proyecto = proyecto_abierto()
         if gestor.hay_en_marcha("preparar", "importar"):
-            raise ErrorParaUsuario("Hay una preparación o una copia en marcha. Espera a que termine para "
-                                   "cambiar la canción.")
+            raise ErrorParaUsuario(t("servidor.bloqueo-cambiar-cancion"))
         con = bd.abrir_bd(proyecto)
         try:
             fichas, _ = _fichas_del_proyecto(con, proyecto)
@@ -311,14 +310,13 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def anadir_cancion(peticion: PeticionAnadirCancion = PeticionAnadirCancion()):
         proyecto = proyecto_abierto()
         if gestor.hay_en_marcha("preparar", "importar"):
-            raise ErrorParaUsuario("Hay una preparación o una copia en marcha. Espera a que termine para "
-                                   "añadir la canción.")
+            raise ErrorParaUsuario(t("servidor.bloqueo-anadir-cancion"))
         origen = Path(peticion.origen) if peticion.origen else None
         if origen is None or not origen.is_file():
-            raise ErrorParaUsuario("No encuentro ese archivo. Elige la canción otra vez.", peticion.origen)
+            raise ErrorParaUsuario(t("servidor.falta-cancion"), peticion.origen)
         ffprobe = buscar_herramienta("ffprobe")
         if ffprobe is None:
-            raise ErrorParaUsuario("Falta una pieza de la app (ffprobe). Vuelve a instalarla.")
+            raise ErrorParaUsuario(t("servidor.falta-ffprobe"))
         con = bd.abrir_bd(proyecto)
         try:
             cancion.anadir(_SinTrabajo(), con, proyecto, origen, ffprobe)
@@ -341,7 +339,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def cambiar_glosario(peticion: PeticionGlosario = PeticionGlosario()):
         proyecto = proyecto_abierto()
         if gestor.hay_en_marcha("preparar"):
-            raise ErrorParaUsuario("Hay una preparación en marcha. Espera a que termine para cambiar el glosario.")
+            raise ErrorParaUsuario(t("servidor.bloqueo-glosario"))
         con = bd.abrir_bd(proyecto)
         try:
             fichas, _ = _fichas_del_proyecto(con, proyecto)
@@ -365,7 +363,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def _tabla_elegida(peticion: PeticionTabla) -> Path:
         ruta = Path(peticion.ruta) if peticion.ruta else None
         if ruta is None or not ruta.is_file() or ruta.suffix.lower() not in (".csv", ".xlsx", ".xlsm", ".txt"):
-            raise ErrorParaUsuario("Elige una tabla CSV o Excel (.xlsx).", peticion.ruta)
+            raise ErrorParaUsuario(t("servidor.elige-parte"), peticion.ruta)
         return ruta
 
     def _documentos(proyecto: Path) -> Path:
@@ -381,14 +379,14 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def plantilla_parte(peticion: PeticionFormato = PeticionFormato()):
         proyecto = proyecto_abierto()
         if peticion.formato not in ("xlsx", "csv"):
-            raise ErrorParaUsuario("Formato desconocido.", peticion.formato)
+            raise ErrorParaUsuario(t("servidor.formato"), peticion.formato)
         ruta = _documentos(proyecto) / f"Plantilla del parte de script.{peticion.formato}"
         ya_estaba = ruta.exists()          # quizá ya la has rellenado: nunca se pisa
         if not ya_estaba:
             try:
                 (plantilla_xlsx if peticion.formato == "xlsx" else plantilla_csv)(ruta)
             except PermissionError as error:
-                raise ErrorParaUsuario("Cierra la plantilla en Excel y vuelve a pulsar el botón.") from error
+                raise ErrorParaUsuario(t("servidor.cierra-plantilla")) from error
         abrir_en_explorador(ruta.parent)
         return {"ruta": str(ruta), "ya_estaba": ya_estaba}
 
@@ -420,7 +418,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def usar_tabla(peticion: PeticionTabla = PeticionTabla()):
         proyecto = proyecto_abierto()
         if gestor.hay_en_marcha("preparar"):
-            raise ErrorParaUsuario("Hay una preparación en marcha. Espera a que termine para usar el parte.")
+            raise ErrorParaUsuario(t("servidor.bloqueo-parte"))
         ruta = _tabla_elegida(peticion)
         con = bd.abrir_bd(proyecto)
         try:
@@ -445,13 +443,13 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def cambiar_nota(peticion: PeticionNota = PeticionNota()):
         proyecto = proyecto_abierto()
         if peticion.nota not in NOTAS_VALIDAS:
-            raise ErrorParaUsuario("La nota tiene que ser buena, mala o dudosa.", peticion.nota)
+            raise ErrorParaUsuario(t("servidor.nota-no-valida"), peticion.nota)
         con = bd.abrir_bd(proyecto)
         try:
             fichas, _ = _fichas_del_proyecto(con, proyecto)
             ficha = next((f for f in fichas if f.tipo == "video" and clave_de_ruta(f.ruta, proyecto) == peticion.clip), None)
             if ficha is None:
-                raise ErrorParaUsuario("No encuentro ese clip en el proyecto.", peticion.clip)
+                raise ErrorParaUsuario(t("servidor.clip-no-encontrado"), peticion.clip)
             poner_nota(con, proyecto, ficha.ruta, peticion.nota, peticion.comentario)
             return next(f for f in filas_visionado(con, proyecto, fichas) if f["clip"] == peticion.clip)
         finally:
@@ -474,7 +472,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         proyecto = proyecto_abierto()
         ruta = Path(peticion.ruta) if peticion.ruta else None
         if ruta is None or not ruta.is_file() or ruta.suffix.lower() not in (".xlsx", ".xlsm"):
-            raise ErrorParaUsuario("Elige la hoja de visionado (.xlsx).", peticion.ruta)
+            raise ErrorParaUsuario(t("servidor.elige-visionado"), peticion.ruta)
         con = bd.abrir_bd(proyecto)
         try:
             fichas, _ = _fichas_del_proyecto(con, proyecto)
@@ -487,7 +485,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         proyecto = proyecto_abierto()
         if gestor.hay_en_marcha("preparar", "importar"):
             return JSONResponse(status_code=409, content={
-                "mensaje": "Ya hay una preparación o una copia en marcha. Espera a que termine o cancélala.",
+                "mensaje": t("servidor.preparacion-o-copia-activa"),
                 "detalle": ""})
         return {"id": gestor.lanzar("preparar", preparar, proyecto, peticion.pasos)}
 
@@ -495,7 +493,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def codificador():
         ffmpeg = buscar_herramienta("ffmpeg")
         if ffmpeg is None:
-            raise ErrorParaUsuario("Falta ffmpeg en la instalación. Vuelve a instalar la app.")
+            raise ErrorParaUsuario(t("servidor.falta-ffmpeg"))
         return codificador_previsto(detectar(ffmpeg))
 
     @app.get("/api/tipos", dependencies=[Depends(exigir_clave)])
@@ -523,9 +521,9 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def abrir_carpeta(peticion: PeticionAbrir = PeticionAbrir()):
         # Solo rutas que conoce el servidor (el proyecto abierto); la página no puede pedir otras.
         if peticion.que not in ("proyecto", "xml", "informe"):
-            raise ErrorParaUsuario("No sé qué abrir.", peticion.que)
+            raise ErrorParaUsuario(t("servidor.abrir-no-valido"), peticion.que)
         if app.state.proyecto is None:
-            return JSONResponse(status_code=409, content={"mensaje": "No hay ningún proyecto abierto.", "detalle": ""})
+            return JSONResponse(status_code=409, content={"mensaje": t("servidor.proyecto-no-abierto"), "detalle": ""})
         proyecto = app.state.proyecto
         if peticion.que == "proyecto":
             destino = proyecto
@@ -534,7 +532,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         else:
             informes = sorted((proyecto / "Informes").glob("*.html"), key=lambda r: r.stat().st_mtime)
             if not informes:
-                return JSONResponse(status_code=404, content={"mensaje": "Todavía no hay ningún informe.",
+                return JSONResponse(status_code=404, content={"mensaje": t("servidor.informe-no-guardado"),
                                                               "detalle": ""})
             destino = informes[-1]
         abrir_en_explorador(destino)
@@ -546,7 +544,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         carpeta = carpeta_xml()
         if not carpeta.is_dir():
             return JSONResponse(status_code=404, content={
-                "mensaje": "Todavía no hay ningún XML guardado.", "detalle": str(carpeta)})
+                "mensaje": t("servidor.xml-no-guardado"), "detalle": str(carpeta)})
         abrir_en_explorador(carpeta)
         return {"ok": True}
 
@@ -554,13 +552,13 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     def estado(id_: str):
         info = gestor.obtener(id_)
         if info is None:
-            raise HTTPException(status_code=404, detail="Ese trabajo no existe")
+            raise HTTPException(status_code=404, detail=t("servidor.trabajo-no-existe-http"))
         return info
 
     @app.post("/api/trabajos/{id_}/cancelar", dependencies=[Depends(exigir_clave)])
     def cancelar(id_: str):
         if not gestor.cancelar(id_):
-            raise HTTPException(status_code=404, detail="Ese trabajo no existe")
+            raise HTTPException(status_code=404, detail=t("servidor.trabajo-no-existe-http"))
         return {"ok": True}
 
     @app.get("/api/acerca", dependencies=[Depends(exigir_clave)])

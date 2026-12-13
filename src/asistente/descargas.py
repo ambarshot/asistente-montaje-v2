@@ -4,6 +4,7 @@ Todo va a la carpeta de datos del usuario, nunca al proyecto ni a la instalació
 puede cancelar y sigue donde se quedó («.parte» + petición del resto), y se comprueba con su huella
 SHA-256 antes de darla por buena.
 """
+from asistente.idiomas import t
 
 import hashlib
 import json
@@ -39,7 +40,7 @@ def _abrir(url: str, desde: int = 0, timeout: float = 30):
     return urllib.request.urlopen(urllib.request.Request(url, headers=cabeceras), timeout=timeout)
 
 
-_SIN_RED = "No he podido conectar a internet. Hace falta internet solo la primera vez, para descargarlo."
+_SIN_RED = "descargas.sin-red"
 
 
 def leer_json(url: str):
@@ -47,7 +48,7 @@ def leer_json(url: str):
         with _abrir(url) as r:
             return json.loads(r.read().decode("utf-8"))
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise ErrorDescarga(_SIN_RED) from e
+        raise ErrorDescarga(t(_SIN_RED)) from e
 
 
 def huella(ruta: Path) -> str:
@@ -75,9 +76,9 @@ def descargar(ctx, archivo: Archivo, avance: Avance | None = None) -> Path:
         if e.code == 416 and ya:   # ya estaba entera
             respuesta = None
         else:
-            raise ErrorDescarga(f"No he podido descargar «{destino.name}» (el servidor dice {e.code}).") from e
+            raise ErrorDescarga(t("descargas.servidor", name=destino.name, code=e.code)) from e
     except (urllib.error.URLError, OSError) as e:
-        raise ErrorDescarga(_SIN_RED) from e
+        raise ErrorDescarga(t(_SIN_RED)) from e
     if respuesta is not None:
         with respuesta:
             if ya and respuesta.status != 206:   # el servidor no deja reanudar: desde el principio
@@ -95,13 +96,12 @@ def descargar(ctx, archivo: Archivo, avance: Avance | None = None) -> Path:
                         if avance:
                             avance(ya, total)
             except (urllib.error.URLError, OSError) as e:
-                raise ErrorDescarga(f"Se ha cortado la descarga de «{destino.name}». "
-                                    "Vuelve a intentarlo: seguirá donde se quedó.") from e
+                raise ErrorDescarga(t("descargas.cortada", name=destino.name)) from e
     if archivo.tamano and parte.stat().st_size != archivo.tamano:
-        raise ErrorDescarga(f"La descarga de «{destino.name}» ha quedado incompleta. Vuelve a intentarlo.")
+        raise ErrorDescarga(t("descargas.incompleta", name=destino.name))
     if archivo.sha256 and huella(parte) != archivo.sha256.lower():
         parte.unlink()
-        raise ErrorDescarga(f"«{destino.name}» ha llegado dañado. Vuelve a intentarlo.")
+        raise ErrorDescarga(t("descargas.danada", name=destino.name))
     parte.replace(destino)
     return destino
 

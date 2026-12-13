@@ -13,6 +13,7 @@ from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 
+from asistente.idiomas import t as traducir
 from asistente import bd, voz
 from asistente.derivados import clave, limpiar_partes
 from asistente.descargas import ErrorDescarga
@@ -131,35 +132,33 @@ def _preparar_motor(ctx, entorno, ajustes: dict):
 
     if gpu and not voz.cuda_lista():
         try:
-            voz.descargar_cuda(ctx, avance_descarga("Descargando las librerías de NVIDIA (solo la primera vez)"))
+            voz.descargar_cuda(ctx, avance_descarga(traducir("pasos.transcribir.descarga-nvidia")))
         except (ErrorDescarga, voz.ErrorVoz, OSError) as error:
-            ctx.incidencia(f"No he podido preparar la gráfica NVIDIA para transcribir ({error}). Uso el procesador, "
-                           "que es más lento.")
+            ctx.incidencia(traducir("pasos.transcribir.gpu-no-preparada", error=error))
             gpu = False
             nombre = ajustes["modelo"] if ajustes["modelo"] != "auto" else voz.modelo_recomendado(False)
     if not voz.modelo_listo(nombre):
         try:
-            voz.descargar_modelo(ctx, nombre, avance_descarga(f"Descargando el modelo de voz «{nombre}» (solo la "
-                                                              "primera vez)"))
+            voz.descargar_modelo(ctx, nombre, avance_descarga(traducir("pasos.transcribir.descarga-modelo", nombre=nombre)))
         except ErrorDescarga as error:
             raise voz.ErrorVoz(str(error)) from error
-    ctx.progreso(0, None, "Cargando el modelo de voz…")
+    ctx.progreso(0, None, traducir("pasos.transcribir.cargando-modelo"))
     try:
         return crear_motor(nombre, gpu), nombre, gpu
     except Exception as error:
         if not gpu:
-            raise voz.ErrorVoz(f"No he podido cargar el modelo de voz ({error}).") from error
+            raise voz.ErrorVoz(traducir("pasos.transcribir.modelo-no-cargado", error=error)) from error
         registro.warning("La gráfica no ha podido cargar el modelo: %s", error)
         return _motor_procesador(ctx, ajustes, avance_descarga)
 
 
 def _motor_procesador(ctx, ajustes: dict, avance_descarga=None):
     """Cuando la gráfica falla (al cargar o al transcribir: p. ej. sin memoria con DaVinci abierto)."""
-    ctx.incidencia("La gráfica NVIDIA no ha podido con el modelo de voz: transcribo con el procesador (más lento).")
+    ctx.incidencia(traducir("pasos.transcribir.transcribe-cpu"))
     nombre = ajustes["modelo"] if ajustes["modelo"] != "auto" else voz.modelo_recomendado(False)
     if not voz.modelo_listo(nombre):
         try:
-            voz.descargar_modelo(ctx, nombre, avance_descarga("Descargando el modelo de voz para el procesador")
+            voz.descargar_modelo(ctx, nombre, avance_descarga(traducir("pasos.transcribir.descarga-modelo-cpu"))
                                  if avance_descarga else None)
         except ErrorDescarga as error:
             raise voz.ErrorVoz(str(error)) from error
@@ -202,14 +201,13 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
             ctx.comprobar_cancelado()
             entorno.avance(numero - 1, len(trabajo))
             nueva = numero <= len(pendientes)
-            texto = "Transcribiendo" if nueva else "Repasando nombres del glosario en"
-            ctx.progreso(numero - 1, len(trabajo), f"{texto} {numero} de {len(trabajo)}: {ruta.name}")
+            texto = traducir("pasos.transcribir.transcribiendo") if nueva else traducir("pasos.transcribir.repasando")
+            ctx.progreso(numero - 1, len(trabajo), traducir("pasos.transcribir.progreso", texto=texto, numero=numero, valor=len(trabajo), name=ruta.name))
             firma = {"modelo": nombre, "idioma": ajustes["idioma"], "version": VERSION}
             try:
                 audio = voz.leer_audio(ctx, entorno.ffmpeg, f, tmp)
             except voz.LecturaFallida as error:
-                ctx.incidencia(f"«{ruta.name}»: no he podido sacar su sonido esta vez ({error}). Lo intentaré otra "
-                               "vez la próxima vez que pulses Empezar.")
+                ctx.incidencia(traducir("pasos.transcribir.audio-no-extraido", name=ruta.name, error=error))
                 continue
             except SinVoz as error:
                 if nueva:
@@ -219,8 +217,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                     nuevas += 1
                 continue
             def avance(fraccion, numero=numero, texto=texto, nombre_clip=ruta.name):
-                ctx.progreso(numero - 1 + fraccion, len(trabajo), f"{texto} {numero} de {len(trabajo)}: "
-                             f"{nombre_clip} ({int(fraccion * 100)} %)")
+                ctx.progreso(numero - 1 + fraccion, len(trabajo), traducir("pasos.transcribir.progreso-clip", texto=texto, numero=numero, valor=len(trabajo), nombre_clip=nombre_clip, valor2=int(fraccion * 100)))
 
             def con_whisper(t_previa):
                 t = t_previa
@@ -259,7 +256,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
                 raise
             except Exception as error:      # un clip raro no para a los demás
                 registro.exception("Fallo transcribiendo %s", ruta.name)
-                ctx.incidencia(f"«{ruta.name}»: no lo he podido transcribir ({error}). Los demás siguen.")
+                ctx.incidencia(traducir("pasos.transcribir.transcripcion-fallida", name=ruta.name, error=error))
                 continue
             corregidas += hechas
             t.repasados = sorted({*t.repasados, *terminos}, key=str.lower)
@@ -284,7 +281,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
         except DocumentoAbierto as aviso:
             ctx.incidencia(str(aviso))
     datos = {"transcritos": nuevas, "ya_estaban": ya, "sin_voz": sin_voz, "modelo": nombre,
-             "dispositivo": ("la gráfica NVIDIA" if gpu else "el procesador") if nombre else None,
+             "dispositivo": (traducir("pasos.transcribir.nvidia") if gpu else traducir("pasos.cfr.procesador")) if nombre else None,
              "correcciones": corregidas, "documentos": documentos, "glosario": len(glosario)}
     return ResultadoPaso(hechos=nuevas, saltados=ya, datos=datos)
 
@@ -298,9 +295,8 @@ def _con_ruta(ficha, ruta: Path):
     return dataclasses.replace(ficha, ruta=ruta)
 
 
-PASO_TRANSCRIBIR = Paso("transcribir", "Transcribir",
-                        "Pasa a texto lo que se dice en cada clip, en este ordenador (sin internet, salvo la primera "
-                        "vez para descargar el modelo).", (), ejecutar)
+PASO_TRANSCRIBIR = Paso("transcribir", "pasos.transcribir.nombre",
+                        "pasos.transcribir.descripcion", (), ejecutar)
 
 
 # ---------------------------------------------------------------- para la pantalla (sin Whisper)

@@ -13,16 +13,17 @@ from pathlib import Path
 from typing import Callable
 
 from asistente.fichas import Ficha
+from asistente.idiomas import t
 from asistente.sincronia import Encaje
 
-MOTIVO_MUDO = "No tiene sonido para comparar."
-MOTIVO_REPETIDO = "Suena igual en más de un sitio y no sé cuál es el bueno."
-MOTIVO_FLOJO = "Creo que sé dónde va, pero no estoy seguro."
-MOTIVO_NADA = "No coincide con ningún otro clip."
-MOTIVO_NADA_CANCION = "No coincide con la canción."
-MOTIVO_AUDIO_SOLO = "Ninguna cámara coincide con este audio."
-MOTIVO_SIN_CANCION = "No he podido escuchar la canción."
-MOTIVO_CORTO = "Dura menos de 3 s: es muy poco para saber dónde va por el sonido."
+MOTIVO_MUDO = "plan_sincronia.mudo"
+MOTIVO_REPETIDO = "plan_sincronia.repetido"
+MOTIVO_FLOJO = "plan_sincronia.flojo"
+MOTIVO_NADA = "plan_sincronia.sin-coincidencia"
+MOTIVO_NADA_CANCION = "plan_sincronia.no-coincide-con-cancion"
+MOTIVO_AUDIO_SOLO = "plan_sincronia.audio-solo"
+MOTIVO_SIN_CANCION = "plan_sincronia.cancion-ilegible"
+MOTIVO_CORTO = "plan_sincronia.corto"
 DURACION_MINIMA = 3.0
 
 
@@ -55,6 +56,9 @@ class Fuera:
     referencia: Ficha | None = None       # contra qué clip salió ese candidato
     encaje: Encaje | None = None
     sin_sonido: bool = False
+
+    def __post_init__(self):
+        self.motivo = t(self.motivo)
 
 
 @dataclass

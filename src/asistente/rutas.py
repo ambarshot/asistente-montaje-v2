@@ -41,7 +41,7 @@ def raiz_app() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def carpeta_datos() -> Path:
+def carpeta_datos(*, crear: bool = True) -> Path:
     """Datos del usuario (ajustes, registro). Nunca dentro de la instalación."""
     propia = os.environ.get("ASISTENTE_DATOS")
     if propia:
@@ -49,7 +49,8 @@ def carpeta_datos() -> Path:
     else:
         base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
         carpeta = Path(base) / CARPETA_DATOS
-    carpeta.mkdir(parents=True, exist_ok=True)
+    if crear:
+        carpeta.mkdir(parents=True, exist_ok=True)
     return carpeta
 
 

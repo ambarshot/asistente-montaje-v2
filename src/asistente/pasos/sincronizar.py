@@ -9,6 +9,7 @@ import logging
 from collections import OrderedDict
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.derivados import clave, limpiar_partes
 from asistente.montaje import _formato_mayoritario
 from asistente.pasos.base import Paso, ResultadoPaso
@@ -22,8 +23,7 @@ registro = logging.getLogger(__name__)
 VERSION = 1                       # sube cuando cambian los umbrales o la forma de comparar: se vuelve a escuchar
 MEMORIA_MAXIMA = 400 * 1024 ** 2  # bytes de sonido de clips que se guardan a la vez
 _YO = ""                          # `referencia` de la fila que apunta que un clip no tiene sonido
-AVISO_NADA = ("No hay nada que sincronizar: hace falta una canción, o audio de grabadora, o dos cámaras "
-              "que hayan grabado lo mismo.")
+AVISO_NADA = ("pasos.sincronizar.sin-material")
 
 
 def _firma(f) -> str:
@@ -125,9 +125,7 @@ def _avisos_de_deriva(ctx, r: Resultado, fps) -> None:
         minutos = float(c.ficha.duracion) / 60
         fotogramas = abs(c.encaje.deriva) * minutos / 60 * float(fps)
         if fotogramas >= 1:
-            ctx.incidencia(f"«{c.ficha.ruta.name}» se va separando de «{c.referencia.ruta.name}»: "
-                           f"{fotogramas:.0f} fotogramas en {minutos:.0f} min (los relojes de los dos aparatos no van "
-                           "igual). Corta el clip por la mitad y recoloca la segunda parte.")
+            ctx.incidencia(t("pasos.sincronizar.deriva", name=c.ficha.ruta.name, name2=c.referencia.ruta.name, fotogramas=fotogramas, minutos=minutos))
 
 
 def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
@@ -135,7 +133,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     con, proyecto, cancion = entorno.con, entorno.proyecto, entorno.cancion
     fichas = [f for f in entorno.fichas if f.tipo in ("video", "audio")]
     if not hay_algo_que_sincronizar(fichas, cancion):
-        return ResultadoPaso(saltados=1, datos={"aviso": AVISO_NADA})
+        return ResultadoPaso(saltados=1, datos={"aviso": t(AVISO_NADA)})
     tmp = proyecto / "_asistente" / "tmp"
     limpiar_partes(tmp)
     sonidos = _Sonidos(ctx, entorno, tmp)
@@ -168,9 +166,9 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     def avisar(hechos: int, total: int) -> None:
         entorno.avance(hechos, total)
         if hechos < total:
-            ctx.progreso(hechos, total, f"Escuchando {hechos + 1} de {total}")
+            ctx.progreso(hechos, total, t("pasos.sincronizar.escuchando", valor=hechos + 1, total=total))
 
-    ctx.progreso(0, None, "Escuchando…")
+    ctx.progreso(0, None, t("pasos.sincronizar.escuchando-sin-total"))
     try:
         r = sincronizar_fichas(fichas, cancion, comparar, avisar)
     finally:
@@ -180,13 +178,13 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     datos["escuchados"], datos["reutilizados"] = sonidos.escuchados, reutilizados
     for x in r.fuera:
         if x.sin_sonido:
-            ctx.incidencia(f"«{x.ficha.ruta.name}»: {x.motivo[:1].lower()}{x.motivo[1:]} No se ha sincronizado.")
+            ctx.incidencia(t("pasos.sincronizar.sin-sincronizar", name=x.ficha.ruta.name, valor=x.motivo[:1].lower(), valor2=x.motivo[1:]))
     # Los que no se han colocado no van a «Cosas a revisar»: tienen su propio apartado (pantalla e informe).
     videos = [f for f in entorno.fichas if f.tipo == "video" and f.fps]
     _avisos_de_deriva(ctx, r, _formato_mayoritario(videos).fps)
     return ResultadoPaso(hechos=len(datos["colocados"]), saltados=0, datos=datos)
 
 
-PASO_SINCRONIZAR = Paso("sincronizar", "Sincronizar por sonido",
-                        "Coloca cada toma con la canción, o las cámaras y la grabadora entre sí, escuchando el sonido.",
+PASO_SINCRONIZAR = Paso("sincronizar", "pasos.sincronizar.nombre",
+                        "pasos.sincronizar.descripcion",
                         (), ejecutar)

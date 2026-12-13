@@ -6,6 +6,7 @@ desplazar, dónde empieza el compás) no vuelve a escuchar la canción: solo se 
 
 import json
 
+from asistente.idiomas import t
 from asistente.derivados import clave, limpiar_partes
 from asistente.pasos.base import Paso, ResultadoPaso
 from asistente.ritmo import Ritmo, ajustar, detectar
@@ -13,7 +14,7 @@ from asistente.sonido import HZ, SinSonido, sacar_mono
 
 VERSION = 1
 CONFIANZA_MINIMA = 0.3
-AVISO_SIN_CANCION = "No hay canción elegida en el proyecto: no he buscado beats."
+AVISO_SIN_CANCION = "pasos.beats.sin-cancion"
 _TEMPOS, _CADAS = ("normal", "mitad", "doble"), (1, 2, 4)
 
 
@@ -45,20 +46,20 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     con, proyecto, cancion = entorno.con, entorno.proyecto, entorno.cancion
     ficha = next((f for f in entorno.fichas if f.ruta == cancion), None) if cancion else None
     if ficha is None:
-        return ResultadoPaso(saltados=1, datos={"aviso": AVISO_SIN_CANCION})
+        return ResultadoPaso(saltados=1, datos={"aviso": t(AVISO_SIN_CANCION)})
     firma, origen = _firma(ficha.ruta), clave(ficha.ruta, proyecto)
     fila = con.execute("SELECT * FROM ritmo WHERE cancion = ?", (origen,)).fetchone()
     if fila is not None and fila["huella"] == firma and fila["version"] == VERSION:
         ritmo, de_antes = Ritmo(fila["bpm"], tuple(json.loads(fila["beats"])), fila["confianza"]), True
     else:
         ctx.comprobar_cancelado()
-        ctx.progreso(0, None, f"Buscando los beats de {ficha.ruta.name}…")
+        ctx.progreso(0, None, t("pasos.beats.buscando", name=ficha.ruta.name))
         entorno.avance(0, 1)
         tmp = proyecto / "_asistente" / "tmp"
         try:
             ritmo = detectar(sacar_mono(ctx, entorno.ffmpeg, ficha, tmp), HZ)
         except SinSonido as error:
-            texto = f"«{ficha.ruta.name}»: no he podido escuchar la canción ({error}). No hay marcadores de beat."
+            texto = t("pasos.beats.audio-no-leido", name=ficha.ruta.name, error=error)
             ctx.incidencia(texto)
             return ResultadoPaso(errores=[texto], datos={"aviso": texto})
         finally:
@@ -70,7 +71,7 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
         de_antes = False
     entorno.avance(1, 1)
     if not ritmo.beats:
-        texto = f"«{ficha.ruta.name}»: no le encuentro un ritmo claro. No he puesto marcadores de beat."
+        texto = t("pasos.beats.ritmo-no-claro", name=ficha.ruta.name)
         ctx.incidencia(texto)
         return ResultadoPaso(saltados=1, datos={"aviso": texto, "cancion": ficha.ruta.name})
     limpios = ajustes_limpios(ajustes)
@@ -80,11 +81,10 @@ def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     datos = {"cancion": ficha.ruta.name, "bpm": round(ritmo.bpm * factor, 1), "marcadores": len(entorno.beats),
              "confianza": int(round(ritmo.confianza * 100)), "poco_claro": ritmo.confianza < CONFIANZA_MINIMA}
     if datos["poco_claro"]:
-        ctx.incidencia(f"«{ficha.ruta.name}»: el ritmo no está muy claro. Mira si los marcadores de beat caen "
-                       "en su sitio; si van a la mitad o al doble, cámbialo en «Beats de la canción».")
+        ctx.incidencia(t("pasos.beats.ritmo-dudoso", name=ficha.ruta.name))
     return ResultadoPaso(hechos=0 if de_antes else 1, saltados=1 if de_antes else 0, datos=datos)
 
 
-PASO_BEATS = Paso("beats", "Beats de la canción",
-                  "Marcadores en cada golpe de la canción (verde) y en cada compás (azul), para cortar a ritmo.",
+PASO_BEATS = Paso("beats", "pasos.beats.nombre",
+                  "pasos.beats.descripcion",
                   (), ejecutar)
