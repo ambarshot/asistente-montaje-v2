@@ -3,11 +3,12 @@
 "use strict";
 
 (function () {
+  const { t } = window.i18n;
   const { $, api, anunciar, mostrarAviso, ocultarAviso, formatoNumero } = window.comun;
   const PAUSA_SONDEO = 400;
   const FALLOS_MAXIMOS = 5;
-  const ESTADOS = { listo: "Encendido", apagado: "Apagado", esperando: "Esperando", en_marcha: "En marcha",
-                    hecho: "Hecho", error: "Ha fallado", parado: "Parado" };
+  const ESTADOS = { listo: t("web.preparar.encendido"), apagado: t("web.preparar.apagado"), esperando: t("web.preparar.esperando"), en_marcha: t("web.preparar.en-marcha"),
+                    hecho: t("web.preparar.hecho"), error: t("web.preparar.fallido"), parado: t("web.preparar.parado") };
 
   const estado = { pasos: [], trabajo: null, sondeo: null, fallos: 0, lanzando: false, inicio: {}, sonido: null };
   const SIN_CANCION = "";
@@ -28,14 +29,14 @@
   async function entrar(proyecto) {
     if (estado.trabajo) return;
     ocultarAviso();
-    $("preparar-titulo").textContent = proyecto ? `Preparar «${proyecto.nombre}»` : "Preparar";
+    $("preparar-titulo").textContent = proyecto ? t("web.preparar.preparar-proyecto", { nombre: proyecto.nombre }) : t("web.html.preparar");
     $("preparar-datos").textContent = proyecto
-      ? `${proyecto.tipoNombre || proyecto.tipo}, en ${proyecto.ruta}` : "";
+      ? t("web.preparar.datos", { tipo: proyecto.tipoNombre || proyecto.tipo, ruta: proyecto.ruta }) : "";
     mostrarFase("elegir");
     $("pasos").replaceChildren();
     const r = await api("GET", "/api/proyectos/pasos");
     if (!r.ok) {
-      mostrarAviso((r.datos && r.datos.mensaje) || "No he podido leer los pasos del proyecto.",
+      mostrarAviso((r.datos && r.datos.mensaje) || t("web.preparar.no-lee-pasos"),
         (r.datos && r.datos.detalle) || "");
       return;
     }
@@ -47,15 +48,15 @@
   }
 
   async function cargarGrafica() {
-    $("preparar-grafica").textContent = "Comprobando la gráfica…";
+    $("preparar-grafica").textContent = t("web.html.comprobando-la-grafica");
     const r = await api("GET", "/api/codificador");
     if (!r.ok) {
-      $("preparar-grafica").textContent = "No he podido comprobar la gráfica: se usará el procesador si hace falta.";
+      $("preparar-grafica").textContent = t("web.preparar.no-comprueba-grafica");
       return;
     }
     $("preparar-grafica").textContent = r.datos.id.startsWith("lib")
-      ? `El vídeo se hará con ${r.datos.texto}.`
-      : `El vídeo se hará con ${r.datos.texto}. Si falla con algún clip, se repite con el procesador.`;
+      ? t("web.preparar.codificador-cpu", { texto: r.datos.texto })
+      : t("web.preparar.codificador-gpu", { texto: r.datos.texto });
   }
 
   function mostrarFase(fase) {
@@ -93,7 +94,7 @@
       desc.id = `paso-${p.id}-desc`;
       textos.append(nombre, desc);
       if ("solo_pesados" in p.ajustes) {
-        textos.append(casilla(p, "solo_pesados", "Solo clips pesados (más de 1920×1080, HEVC o 10 bits)"));
+        textos.append(casilla(p, "solo_pesados", t("web.preparar.solo-pesados")));
       }
       if (p.id === "sincronizar") textos.append(...ajustesSincronizar(p));
       if (p.id === "beats") textos.append(...ajustesBeats(p));
@@ -165,7 +166,7 @@
     if (!s.ofrecer_cancion) return [plan];
     const ajustes = elemento("div", undefined, "paso__ajustes");
     const cancion = document.createElement("select");
-    cancion.append(Object.assign(elemento("option", "Sin canción"), { value: SIN_CANCION }));
+    cancion.append(Object.assign(elemento("option", t("web.preparar.sin-cancion")), { value: SIN_CANCION }));
     for (const a of s.audios) {
       const o = elemento("option", a.carpeta ? `${a.nombre} (${a.carpeta})` : a.nombre);
       o.value = a.ruta;
@@ -174,22 +175,22 @@
     cancion.value = s.cancion || SIN_CANCION;
     cancion.disabled = !p.activo;
     cancion.addEventListener("change", () => elegirCancion(cancion.value || null));
-    const anadir = elemento("button", "Añadir canción…", "boton boton--secundario");
+    const anadir = elemento("button", t("web.preparar.anadir-cancion"), "boton boton--secundario");
     anadir.type = "button";
     anadir.disabled = !p.activo;
     anadir.addEventListener("click", anadirCancion);
-    const fila = campo("Canción", cancion);
+    const fila = campo(t("web.preparar.cancion"), cancion);
     ajustes.append(fila, anadir);
     const salida = [plan, ajustes];
-    if (s.cancion) salida.push(casilla(p, "compactar", "Compactar pistas (las tomas que no se pisan comparten pista)"));
+    if (s.cancion) salida.push(casilla(p, "compactar", t("web.preparar.compactar-pistas")));
     return salida;
   }
 
   function ajustesBeats(p) {
     const s = estado.sonido;
     if (!s || !s.cancion) {
-      const texto = s && s.ofrecer_cancion ? "Elige una canción en «Sincronizar por sonido» para buscar sus beats."
-        : "Este proyecto no tiene canción: no hay beats que buscar.";
+      const texto = s && s.ofrecer_cancion ? t("web.preparar.elige-cancion")
+        : t("web.preparar.no-hay-cancion");
       return [elemento("p", texto, "paso__plan")];
     }
     const ajustes = elemento("div", undefined, "paso__ajustes");
@@ -209,8 +210,8 @@
       if (!fps) { equivale.textContent = ""; return; }
       const f = Math.round(ms * fps / 100) / 10;
       const texto = formatoNumero.format(Math.abs(f));
-      equivale.textContent = `= ${ms < 0 ? "−" : ""}${texto} ${Math.abs(f) === 1 ? "fotograma" : "fotogramas"} `
-        + `a ${formatoNumero.format(Math.round(fps * 1000) / 1000)} fps`;
+      equivale.textContent = `= ${ms < 0 ? "−" : ""}${texto} ${t(Math.abs(f) === 1 ? "web.preparar.fotograma" : "web.preparar.fotogramas")} `
+        + t("web.preparar.a-fps", { valor: formatoNumero.format(Math.round(fps * 1000) / 1000) });
     }
     desplazar.addEventListener("input", contarFotogramas);
     desplazar.addEventListener("change", () => {
@@ -220,31 +221,31 @@
       contarFotogramas();
     });
     contarFotogramas();
-    const cajaDesplazar = campo("Desplazar (milisegundos)", desplazar);
+    const cajaDesplazar = campo(t("web.preparar.desplazar"), desplazar);
     const conUnidad = elemento("div", undefined, "campo__con-unidad");
     desplazar.replaceWith(conUnidad);
     conUnidad.append(desplazar, equivale);
     ajustes.append(
-      campo("Marcadores", lista(p, "cada", [[1, "En cada beat"], [2, "Cada 2 beats"], [4, "Solo en cada compás"]])),
-      campo("Tempo", lista(p, "tempo", [["normal", "Normal"], ["mitad", "A la mitad"], ["doble", "Al doble"]])),
-      campo("El compás empieza en el beat", lista(p, "primer_tiempo", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]])),
+      campo(t("web.preparar.marcadores"), lista(p, "cada", [[1, t("web.preparar.cada-beat")], [2, t("web.preparar.cada-dos-beats")], [4, t("web.preparar.cada-compas")]])),
+      campo("Tempo", lista(p, "tempo", [["normal", t("web.preparar.tempo-normal")], ["mitad", t("web.preparar.tempo-mitad")], ["doble", t("web.preparar.tempo-doble")]])),
+      campo(t("web.preparar.compas-empieza"), lista(p, "primer_tiempo", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]])),
       cajaDesplazar);
-    const ayuda = elemento("p", "Si los marcadores caen un poco antes o después del golpe, desplázalos. "
-      + "Cambiar estos ajustes no vuelve a escuchar la canción: el XML se rehace en segundos.", "nota opcion--paso");
+    const ayuda = elemento("p", t("web.preparar.desplazar-ayuda")
+      + t("web.preparar.ajustes-beats-ayuda"), "nota opcion--paso");
     ayuda.id = "beats-ayuda";
-    return [elemento("p", `De «${nombreCancion()}».`, "paso__plan"), ajustes, ayuda];
+    return [elemento("p", t("web.preparar.beats-de-cancion", { valor: nombreCancion() }), "paso__plan"), ajustes, ayuda];
   }
 
   function ajustesVoz(p) {
     const fila = elemento("div", undefined, "paso__ajustes");
     fila.append(
-      campo("Idioma", lista(p, "idioma", [["es", "Español"], ["ca", "Valenciano / catalán"], ["en", "Inglés"],
-                                          ["auto", "Automático"]])),
-      campo("Modelo de voz", lista(p, "modelo", [["auto", "Automático (según el ordenador)"],
-                                                ["large-v3", "Large v3 (el más preciso, con NVIDIA)"],
-                                                ["medium", "Medium"], ["small", "Small (el más rápido)"]])));
-    const ayuda = elemento("p", "La primera vez descarga el modelo (de 0,5 a 3 GB): hace falta internet solo entonces. "
-      + "Lo ya transcrito no se repite, salvo si cambias el idioma.", "nota");
+      campo(t("web.idioma.etiqueta"), lista(p, "idioma", [["es", t("web.preparar.voz-es")], ["ca", t("web.preparar.voz-ca")], ["en", t("web.preparar.voz-en")],
+                                          ["auto", t("web.preparar.voz-auto")]])),
+      campo(t("web.preparar.modelo-voz"), lista(p, "modelo", [["auto", t("web.preparar.modelo-auto")],
+                                                ["large-v3", t("web.preparar.modelo-large")],
+                                                ["medium", "Medium"], ["small", t("web.preparar.modelo-small")]])));
+    const ayuda = elemento("p", t("web.preparar.descarga-modelo")
+      + t("web.preparar.reusar-transcripcion"), "nota");
     return [fila, ayuda];
   }
 
@@ -263,9 +264,9 @@
       p.ajustes.nota_minima = n;
     });
     const fila = elemento("div", undefined, "paso__ajustes");
-    fila.append(campo("Nota mínima para «Selects» (0 a 100)", nota));
-    const ayuda = elemento("p", "Entran los tramos con esta nota o más, como mucho 3 por clip. Cambiarla no vuelve "
-      + "a leer los vídeos.", "nota");
+    fila.append(campo(t("web.preparar.nota-minima"), nota));
+    const ayuda = elemento("p", t("web.preparar.nota-minima-ayuda")
+      + t("web.preparar.nota-minima-ayuda-final"), "nota");
     ayuda.id = "analisis-ayuda";
     return [fila, ayuda];
   }
@@ -279,7 +280,7 @@
   async function elegirCancion(ruta) {
     const r = await api("POST", "/api/proyectos/cancion", { ruta });
     if (!r.ok) {
-      mostrarAviso((r.datos && r.datos.mensaje) || "No he podido cambiar la canción.", (r.datos && r.datos.detalle) || "");
+      mostrarAviso((r.datos && r.datos.mensaje) || t("web.preparar.cancion-no-cambiada"), (r.datos && r.datos.detalle) || "");
       return;
     }
     estado.sonido = r.datos;
@@ -296,7 +297,7 @@
     const origen = elegir ? await elegir() : null;
     if (!origen) return;
     ocultarAviso();
-    anunciar("Copiando la canción al proyecto…");
+    anunciar(t("web.preparar.cancion-copiando"));
     estado.anadiendo = true;
     if (boton) { boton.disabled = true; boton.setAttribute("aria-busy", "true"); }
     let r;
@@ -307,12 +308,12 @@
       if (boton) { boton.disabled = false; boton.removeAttribute("aria-busy"); }
     }
     if (!r.ok) {
-      mostrarAviso((r.datos && r.datos.mensaje) || "No he podido añadir la canción.", (r.datos && r.datos.detalle) || "");
+      mostrarAviso((r.datos && r.datos.mensaje) || t("web.preparar.cancion-no-anadida"), (r.datos && r.datos.detalle) || "");
       return;
     }
     estado.sonido = r.datos;
     pintarPasos();
-    anunciar(`Canción añadida: ${nombreCancion()}. ${r.datos.plan}`);
+    anunciar(t("web.preparar.cancion-anadida", { valor: nombreCancion(), plan: r.datos.plan }));
     const control = document.querySelector('#pasos [data-paso="sincronizar"] select');
     if (control) control.focus();
   }
@@ -345,7 +346,7 @@
   async function empezar() {
     if (estado.trabajo || estado.lanzando) return;   // un doble clic no lanza dos trabajos
     if (!estado.pasos.some((p) => p.activo)) {
-      mostrarAviso("Enciende al menos un paso para empezar.", "");
+      mostrarAviso(t("web.preparar.sin-pasos-activos"), "");
       return;
     }
     ocultarAviso();
@@ -359,7 +360,7 @@
       estado.lanzando = false;
     }
     if (!r.ok) {
-      mostrarAviso((r.datos && r.datos.mensaje) || "No he podido empezar.", (r.datos && r.datos.detalle) || "");
+      mostrarAviso((r.datos && r.datos.mensaje) || t("web.proyecto.no-empezo"), (r.datos && r.datos.detalle) || "");
       return;
     }
     estado.trabajo = r.datos.id;
@@ -369,7 +370,7 @@
     for (const p of estado.pasos) for (const c of controles(fila(p.id))) c.disabled = true;
     for (const p of estado.pasos) ponerEstado(p.id, p.activo ? "esperando" : "apagado");
     mostrarFase("marcha");
-    anunciar("Preparando. Puedes cancelar con la tecla Esc.");
+    anunciar(t("web.preparar.preparando"));
     $("cancelar-preparar").focus();
     programar(estado.trabajo);
   }
@@ -386,8 +387,8 @@
       estado.fallos += 1;
       if (estado.fallos >= FALLOS_MAXIMOS) {
         terminar({ estado: "error", pasos: [], incidencias: [], error: {
-          mensaje: "He perdido el contacto con el trabajo. Cierra y vuelve a abrir la app: lo ya hecho no se repite.",
-          detalle: `Respuesta ${r.status || "sin conexión"}` } });
+          mensaje: t("web.preparar.trabajo-desconectado"),
+          detalle: t("web.app.respuesta", { valor: r.status || t("web.app.sin-conexion") }) } });
         return;
       }
       programar(id);
@@ -404,8 +405,8 @@
     const inicio = estado.inicio[id];
     if (!inicio) return "";
     const segundos = ((Date.now() - inicio) / 1000 / hecho) * (total - hecho);
-    if (segundos < 60) return " Queda menos de un minuto.";
-    return ` Quedan unos ${formatoNumero.format(Math.round(segundos / 60))} min.`;
+    if (segundos < 60) return t("web.preparar.queda-menos-minuto");
+    return t("web.preparar.quedan-minutos", { valor: formatoNumero.format(Math.round(segundos / 60)) });
   }
 
   function pintarMarcha(info) {
@@ -419,7 +420,7 @@
       if (p.estado !== "en_marcha") continue;
       if (anterior !== "en_marcha") {
         estado.inicio[p.id] = Date.now();
-        anunciar(`${p.nombre}: en marcha.`);
+        anunciar(t("web.preparar.paso-en-marcha", { nombre: p.nombre }));
       }
       const medidor = marcha.querySelector("progress");
       if (p.total) {
@@ -436,7 +437,7 @@
   async function cancelar() {
     if (!estado.trabajo) return;
     $("cancelar-preparar").disabled = true;
-    anunciar("Cancelando…");
+    anunciar(t("web.app.cancelando"));
     await api("POST", `/api/trabajos/${estado.trabajo}/cancelar`);
   }
 
@@ -444,38 +445,39 @@
     if (!r) return "";
     const partes = [];
     if (id === "cfr") {
-      if (r.hechos) partes.push(plural(r.hechos, "convertido", "convertidos"));
-      if (r.saltados) partes.push(plural(r.saltados, "ya estaba", "ya estaban"));
-      if (!r.hechos && !r.saltados && !r.errores.length) partes.push("Ningún clip lo necesitaba");
+      if (r.hechos) partes.push(plural(r.hechos, t("web.preparar.convertido"), t("web.preparar.convertidos")));
+      if (r.saltados) partes.push(plural(r.saltados, t("web.preparar.ya-estaba"), t("web.preparar.ya-estaban")));
+      if (!r.hechos && !r.saltados && !r.errores.length) partes.push(t("web.preparar.clips-no-necesitaban"));
     } else if (id === "proxies") {
-      if (r.hechos) partes.push(plural(r.hechos, "hecho", "hechos"));
-      if (r.saltados) partes.push(plural(r.saltados, "ya estaba", "ya estaban"));
-      if (!r.hechos && !r.saltados && !r.errores.length) partes.push("Ningún clip lo necesitaba");
+      if (r.hechos) partes.push(plural(r.hechos, t("web.preparar.proxy-hecho"), t("web.preparar.proxies-hechos")));
+      if (r.saltados) partes.push(plural(r.saltados, t("web.preparar.ya-estaba"), t("web.preparar.ya-estaban")));
+      if (!r.hechos && !r.saltados && !r.errores.length) partes.push(t("web.preparar.clips-no-necesitaban"));
     } else if (id === "xml") {
-      partes.push(r.hechos ? "XML creado" : "No hacía falta otro");
+      partes.push(r.hechos ? t("web.html.xml-creado") : t("web.preparar.xml-no-hacia-falta"));
     } else if (id === "sincronizar") {
       const s = datos || {};
-      if (s.colocados) partes.push(`Colocados ${formatoNumero.format(s.colocados.length)} de ${formatoNumero.format(s.total)}`);
-      else partes.push("No había nada que sincronizar");
+      if (s.colocados) partes.push(t("web.preparar.colocados", { valor: formatoNumero.format(s.colocados.length), valor2: formatoNumero.format(s.total) }));
+      else partes.push(t("web.preparar.nada-que-sincronizar"));
     } else if (id === "transcribir") {
       const v = datos || {};
-      if (v.transcritos) partes.push(plural(v.transcritos, "clip transcrito", "clips transcritos"));
-      if (v.ya_estaban) partes.push(plural(v.ya_estaban, "ya estaba", "ya estaban"));
-      if (!v.transcritos && !v.ya_estaban && !r.errores.length) partes.push("No había nada que transcribir");
+      if (v.transcritos) partes.push(plural(v.transcritos, t("web.preparar.un-clip-transcrito"), t("web.preparar.clips-transcritos")));
+      if (v.ya_estaban) partes.push(plural(v.ya_estaban, t("web.preparar.ya-estaba"), t("web.preparar.ya-estaban")));
+      if (!v.transcritos && !v.ya_estaban && !r.errores.length) partes.push(t("web.preparar.nada-que-transcribir"));
     } else if (id === "analizar") {
       const a = datos || {};
       if (a.selects) partes.push(plural(a.selects, "select", "selects"));
-      else partes.push(a.videos ? "Ningún tramo llega a la nota" : "No hay vídeos que analizar");
+      else partes.push(a.videos ? t("web.preparar.ningun-tramo") : t("web.preparar.sin-videos"));
       const avisos = (a.avisos || []).reduce((n, x) => n + x.avisos.length, 0);
-      if (avisos) partes.push(plural(avisos, "aviso", "avisos"));
+      if (avisos) partes.push(plural(avisos, t("web.preparar.aviso"), t("web.preparar.avisos")));
     } else if (id === "beats") {
       const b = datos || {};
-      partes.push(b.bpm ? `${formatoNumero.format(b.bpm)} BPM, ${plural(b.marcadores, "marcador", "marcadores")}`
-        : "Sin beats");
+      partes.push(b.bpm ? t("web.preparar.tempo-final", { valor: formatoNumero.format(b.bpm),
+        valor2: plural(b.marcadores, t("web.preparar.marcador"), t("web.preparar.marcadores")) })
+        : t("web.preparar.sin-beats"));
     } else {
-      partes.push("Hecho");
+      partes.push(t("web.preparar.hecho"));
     }
-    if (r.errores.length) partes.push(plural(r.errores.length, "con error", "con error"));
+    if (r.errores.length) partes.push(plural(r.errores.length, t("web.preparar.con-error"), t("web.preparar.con-error")));
     const texto = partes.join(", ");
     return texto.charAt(0).toUpperCase() + texto.slice(1);
   }
@@ -498,11 +500,11 @@
     }
     mostrarFase("elegir");
     if (info.estado === "cancelado") {
-      anunciar("Preparación cancelada. Lo ya hecho no se repite al volver a empezar.");
+      anunciar(t("web.preparar.cancelada"));
       $("empezar-preparar").focus();
     } else {
       const e = info.error || {};
-      mostrarAviso(e.mensaje || "Algo ha fallado. La app sigue funcionando.", e.detalle || "");
+      mostrarAviso(e.mensaje || t("web.app.fallo"), e.detalle || "");
     }
   }
 
@@ -515,11 +517,11 @@
       else if (res) ponerEstado(p.id, res.errores.length ? "error" : "hecho", resumenPaso(p.id, res, r[p.id]));
     }
     pintarSueltos(r.sincronizar);
-    $("preparado-titulo").textContent = fallidos.length ? "Preparación terminada con errores" : "Preparación terminada";
+    $("preparado-titulo").textContent = fallidos.length ? t("web.preparar.terminada-con-errores") : t("web.html.preparacion-terminada");
     $("preparado-fallidos").hidden = fallidos.length === 0;
     if (fallidos.length) {
-      $("preparado-fallidos-titulo").textContent = fallidos.length === 1 ? "1 clip con error"
-        : `${formatoNumero.format(fallidos.length)} clips con error`;
+      $("preparado-fallidos-titulo").textContent = fallidos.length === 1 ? t("web.preparar.un-clip-con-error")
+        : t("web.preparar.clips-con-error", { valor: formatoNumero.format(fallidos.length) });
       $("preparado-fallidos-lista").replaceChildren(...fallidos.map((f) => {
         const item = elemento("li");
         const linea = elemento("p");
@@ -530,21 +532,21 @@
       }));
     }
     const minutos = Math.round((Date.now() - (estado.inicio.trabajo || Date.now())) / 60000);
-    $("preparado-resumen").textContent = `${minutos < 1 ? "Ha tardado menos de un minuto" : `Ha tardado ${formatoNumero.format(minutos)} min`}. `
-      + "Los originales no se han tocado.";
+    $("preparado-resumen").textContent = `${minutos < 1 ? t("web.preparar.tardo-menos-minuto") : t("web.preparar.tardo-minutos", { valor: formatoNumero.format(minutos) })}. `
+      + t("web.proyecto.originales-intactos");
     $("abrir-xml-preparar").hidden = !r.xml;
     const yaContados = fallidos.filter((f) => f.archivo).map((f) => `«${f.archivo}»:`);
     const revisar = (info.incidencias || []).filter((t) => !yaContados.some((p) => t.startsWith(p))
-      && !fallidos.some((f) => !f.archivo && t.startsWith(`«${f.paso}» ha fallado`)));
+      && !fallidos.some((f) => !f.archivo && t.startsWith(t("web.preparar.paso-ha-fallado", { paso: f.paso }))));
     $("preparado-incidencias").hidden = revisar.length === 0;
     $("preparado-incidencias-lista").replaceChildren(...revisar.map((t) => elemento("li", t)));
     mostrarFase("hecho");
     $("preparado-titulo").focus();
     const sueltos = $("preparado-sueltos").hidden ? ""
-      : ` ${$("preparado-sueltos-titulo").textContent}: están en «99_Sin sincronizar».`;
+      : t("web.preparar.sincronizar-no-colocados", { textContent: $("preparado-sueltos-titulo").textContent });
     anunciar((fallidos.length
-      ? `Preparación terminada con errores: ${$("preparado-fallidos-titulo").textContent}.`
-      : "Preparación terminada.") + sueltos);
+      ? t("web.preparar.fin-con-errores-aviso", { textContent: $("preparado-fallidos-titulo").textContent })
+      : t("web.preparar.fin-aviso")) + sueltos);
   }
 
   // Los clips que no se han colocado: qué ha pasado con cada uno y dónde iría, para ponerlo a mano.
@@ -552,17 +554,17 @@
     const sueltos = ((sincronia && sincronia.fuera) || []).filter((f) => !f.sin_sonido);
     $("preparado-sueltos").hidden = sueltos.length === 0;
     if (!sueltos.length) return;
-    $("preparado-sueltos-titulo").textContent = sueltos.length === 1 ? "1 clip sin sincronizar"
-      : `${formatoNumero.format(sueltos.length)} clips sin sincronizar`;
+    $("preparado-sueltos-titulo").textContent = sueltos.length === 1 ? t("web.preparar.un-clip-sin-sincronizar")
+      : t("web.preparar.clips-sin-sincronizar", { valor: formatoNumero.format(sueltos.length) });
     $("preparado-sueltos-lista").replaceChildren(...sueltos.map((f) => {
       const item = elemento("li");
       const linea = elemento("p");
       linea.append(elemento("span", f.archivo, "fallido__archivo"), `: ${f.motivo}`);
-      let donde = "No se parece a ningún sitio: colócalo de oído.";
+      let donde = t("web.preparar.oido");
       if (f.tc) {
-        donde = `Creo que iría en ${f.tc}`;
-        if (f.confianza !== null) donde += ` (poco seguro: ${f.confianza} %)`;
-        donde += f.otro_tc ? `, o quizá en ${f.otro_tc}.` : ".";
+        donde = t("web.preparar.tc-propuesto", { tc: f.tc });
+        if (f.confianza !== null) donde += t("web.preparar.poco-seguro", { confianza: f.confianza });
+        donde += f.otro_tc ? t("web.preparar.tc-alternativo", { otro_tc: f.otro_tc }) : ".";
       }
       item.append(linea, elemento("p", donde));
       return item;
@@ -571,8 +573,8 @@
 
   async function abrir(que) {
     const r = await api("POST", "/api/abrir", { que });
-    if (r.ok) anunciar("Abriendo en el Explorador…");
-    else mostrarAviso((r.datos && r.datos.mensaje) || "No he podido abrirlo.", (r.datos && r.datos.detalle) || "");
+    if (r.ok) anunciar(t("web.proyecto.abriendo"));
+    else mostrarAviso((r.datos && r.datos.mensaje) || t("web.proyecto.no-abre"), (r.datos && r.datos.detalle) || "");
   }
 
   function otraVez() {

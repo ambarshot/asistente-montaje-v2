@@ -1,6 +1,7 @@
 """Pruebas de la pantalla contra el servidor real, con el Edge del sistema (mismo motor
 que la ventana de la app). La ventana pywebview se simula con un objeto JS."""
 
+import re
 import threading
 import time
 
@@ -72,6 +73,45 @@ def test_nombres_accesibles(pagina):
     expect(pagina.get_by_role("button", name="Acerca de")).to_be_visible()
     assert pagina.locator("[aria-live]").count() >= 1
     assert pagina.locator("h1:visible").count() == 1
+
+
+def test_ingles_en_todas_las_pantallas(navegador, url):
+    from asistente.idiomas import cambiar_idioma
+
+    cambiar_idioma("en")
+    pagina = navegador.new_page()
+    try:
+        pagina.goto(url + "#suelta")
+        expect = sync_api.expect
+        expect(pagina.locator("html")).to_have_attribute("lang", "en")
+        expect(pagina.get_by_role("button", name="Choose folder…")).to_be_visible()
+        for vista in pagina.locator("[data-vista]").all():
+            # Inspecciona también las pantallas que normalmente requieren un proyecto.
+            vista.evaluate("elemento => elemento.hidden = false")
+            assert not re.search(r"[áéíóúñü¿¡]", vista.inner_text(), re.IGNORECASE), vista.inner_text()
+            vista.evaluate("elemento => elemento.hidden = true")
+    finally:
+        pagina.close()
+
+
+def test_selector_de_idioma_con_teclado(pagina):
+    from asistente.idiomas import idioma_actual
+
+    expect = sync_api.expect
+    pagina.keyboard.press("Tab")
+    pagina.keyboard.press("Tab")
+    pagina.keyboard.press("Enter")
+    expect(pagina.get_by_role("button", name="Cerrar")).to_be_focused()
+    selector = pagina.get_by_role("combobox", name="Idioma")
+    pagina.keyboard.press("Shift+Tab")
+    pagina.keyboard.press("Shift+Tab")
+    expect(selector).to_be_focused()
+    pagina.keyboard.press("ArrowDown")
+    pagina.keyboard.press("Tab")
+    expect(pagina.get_by_role("button", name="Aplicar idioma")).to_be_focused()
+    pagina.keyboard.press("Enter")
+    expect(pagina.locator("html")).to_have_attribute("lang", "en")
+    assert idioma_actual() == "en"
 
 
 def test_recorrido_con_teclado(pagina, carpeta):

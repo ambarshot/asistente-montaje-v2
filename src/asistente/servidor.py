@@ -4,6 +4,7 @@ Solo escucha en 127.0.0.1 y toda la API exige la clave de sesión (cabecera X-Cl
 para que ninguna otra página abierta en el PC pueda usarla.
 """
 
+import json
 import os
 import secrets
 import socket
@@ -15,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel
 
-from asistente import __version__, acerca
+from asistente import __version__, acerca, idiomas
 from asistente.carpetas import CarpetaNoValida, validar_carpeta
 from asistente.crear_xml import crear_xml
 from asistente import plantillas, proyecto as proyectos
@@ -57,6 +58,10 @@ def abrir_en_explorador(carpeta) -> None:
 
 class PeticionCarpeta(BaseModel):
     ruta: str = ""
+
+
+class PeticionIdioma(BaseModel):
+    codigo: str
 
 
 class PeticionTrabajo(BaseModel):
@@ -164,7 +169,32 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     @app.get("/", response_class=HTMLResponse)
     def inicio():
         html = (carpeta_web / "index.html").read_text(encoding="utf-8")
-        return HTMLResponse(html.replace("{{CLAVE}}", clave), headers={"Cache-Control": "no-store"})
+        # Los mismos datos que sirve /api/textos están disponibles desde el primer dibujo.
+        catalogo = json.dumps(catalogo_web(), ensure_ascii=False).replace("<", "\\u003c")
+        html = html.replace("{{CLAVE}}", clave).replace("{{TEXTOS}}", catalogo)
+        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/textos", dependencies=[Depends(exigir_clave)])
+    def catalogo_web():
+        codigo = idiomas.idioma_actual()
+        catalogo = {**idiomas.textos("es"), **idiomas.textos(codigo)}
+        return {
+            "codigo": codigo,
+            "idiomas": idiomas.idiomas_disponibles(),
+            "textos": {k: v for k, v in catalogo.items() if k.startswith("web.")},
+        }
+
+    @app.post("/api/textos", dependencies=[Depends(exigir_clave)])
+    def guardar_idioma(peticion: PeticionIdioma):
+        if gestor.hay_en_marcha():
+            return JSONResponse(status_code=409, content={"clave": "web.idioma.trabajo-activo"})
+        try:
+            idiomas.cambiar_idioma(peticion.codigo)
+        except ValueError:
+            return JSONResponse(status_code=422, content={"clave": "web.idioma.no-disponible"})
+        except OSError:
+            return JSONResponse(status_code=500, content={"clave": "web.idioma.no-guardado"})
+        return catalogo_web()
 
     app.mount("/web", StaticFiles(directory=carpeta_web), name="web")
 

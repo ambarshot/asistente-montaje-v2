@@ -2,8 +2,9 @@
 "use strict";
 
 (function () {
+  const { t } = window.i18n;
   const { $, api, mostrarAviso, ocultarAviso, anunciar, formatoNumero } = window.comun;
-  const NOTAS = [["", "— (la del parte)"], ["buena", "Buena"], ["mala", "Mala"], ["dudosa", "Dudosa"]];
+  const NOTAS = [["", t("web.partes.nota-del-parte")], ["buena", t("web.partes.buena")], ["mala", t("web.partes.mala")], ["dudosa", t("web.partes.dudosa")]];
   const estado = { revisada: null };
 
   function fallo(r, texto) {
@@ -20,7 +21,7 @@
   // ---------- Partes y guion ----------
   async function entrarPartes(proyecto) {
     ocultarAviso();
-    $("partes-titulo").textContent = proyecto ? `Partes y guion de «${proyecto.nombre}»` : "Partes y guion";
+    $("partes-titulo").textContent = proyecto ? t("web.partes.parte-proyecto", { nombre: proyecto.nombre }) : t("web.html.partes-y-guion");
     $("partes-copiado").textContent = "";
     $("parte-revision").hidden = true;
     estado.revisada = null;
@@ -43,17 +44,17 @@
       try { copiado = document.execCommand("copy"); } catch (__) { copiado = false; }
     }
     $("partes-copiado").textContent = copiado
-      ? "Copiado. Pégalo en tu IA junto con las fotos o el PDF del parte. Si te da un Excel, elígelo abajo; si te da texto, pégalo en el cuadro."
-      : "No he podido copiarlo solo: el texto está seleccionado abajo, cópialo con Ctrl+C.";
+      ? t("web.partes.prompt-copiado")
+      : t("web.partes.prompt-no-copiado");
   }
 
   async function descargarPlantilla(evento) {
     const formato = evento.currentTarget.dataset.plantilla;
     const r = await api("POST", "/api/partes/plantilla", { formato });
-    if (!r.ok) { fallo(r, "No he podido crear la plantilla."); return; }
+    if (!r.ok) { fallo(r, t("web.partes.plantilla-no-creada")); return; }
     $("partes-copiado").textContent = r.datos.ya_estaba
-      ? `La plantilla ya estaba en ${r.datos.ruta}: la he dejado como estaba (por si ya la has rellenado). He abierto su carpeta.`
-      : `Plantilla guardada en ${r.datos.ruta}. He abierto su carpeta.`;
+      ? t("web.partes.plantilla-existe", { ruta: r.datos.ruta })
+      : t("web.partes.plantilla-creada", { ruta: r.datos.ruta });
   }
 
   async function elegirTabla() {
@@ -66,13 +67,13 @@
   function pintarRevision(d) {
     const graves = d.avisos.filter((a) => a.grave);
     const otros = d.avisos.filter((a) => !a.grave);
-    const partes = [`${formatoNumero.format(d.filas)} filas leídas`,
-      `${formatoNumero.format(d.emparejadas.length)} con su clip en este proyecto`];
-    if (d.ignoradas) partes.push(`${formatoNumero.format(d.ignoradas)} de clips que no están (se ignoran)`);
-    $("parte-resumen").textContent = d.graves ? "No puedo usar esta tabla todavía." : `${partes.join(", ")}.`;
+    const partes = [t("web.partes.filas-leidas", { valor: formatoNumero.format(d.filas) }),
+      t("web.partes.clips-en-proyecto", { valor: formatoNumero.format(d.emparejadas.length) })];
+    if (d.ignoradas) partes.push(t("web.partes.clips-saltados", { valor: formatoNumero.format(d.ignoradas) }));
+    $("parte-resumen").textContent = d.graves ? t("web.partes.tabla-no-valida") : `${partes.join(", ")}.`;
     const lista = [...graves, ...otros].map((a) => {
       const li = document.createElement("li");
-      li.textContent = a.fila ? `Fila ${a.fila}: ${a.texto}` : a.texto;
+      li.textContent = a.fila ? t("web.partes.aviso-fila", { fila: a.fila, texto: a.texto }) : a.texto;
       return li;
     });
     $("parte-avisos").replaceChildren(...lista);
@@ -89,7 +90,7 @@
     const otro = usable && d.de_otro_parte > 0;
     $("parte-sustituir").hidden = $("parte-otro").hidden = !otro;
     $("parte-otro").textContent = otro
-      ? `${formatoNumero.format(d.de_otro_parte)} clips tienen datos de otro parte (otra jornada). Con «Usar este parte» se quedan; con «Sustituir el parte anterior» se borran (tus notas de Visionado se quedan siempre).`
+      ? t("web.partes.otro-parte", { valor: formatoNumero.format(d.de_otro_parte) })
       : "";
     $("parte-estado").textContent = "";
     $("parte-revision").hidden = false;
@@ -99,10 +100,10 @@
   async function revisar(evento) {
     if (evento) evento.preventDefault();
     const ruta = $("parte-ruta").value.trim();
-    if (!ruta) { anunciar("Escribe la ruta de la tabla o pulsa «Elegir tabla…»."); $("parte-ruta").focus(); return; }
+    if (!ruta) { anunciar(t("web.partes.falta-tabla")); $("parte-ruta").focus(); return; }
     ocultarAviso();
     const r = await api("POST", "/api/partes/revisar", { ruta });
-    if (!r.ok) { fallo(r, "No he podido leer la tabla."); return; }
+    if (!r.ok) { fallo(r, t("web.partes.tabla-no-leida")); return; }
     estado.revisada = ruta;
     pintarRevision(r.datos);
   }
@@ -110,10 +111,10 @@
   async function revisarPegado(evento) {
     evento.preventDefault();
     const texto = $("parte-texto").value;
-    if (!texto.trim()) { anunciar("Pega primero la tabla que te ha dado tu IA."); $("parte-texto").focus(); return; }
+    if (!texto.trim()) { anunciar(t("web.partes.sin-texto-pegado")); $("parte-texto").focus(); return; }
     ocultarAviso();
     const r = await api("POST", "/api/partes/pegar", { texto });
-    if (!r.ok) { fallo(r, "No he podido leer el texto pegado."); return; }
+    if (!r.ok) { fallo(r, t("web.partes.texto-pegado-no-leido")); return; }
     $("parte-ruta").value = r.datos.ruta;
     await revisar();
   }
@@ -125,10 +126,10 @@
     boton.disabled = true;
     try {
       const r = await api("POST", "/api/partes/usar", { ruta: estado.revisada, sustituir });
-      if (!r.ok) { fallo(r, "No he podido usar el parte."); return; }
+      if (!r.ok) { fallo(r, t("web.partes.parte-no-usado")); return; }
       $("parte-estado").textContent = r.datos.guardadas
-        ? `Hecho: ${formatoNumero.format(r.datos.guardadas)} clips con su escena, plano, toma y nota. Tus notas de Visionado se respetan. Pulsa Empezar en Preparar para crear el «03_Assembly».`
-        : "No he guardado nada: revisa lo que no cuadra.";
+        ? t("web.partes.parte-usado", { valor: formatoNumero.format(r.datos.guardadas) })
+        : t("web.partes.parte-no-guardado");
     } finally {
       boton.disabled = false;
     }
@@ -138,19 +139,19 @@
   function filaVisionado(f) {
     const tr = document.createElement("tr");
     tr.dataset.clip = f.clip;
-    const etiqueta = [f.escena && `Esc ${f.escena}`, f.plano && `Pl ${f.plano}`, f.toma && `T ${f.toma}`].filter(Boolean).join(", ");
+    const etiqueta = [f.escena && t("web.partes.escena", { escena: f.escena }), f.plano && t("web.partes.plano", { plano: f.plano }), f.toma && t("web.partes.toma", { toma: f.toma })].filter(Boolean).join(", ");
     const parte = [f.nota_parte, f.notas_parte].filter(Boolean).join(" — ");
     const th = document.createElement("th");
     th.scope = "row";
     th.textContent = f.nombre;
     const select = document.createElement("select");
-    select.setAttribute("aria-label", `Mi nota de ${f.nombre}`);
+    select.setAttribute("aria-label", t("web.partes.nota-de-clip", { nombre: f.nombre }));
     for (const [valor, texto] of NOTAS) select.add(new Option(texto, valor, false, valor === f.nota_manual));
     const comentario = document.createElement("input");
     comentario.type = "text";
     comentario.value = f.comentario;
     comentario.maxLength = 2000;
-    comentario.setAttribute("aria-label", `Comentario de ${f.nombre}`);
+    comentario.setAttribute("aria-label", t("web.partes.comentario-de-clip", { nombre: f.nombre }));
     const guardar = () => guardarNota(tr, select, comentario, f.nombre);
     select.addEventListener("change", guardar);
     comentario.addEventListener("change", guardar);
@@ -164,41 +165,46 @@
 
   async function guardarNota(tr, select, comentario, nombre) {
     const r = await api("POST", "/api/visionado/nota", { clip: tr.dataset.clip, nota: select.value, comentario: comentario.value });
-    if (!r.ok) { fallo(r, `No he podido guardar la nota de ${nombre}.`); return; }
-    $("visionado-estado").textContent = `Guardado: ${nombre}${r.datos.nota ? `, ${r.datos.nota}` : ""}${r.datos.de === "parte" ? " (la del parte)" : ""}.`;
+    if (!r.ok) { fallo(r, t("web.partes.nota-no-guardada", { nombre })); return; }
+    const textoNota = NOTAS.find(([valor]) => valor === r.datos.nota)?.[1].toLocaleLowerCase() || r.datos.nota;
+    $("visionado-estado").textContent = t("web.partes.nota-guardada", {
+      nombre,
+      valor: textoNota ? `, ${textoNota}` : "",
+      valor3: r.datos.de === "parte" ? t("web.partes.nota-origen-parte") : "",
+    });
   }
 
   async function cargarVisionado() {
     const r = await api("GET", "/api/visionado");
-    if (!r.ok) { fallo(r, "No he podido leer los clips."); return; }
+    if (!r.ok) { fallo(r, t("web.partes.no-lee-clips")); return; }
     $("visionado-filas").replaceChildren(...r.datos.map(filaVisionado));
     $("visionado-tabla").hidden = r.datos.length === 0;
-    if (r.datos.length === 0) $("visionado-estado").textContent = "Todavía no hay vídeos en el proyecto: impórtalos primero.";
+    if (r.datos.length === 0) $("visionado-estado").textContent = t("web.partes.sin-videos");
   }
 
   async function entrarVisionado(proyecto) {
     ocultarAviso();
-    $("visionado-titulo").textContent = proyecto ? `Visionado de «${proyecto.nombre}»` : "Visionado";
+    $("visionado-titulo").textContent = proyecto ? t("web.partes.visionado-proyecto", { nombre: proyecto.nombre }) : t("web.html.visionado");
     $("visionado-estado").textContent = "";
     await cargarVisionado();
   }
 
   async function exportarHoja() {
     const r = await api("POST", "/api/visionado/hoja");
-    if (!r.ok) { fallo(r, "No he podido crear la hoja."); return; }
-    $("visionado-estado").textContent = `Hoja guardada en ${r.datos.ruta} (he abierto su carpeta). Rellena «Mi nota» y «Comentario», guárdala y pulsa «Traer las notas de Excel…».`;
+    if (!r.ok) { fallo(r, t("web.partes.hoja-no-creada")); return; }
+    $("visionado-estado").textContent = t("web.partes.hoja-creada", { ruta: r.datos.ruta });
   }
 
   async function importarHoja() {
     const elegir = window.pywebview && window.pywebview.api && window.pywebview.api.elegir_tabla;
-    if (!elegir) { mostrarAviso("Aquí no puedo abrir el selector de archivos.", ""); return; }
+    if (!elegir) { mostrarAviso(t("web.partes.selector-no-disponible"), ""); return; }
     const ruta = await elegir();
     if (!ruta) return;
     const r = await api("POST", "/api/visionado/hoja/importar", { ruta });
-    if (!r.ok) { fallo(r, "No he podido leer la hoja."); return; }
+    if (!r.ok) { fallo(r, t("web.partes.hoja-no-leida")); return; }
     const d = r.datos;
-    const partes = [`${formatoNumero.format(d.cambiadas)} notas cambiadas.`];
-    if (d.desconocidos.length) partes.push(`No conozco: ${d.desconocidos.join(", ")}.`);
+    const partes = [t("web.partes.notas-cambiadas", { valor: formatoNumero.format(d.cambiadas) })];
+    if (d.desconocidos.length) partes.push(t("web.partes.clips-desconocidos", { valor: d.desconocidos.join(", ") }));
     partes.push(...d.avisos);
     await cargarVisionado();
     $("visionado-estado").textContent = partes.join(" ");

@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="clave" content="{{CLAVE}}">
-  <meta name="description" content="Prepara el material de rodaje para el montaje sin tocar los originales.">
+  <meta name="description" data-i18n-content="web.html.prepara-el-material-de-rodaje-para-el">
   <link rel="icon" href="data:,">
-  <title>Asistente de montaje</title>
+  <title data-i18n="web.html.asistente-de-montaje"></title>
   <link rel="stylesheet" href="/web/app.css">
 </head>
 <body>
-  <a class="saltar" href="#principal">Saltar al contenido</a>
+  <a class="saltar" href="#principal" data-i18n="web.html.saltar-al-contenido"></a>
 
   <header class="barra">
     <div class="barra__dentro">
-      <span class="marca"><svg class="marca__logo" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect class="marca__fondo" width="100" height="100" rx="22"/><polygon class="marca__azul" points="28,24 50,37 50,63 28,76"/><polygon class="marca__naranja" points="55,34 78,47 55,60"/></svg>Asistente de montaje</span>
-      <button type="button" class="boton boton--texto" id="abrir-acerca">Acerca de</button>
+      <span class="marca"><svg class="marca__logo" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect class="marca__fondo" width="100" height="100" rx="22"/><polygon class="marca__azul" points="28,24 50,37 50,63 28,76"/><polygon class="marca__naranja" points="55,34 78,47 55,60"/></svg><span data-i18n="web.html.asistente-de-montaje"></span></span>
+      <button type="button" class="boton boton--texto" id="abrir-acerca" data-i18n="web.html.acerca-de"></button>
     </div>
   </header>
 
@@ -25,60 +25,60 @@
       <p class="aviso__texto" id="aviso-texto"></p>
       <ul class="aviso__lista" id="aviso-lista" hidden></ul>
       <details class="aviso__detalle" id="aviso-detalle" hidden>
-        <summary>Ver detalles</summary>
+        <summary data-i18n="web.html.ver-detalles"></summary>
         <pre id="aviso-detalle-texto"></pre>
       </details>
     </div>
 
     <!-- Vista 1: proyecto -->
     <div class="vista" id="vista-proyecto" data-vista="proyecto">
-      <h1 tabindex="-1">Proyecto</h1>
+      <h1 tabindex="-1" data-i18n="web.html.proyecto"></h1>
 
       <section class="bloque" aria-labelledby="nuevo-titulo">
-        <h2 id="nuevo-titulo">Nuevo proyecto</h2>
+        <h2 id="nuevo-titulo" data-i18n="web.html.nuevo-proyecto"></h2>
         <form class="formulario" id="form-nuevo" novalidate>
           <div class="campo">
-            <label for="nuevo-nombre">Nombre</label>
-            <input type="text" id="nuevo-nombre" name="nombre" autocomplete="off" placeholder="Corto de fin de curso">
+            <label for="nuevo-nombre" data-i18n="web.html.nombre"></label>
+            <input type="text" id="nuevo-nombre" name="nombre" autocomplete="off" data-i18n-placeholder="web.html.corto-de-fin-de-curso">
           </div>
           <div class="campo">
-            <label for="nuevo-padre">Dónde se guarda</label>
+            <label for="nuevo-padre" data-i18n="web.html.donde-se-guarda"></label>
             <div class="campo__fila">
-              <input type="text" id="nuevo-padre" name="padre" autocomplete="off" spellcheck="false" placeholder="D:\Proyectos">
-              <button type="button" class="boton boton--secundario" id="nuevo-elegir" aria-label="Elegir carpeta para el proyecto…">Elegir carpeta…</button>
+              <input type="text" id="nuevo-padre" name="padre" autocomplete="off" spellcheck="false" data-i18n-placeholder="web.html.d-proyectos">
+              <button type="button" class="boton boton--secundario" id="nuevo-elegir" data-i18n-aria-label="web.html.elegir-carpeta-para-el-proyecto" data-i18n="web.html.elegir-carpeta"></button>
             </div>
           </div>
           <div class="campo">
-            <label for="nuevo-tipo">Tipo de trabajo</label>
+            <label for="nuevo-tipo" data-i18n="web.html.tipo-de-trabajo"></label>
             <select id="nuevo-tipo" name="tipo">
-              <option value="cortometraje">Cortometraje</option>
-              <option value="reel">Reel</option>
-              <option value="videoclip">Videoclip</option>
-              <option value="evento">Evento</option>
-              <option value="entrevista">Entrevista</option>
+              <option value="cortometraje" data-i18n="web.html.cortometraje"></option>
+              <option value="reel" data-i18n="web.html.reel"></option>
+              <option value="videoclip" data-i18n="web.html.videoclip"></option>
+              <option value="evento" data-i18n="web.html.evento"></option>
+              <option value="entrevista" data-i18n="web.html.entrevista"></option>
             </select>
           </div>
           <div class="campo">
-            <label for="nuevo-plantilla">Carpetas del proyecto</label>
+            <label for="nuevo-plantilla" data-i18n="web.html.carpetas-del-proyecto"></label>
             <div class="campo__fila">
               <select id="nuevo-plantilla" name="plantilla" aria-describedby="plantilla-vista"></select>
-              <button type="button" class="boton boton--texto" id="abrir-plantillas">Crear o editar plantillas…</button>
+              <button type="button" class="boton boton--texto" id="abrir-plantillas" data-i18n="web.html.crear-o-editar-plantillas"></button>
             </div>
-            <pre class="arbol" id="plantilla-vista" aria-label="Así quedarán las carpetas"></pre>
+            <pre class="arbol" id="plantilla-vista" data-i18n-aria-label="web.html.asi-quedaran-las-carpetas"></pre>
           </div>
           <div class="acciones">
-            <button type="submit" class="boton boton--primario" id="crear-proyecto">Crear proyecto</button>
+            <button type="submit" class="boton boton--primario" id="crear-proyecto" data-i18n="web.html.crear-proyecto"></button>
           </div>
         </form>
       </section>
 
       <section class="bloque" aria-labelledby="abrir-titulo">
-        <h2 id="abrir-titulo">Abrir proyecto</h2>
-        <ul class="recientes" id="recientes" aria-label="Proyectos recientes"></ul>
-        <p class="nota" id="recientes-vacio" hidden>Todavía no hay proyectos recientes.</p>
+        <h2 id="abrir-titulo" data-i18n="web.html.abrir-proyecto"></h2>
+        <ul class="recientes" id="recientes" data-i18n-aria-label="web.html.proyectos-recientes"></ul>
+        <p class="nota" id="recientes-vacio" hidden data-i18n="web.html.todavia-no-hay-proyectos-recientes"></p>
         <div class="acciones">
-          <button type="button" class="boton boton--secundario" id="abrir-otro">Abrir otro proyecto…</button>
-          <button type="button" class="boton boton--texto" data-ir="suelta">Solo crear un XML de una carpeta</button>
+          <button type="button" class="boton boton--secundario" id="abrir-otro" data-i18n="web.html.abrir-otro-proyecto"></button>
+          <button type="button" class="boton boton--texto" data-ir="suelta" data-i18n="web.html.solo-crear-un-xml-de-una-carpeta"></button>
         </div>
       </section>
     </div>
@@ -86,92 +86,92 @@
     <!-- Vista 2: importar al proyecto -->
     <div class="vista" id="vista-importar" data-vista="importar" hidden>
       <div class="cabecera">
-        <h1 id="importar-titulo" tabindex="-1">Importar</h1>
+        <h1 id="importar-titulo" tabindex="-1" data-i18n="web.html.importar"></h1>
         <div class="acciones">
-          <button type="button" class="boton boton--texto" data-ir="preparar">Preparar</button>
-          <button type="button" class="boton boton--texto" id="abrir-proyecto">Abrir carpeta del proyecto</button>
-          <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
+          <button type="button" class="boton boton--texto" data-ir="preparar" data-i18n="web.html.preparar"></button>
+          <button type="button" class="boton boton--texto" id="abrir-proyecto" data-i18n="web.html.abrir-carpeta-del-proyecto"></button>
+          <button type="button" class="boton boton--texto" data-ir="proyecto" data-i18n="web.html.cambiar-de-proyecto"></button>
         </div>
       </div>
       <p class="entrada" id="importar-datos"></p>
 
       <div class="pendiente" id="pendiente" role="group" aria-labelledby="pendiente-texto" hidden>
-        <p id="pendiente-texto">Hay una importación sin terminar. Lo ya copiado está verificado y no se repite.</p>
-        <button type="button" class="boton boton--primario" id="continuar">Continuar la importación</button>
+        <p id="pendiente-texto" data-i18n="web.html.hay-una-importacion-sin-terminar-lo-ya"></p>
+        <button type="button" class="boton boton--primario" id="continuar" data-i18n="web.html.continuar-la-importacion"></button>
       </div>
 
       <section class="zona zona--compacta" id="zona-imp" aria-labelledby="zona-imp-titulo">
-        <h2 id="zona-imp-titulo" class="zona__titulo">Suelta aquí tarjetas o carpetas</h2>
-        <p class="zona__ayuda">Puedes soltar varias a la vez. Solo se leen: nada se mueve ni se cambia.</p>
-        <button type="button" class="boton boton--secundario" id="imp-elegir">Añadir carpeta…</button>
+        <h2 id="zona-imp-titulo" class="zona__titulo" data-i18n="web.html.suelta-aqui-tarjetas-o-carpetas"></h2>
+        <p class="zona__ayuda" data-i18n="web.html.puedes-soltar-varias-a-la-vez-solo"></p>
+        <button type="button" class="boton boton--secundario" id="imp-elegir" data-i18n="web.html.anadir-carpeta"></button>
       </section>
 
       <section class="bloque" id="origenes-bloque" aria-labelledby="origenes-titulo" hidden>
-        <h2 id="origenes-titulo">Material a importar</h2>
+        <h2 id="origenes-titulo" data-i18n="web.html.material-a-importar"></h2>
         <ul class="origenes" id="origenes"></ul>
 
         <fieldset class="opciones">
-          <legend>Cómo importarlo</legend>
-          <label class="opcion"><input type="radio" name="modo" value="copiar" checked> Copiar al proyecto y verificar (recomendado)</label>
-          <label class="opcion"><input type="radio" name="modo" value="donde_esta" aria-describedby="aviso-donde-esta"> Usar el material donde está, sin copiar</label>
-          <p class="aviso-suave" id="aviso-donde-esta" hidden>El XML dependerá de que no muevas ni renombres los originales ni desconectes el disco. Si lo haces, el editor no encontrará los clips.</p>
+          <legend data-i18n="web.html.como-importarlo"></legend>
+          <label class="opcion"><input type="radio" name="modo" value="copiar" checked> <span data-i18n="web.html.copiar-al-proyecto-y-verificar-recomendado"></span></label>
+          <label class="opcion"><input type="radio" name="modo" value="donde_esta" aria-describedby="aviso-donde-esta"> <span data-i18n="web.html.usar-el-material-donde-esta-sin-copiar"></span></label>
+          <p class="aviso-suave" id="aviso-donde-esta" hidden data-i18n="web.html.el-xml-dependera-de-que-no-muevas"></p>
         </fieldset>
 
         <fieldset class="opciones" id="opciones-copia">
-          <legend>Copia de seguridad</legend>
-          <label class="opcion"><input type="checkbox" id="con-copia"> Hacer también una copia en otro disco</label>
+          <legend data-i18n="web.html.copia-de-seguridad"></legend>
+          <label class="opcion"><input type="checkbox" id="con-copia"> <span data-i18n="web.html.hacer-tambien-una-copia-en-otro-disco"></span></label>
           <div class="campo__fila" id="copia-fila" hidden>
-            <label class="visually-hidden" for="copia-ruta">Carpeta de la copia de seguridad</label>
-            <input type="text" id="copia-ruta" autocomplete="off" spellcheck="false" placeholder="E:\Copias">
-            <button type="button" class="boton boton--secundario" id="copia-elegir" aria-label="Elegir carpeta para la copia de seguridad…">Elegir carpeta…</button>
+            <label class="visually-hidden" for="copia-ruta" data-i18n="web.html.carpeta-de-la-copia-de-seguridad"></label>
+            <input type="text" id="copia-ruta" autocomplete="off" spellcheck="false" data-i18n-placeholder="web.html.e-copias">
+            <button type="button" class="boton boton--secundario" id="copia-elegir" data-i18n-aria-label="web.html.elegir-carpeta-para-la-copia-de-seguridad" data-i18n="web.html.elegir-carpeta"></button>
           </div>
         </fieldset>
 
-        <label class="opcion"><input type="checkbox" id="con-xml" checked> Crear el XML al terminar</label>
+        <label class="opcion"><input type="checkbox" id="con-xml" checked> <span data-i18n="web.html.crear-el-xml-al-terminar"></span></label>
 
         <div class="acciones">
-          <button type="button" class="boton boton--primario" id="revisar-antes">Revisar antes de copiar</button>
+          <button type="button" class="boton boton--primario" id="revisar-antes" data-i18n="web.html.revisar-antes-de-copiar"></button>
         </div>
       </section>
 
       <section class="resultado" id="resumen" aria-labelledby="resumen-titulo" hidden>
-        <h2 id="resumen-titulo" tabindex="-1">Esto es lo que he encontrado</h2>
+        <h2 id="resumen-titulo" tabindex="-1" data-i18n="web.html.esto-es-lo-que-he-encontrado"></h2>
         <table class="tabla">
-          <thead><tr><th scope="col">Qué</th><th scope="col" class="num">Archivos</th></tr></thead>
+          <thead><tr><th scope="col" data-i18n="web.html.que"></th><th scope="col" class="num" data-i18n="web.html.archivos"></th></tr></thead>
           <tbody id="resumen-filas"></tbody>
         </table>
         <dl class="archivos" id="resumen-datos"></dl>
         <div class="incidencias" id="resumen-avisos" hidden>
-          <h3>Avisos</h3>
+          <h3 data-i18n="web.html.avisos"></h3>
           <ul id="resumen-avisos-lista"></ul>
         </div>
         <div class="incidencias" id="resumen-incidencias" hidden>
-          <h3>Cosas a revisar</h3>
+          <h3 data-i18n="web.html.cosas-a-revisar"></h3>
           <ul id="resumen-incidencias-lista"></ul>
         </div>
         <table class="tabla" id="espacio" hidden>
-          <caption class="tabla__titulo">Espacio en disco</caption>
-          <thead><tr><th scope="col">Disco</th><th scope="col" class="num">Necesita</th><th scope="col" class="num">Libre</th><th scope="col">¿Cabe?</th></tr></thead>
+          <caption class="tabla__titulo" data-i18n="web.html.espacio-en-disco"></caption>
+          <thead><tr><th scope="col" data-i18n="web.html.disco"></th><th scope="col" class="num" data-i18n="web.html.necesita"></th><th scope="col" class="num" data-i18n="web.html.libre"></th><th scope="col" data-i18n="web.html.cabe"></th></tr></thead>
           <tbody id="espacio-filas"></tbody>
         </table>
         <div class="acciones">
-          <button type="button" class="boton boton--primario" id="copiar" aria-describedby="copiar-razon">Copiar y verificar</button>
-          <button type="button" class="boton boton--secundario" id="cambiar">Cambiar algo</button>
+          <button type="button" class="boton boton--primario" id="copiar" aria-describedby="copiar-razon" data-i18n="web.html.copiar-y-verificar"></button>
+          <button type="button" class="boton boton--secundario" id="cambiar" data-i18n="web.html.cambiar-algo"></button>
         </div>
         <p class="nota" id="copiar-razon" hidden></p>
       </section>
 
       <section class="trabajo" id="trabajo-imp" aria-labelledby="trabajo-imp-titulo" hidden>
-        <h2 id="trabajo-imp-titulo">Copiando</h2>
+        <h2 id="trabajo-imp-titulo" data-i18n="web.html.copiando"></h2>
         <progress class="medidor" id="medidor-imp" aria-labelledby="trabajo-imp-titulo" aria-describedby="estado-imp"></progress>
         <div class="trabajo__fila">
           <p class="trabajo__estado trabajo__estado--lineas" id="estado-imp"></p>
-          <button type="button" class="boton boton--secundario" id="cancelar-imp">Cancelar</button>
+          <button type="button" class="boton boton--secundario" id="cancelar-imp" data-i18n="web.html.cancelar"></button>
         </div>
       </section>
 
       <section class="resultado" id="hecho" aria-labelledby="hecho-titulo" hidden>
-        <h2 id="hecho-titulo" tabindex="-1">Importación terminada</h2>
+        <h2 id="hecho-titulo" tabindex="-1" data-i18n="web.html.importacion-terminada"></h2>
         <div class="fallidos" id="hecho-fallidos" hidden>
           <h3 class="fallidos__titulo" id="hecho-fallidos-titulo"></h3>
           <ul class="fallidos__lista" id="hecho-fallidos-lista"></ul>
@@ -179,13 +179,13 @@
         <p id="hecho-resumen"></p>
         <dl class="archivos" id="hecho-archivos"></dl>
         <div class="acciones">
-          <button type="button" class="boton boton--primario" id="siguiente-preparar" data-ir="preparar">Siguiente: Preparar</button>
-          <button type="button" class="boton boton--secundario" id="ver-informe">Ver informe</button>
-          <button type="button" class="boton boton--secundario" id="abrir-xml">Abrir carpeta de los XML</button>
-          <button type="button" class="boton boton--secundario" id="otra-importacion">Importar más material</button>
+          <button type="button" class="boton boton--primario" id="siguiente-preparar" data-ir="preparar" data-i18n="web.html.siguiente-preparar"></button>
+          <button type="button" class="boton boton--secundario" id="ver-informe" data-i18n="web.html.ver-informe"></button>
+          <button type="button" class="boton boton--secundario" id="abrir-xml" data-i18n="web.html.abrir-carpeta-de-los-xml"></button>
+          <button type="button" class="boton boton--secundario" id="otra-importacion" data-i18n="web.html.importar-mas-material"></button>
         </div>
         <div class="incidencias" id="hecho-incidencias" hidden>
-          <h3>Cosas a revisar</h3>
+          <h3 data-i18n="web.html.cosas-a-revisar"></h3>
           <ul id="hecho-incidencias-lista"></ul>
         </div>
       </section>
@@ -194,19 +194,19 @@
     <!-- Vista: preparar -->
     <div class="vista" id="vista-preparar" data-vista="preparar" data-fase="elegir" hidden>
       <div class="cabecera">
-        <h1 id="preparar-titulo" tabindex="-1">Preparar</h1>
+        <h1 id="preparar-titulo" tabindex="-1" data-i18n="web.html.preparar"></h1>
         <div class="acciones">
-          <button type="button" class="boton boton--texto" data-ir="importar">Importar más material</button>
-          <button type="button" class="boton boton--texto" data-ir="voz">Transcripción</button>
-          <button type="button" class="boton boton--texto" data-ir="partes">Partes y guion</button>
-          <button type="button" class="boton boton--texto" data-ir="visionado">Visionado</button>
-          <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
+          <button type="button" class="boton boton--texto" data-ir="importar" data-i18n="web.html.importar-mas-material"></button>
+          <button type="button" class="boton boton--texto" data-ir="voz" data-i18n="web.html.transcripcion"></button>
+          <button type="button" class="boton boton--texto" data-ir="partes" data-i18n="web.html.partes-y-guion"></button>
+          <button type="button" class="boton boton--texto" data-ir="visionado" data-i18n="web.html.visionado"></button>
+          <button type="button" class="boton boton--texto" data-ir="proyecto" data-i18n="web.html.cambiar-de-proyecto"></button>
         </div>
       </div>
       <p class="entrada" id="preparar-datos"></p>
 
       <section class="resultado" id="preparado" aria-labelledby="preparado-titulo" hidden>
-        <h2 id="preparado-titulo" tabindex="-1">Preparación terminada</h2>
+        <h2 id="preparado-titulo" tabindex="-1" data-i18n="web.html.preparacion-terminada"></h2>
         <div class="fallidos" id="preparado-fallidos" hidden>
           <h3 class="fallidos__titulo" id="preparado-fallidos-titulo"></h3>
           <ul class="fallidos__lista" id="preparado-fallidos-lista"></ul>
@@ -214,31 +214,31 @@
         <p id="preparado-resumen"></p>
         <div class="sueltos" id="preparado-sueltos" hidden>
           <h3 class="sueltos__titulo" id="preparado-sueltos-titulo"></h3>
-          <p>No los he puesto en la secuencia porque no estaba seguro. Están juntos en «Secuencias › 99_Sin sincronizar»; el informe lo explica con más detalle.</p>
+          <p data-i18n="web.html.no-los-he-puesto-en-la-secuencia"></p>
           <ul class="fallidos__lista" id="preparado-sueltos-lista"></ul>
         </div>
         <div class="acciones">
-          <button type="button" class="boton boton--primario" id="ver-informe-preparar">Ver informe</button>
-          <button type="button" class="boton boton--secundario" id="abrir-xml-preparar">Abrir carpeta del XML</button>
-          <button type="button" class="boton boton--texto" id="otra-vez-preparar">Preparar otra vez</button>
+          <button type="button" class="boton boton--primario" id="ver-informe-preparar" data-i18n="web.html.ver-informe"></button>
+          <button type="button" class="boton boton--secundario" id="abrir-xml-preparar" data-i18n="web.html.abrir-carpeta-del-xml"></button>
+          <button type="button" class="boton boton--texto" id="otra-vez-preparar" data-i18n="web.html.preparar-otra-vez"></button>
         </div>
         <div class="incidencias" id="preparado-incidencias" hidden>
-          <h3>Cosas a revisar</h3>
+          <h3 data-i18n="web.html.cosas-a-revisar"></h3>
           <ul id="preparado-incidencias-lista"></ul>
         </div>
-        <p class="nota">Si ya has empezado a montar con el XML «rápido para empezar», no importes el «preparado»: el informe explica cómo cambiar a los convertidos sin duplicar clips.</p>
+        <p class="nota" data-i18n="web.html.si-ya-has-empezado-a-montar-con"></p>
       </section>
 
       <section class="bloque bloque--pasos" aria-labelledby="pasos-titulo">
-        <h2 id="pasos-titulo">Pasos</h2>
+        <h2 id="pasos-titulo" data-i18n="web.html.pasos"></h2>
         <ol class="pasos" id="pasos">
         </ol>
-        <p class="nota paso-previo" id="preparar-grafica">Comprobando la gráfica…</p>
+        <p class="nota paso-previo" id="preparar-grafica" data-i18n="web.html.comprobando-la-grafica"></p>
         <div class="acciones" id="preparar-acciones">
-          <button type="button" class="boton boton--primario" id="empezar-preparar">Empezar</button>
-          <button type="button" class="boton boton--secundario" id="cancelar-preparar" hidden>Cancelar</button>
+          <button type="button" class="boton boton--primario" id="empezar-preparar" data-i18n="web.html.empezar"></button>
+          <button type="button" class="boton boton--secundario" id="cancelar-preparar" hidden data-i18n="web.html.cancelar"></button>
         </div>
-        <p class="nota" id="preparar-tecla" hidden>También puedes cancelar con la tecla Esc. Lo ya hecho no se repite.</p>
+        <p class="nota" id="preparar-tecla" hidden data-i18n="web.html.tambien-puedes-cancelar-con-la-tecla-esc"></p>
       </section>
 
     </div>
@@ -246,82 +246,82 @@
     <!-- Vista 3: sin proyecto (lo de la Fase 2) -->
     <div class="vista" id="vista-suelta" data-vista="suelta" hidden>
       <div class="cabecera">
-        <h1 tabindex="-1">Trae el material</h1>
-        <button type="button" class="boton boton--texto" data-ir="proyecto">Volver a proyectos</button>
+        <h1 tabindex="-1" data-i18n="web.html.trae-el-material"></h1>
+        <button type="button" class="boton boton--texto" data-ir="proyecto" data-i18n="web.html.volver-a-proyectos"></button>
       </div>
-      <p class="entrada">Sin proyecto: crea el XML de una carpeta sin copiar nada. Los XML van a Documentos.</p>
+      <p class="entrada" data-i18n="web.html.sin-proyecto-crea-el-xml-de-una"></p>
 
     <section class="zona" id="zona" aria-labelledby="zona-titulo">
-      <h2 id="zona-titulo" class="zona__titulo">Suelta aquí una carpeta</h2>
-      <p class="zona__ayuda" id="zona-ayuda">O elígela con el botón.</p>
-      <button type="button" class="boton boton--secundario" id="elegir" aria-describedby="elegir-nota">Elegir carpeta…</button>
-      <p class="zona__nota" id="elegir-nota">En esta ventana solo se ven carpetas: entra en la del material y pulsa «Seleccionar carpeta».</p>
+      <h2 id="zona-titulo" class="zona__titulo" data-i18n="web.html.suelta-aqui-una-carpeta"></h2>
+      <p class="zona__ayuda" id="zona-ayuda" data-i18n="web.html.o-eligela-con-el-boton"></p>
+      <button type="button" class="boton boton--secundario" id="elegir" aria-describedby="elegir-nota" data-i18n="web.html.elegir-carpeta"></button>
+      <p class="zona__nota" id="elegir-nota" data-i18n="web.html.en-esta-ventana-solo-se-ven-carpetas"></p>
 
       <form class="manual" id="manual" hidden>
-        <label for="ruta-manual">Ruta de la carpeta</label>
+        <label for="ruta-manual" data-i18n="web.html.ruta-de-la-carpeta"></label>
         <div class="manual__fila">
           <input type="text" id="ruta-manual" name="ruta" autocomplete="off" spellcheck="false"
-                 placeholder="D:\Rodaje\Tarjeta A">
-          <button type="submit" class="boton boton--secundario">Usar esta carpeta</button>
+                 data-i18n-placeholder="web.html.d-rodaje-tarjeta-a">
+          <button type="submit" class="boton boton--secundario" data-i18n="web.html.usar-esta-carpeta"></button>
         </div>
       </form>
     </section>
 
 
     <section class="elegida" id="elegida" aria-labelledby="elegida-titulo" hidden>
-      <h2 id="elegida-titulo">Carpeta elegida</h2>
+      <h2 id="elegida-titulo" data-i18n="web.html.carpeta-elegida"></h2>
       <p class="elegida__nombre" id="elegida-nombre"></p>
       <p class="elegida__ruta" id="elegida-ruta"></p>
       <p class="elegida__nota" id="elegida-nota" hidden></p>
       <div class="acciones">
-        <button type="button" class="boton boton--primario" id="crear-xml" aria-describedby="crear-xml-nota">Crear XML</button>
-        <button type="button" class="boton boton--secundario" id="revisar">Revisar carpeta</button>
+        <button type="button" class="boton boton--primario" id="crear-xml" aria-describedby="crear-xml-nota" data-i18n="web.html.crear-xml"></button>
+        <button type="button" class="boton boton--secundario" id="revisar" data-i18n="web.html.revisar-carpeta"></button>
       </div>
-      <p class="elegida__nota" id="crear-xml-nota">Crea las secuencias para Premiere, DaVinci y Final Cut. Los archivos se quedan donde están.</p>
+      <p class="elegida__nota" id="crear-xml-nota" data-i18n="web.html.crea-las-secuencias-para-premiere-davinci-y"></p>
     </section>
 
     <section class="trabajo" id="trabajo" aria-labelledby="trabajo-titulo" hidden>
-      <h2 id="trabajo-titulo">Revisión</h2>
+      <h2 id="trabajo-titulo" data-i18n="web.html.revision"></h2>
       <progress class="medidor" id="medidor" aria-labelledby="trabajo-titulo" aria-describedby="estado"></progress>
       <div class="trabajo__fila">
         <p class="trabajo__estado" id="estado"></p>
-        <button type="button" class="boton boton--secundario" id="cancelar">Cancelar</button>
+        <button type="button" class="boton boton--secundario" id="cancelar" data-i18n="web.html.cancelar"></button>
       </div>
     </section>
 
     <section class="resultado" id="resultado" aria-labelledby="resultado-titulo" hidden>
-      <h2 id="resultado-titulo" tabindex="-1">Qué hay en la carpeta</h2>
+      <h2 id="resultado-titulo" tabindex="-1" data-i18n="web.html.que-hay-en-la-carpeta"></h2>
       <table class="tabla">
         <thead>
-          <tr><th scope="col">Tipo</th><th scope="col" class="num">Archivos</th><th scope="col" class="num">Tamaño</th></tr>
+          <tr><th scope="col" data-i18n="web.html.tipo"></th><th scope="col" class="num" data-i18n="web.html.archivos"></th><th scope="col" class="num" data-i18n="web.html.tamano"></th></tr>
         </thead>
         <tbody id="resultado-filas"></tbody>
         <tfoot>
-          <tr><th scope="row">Total</th><td class="num" id="total-archivos"></td><td class="num" id="total-tamano"></td></tr>
+          <tr><th scope="row" data-i18n="web.html.total"></th><td class="num" id="total-archivos"></td><td class="num" id="total-tamano"></td></tr>
         </tfoot>
       </table>
       <div class="incidencias" id="incidencias" hidden>
-        <h3>Cosas raras (se han saltado y se ha seguido)</h3>
+        <h3 data-i18n="web.html.cosas-raras-se-han-saltado-y-se"></h3>
         <ul id="incidencias-lista"></ul>
       </div>
     </section>
 
     <section class="resultado" id="xml" aria-labelledby="xml-titulo" hidden>
-      <h2 id="xml-titulo" tabindex="-1">XML creado</h2>
+      <h2 id="xml-titulo" tabindex="-1" data-i18n="web.html.xml-creado"></h2>
       <dl class="archivos">
-        <dt>Para Premiere Pro y DaVinci Resolve</dt>
+        <dt data-i18n="web.html.para-premiere-pro-y-davinci-resolve"></dt>
         <dd id="xml-archivo"></dd>
-        <dt>Para Final Cut Pro y DaVinci Resolve</dt>
+        <dt data-i18n="web.html.para-final-cut-pro-y-davinci-resolve"></dt>
         <dd id="fcpxml-archivo"></dd>
       </dl>
       <p class="elegida__ruta" id="xml-carpeta"></p>
       <p id="xml-resumen"></p>
       <div class="acciones">
-        <button type="button" class="boton boton--secundario" id="abrir-salida">Abrir carpeta</button>
+        <button type="button" class="boton boton--secundario" id="abrir-salida" data-i18n="web.html.abrir-carpeta"></button>
       </div>
       <div class="incidencias" id="xml-incidencias" hidden>
-        <h3 id="xml-incidencias-titulo">Cosas a revisar</h3>
-        <ul id="xml-incidencias-lista" aria-label="Cosas a revisar"></ul>
+        <h3 id="xml-incidencias-titulo" data-i18n="web.html.cosas-a-revisar"></h3>
+        <ul id="xml-incidencias-lista" data-i18n-aria-label="web.html.cosas-a-revisar"></ul>
       </div>
     </section>
 
@@ -331,44 +331,44 @@
 
     <div class="vista" id="vista-voz" data-vista="voz" hidden>
       <div class="cabecera">
-        <h1 id="voz-titulo" tabindex="-1">Transcripción</h1>
+        <h1 id="voz-titulo" tabindex="-1" data-i18n="web.html.transcripcion"></h1>
         <div class="acciones">
-          <button type="button" class="boton boton--texto" data-ir="preparar">Preparar</button>
-          <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
+          <button type="button" class="boton boton--texto" data-ir="preparar" data-i18n="web.html.preparar"></button>
+          <button type="button" class="boton boton--texto" data-ir="proyecto" data-i18n="web.html.cambiar-de-proyecto"></button>
         </div>
       </div>
       <p class="entrada" id="voz-datos"></p>
 
       <section class="bloque" aria-labelledby="buscar-titulo">
-        <h2 id="buscar-titulo">Buscar lo que se dice</h2>
+        <h2 id="buscar-titulo" data-i18n="web.html.buscar-lo-que-se-dice"></h2>
         <form class="formulario" id="form-buscar" role="search" novalidate>
           <div class="campo">
-            <label for="buscar-texto">Palabra o frase</label>
+            <label for="buscar-texto" data-i18n="web.html.palabra-o-frase"></label>
             <div class="campo__fila">
               <input type="text" id="buscar-texto" autocomplete="off" aria-describedby="buscar-ayuda">
-              <button type="submit" class="boton boton--primario">Buscar</button>
+              <button type="submit" class="boton boton--primario" data-i18n="web.html.buscar"></button>
             </div>
-            <p class="nota" id="buscar-ayuda">Da igual las tildes y las mayúsculas. Busca palabras enteras.</p>
+            <p class="nota" id="buscar-ayuda" data-i18n="web.html.da-igual-las-tildes-y-las-mayusculas"></p>
           </div>
         </form>
         <p id="buscar-estado" role="status" aria-live="polite"></p>
         <table class="tabla" id="buscar-tabla" hidden>
-          <caption class="visually-hidden">Dónde se dice</caption>
-          <thead><tr><th scope="col">Clip</th><th scope="col">Timecode</th><th scope="col">Frase</th></tr></thead>
+          <caption class="visually-hidden" data-i18n="web.html.donde-se-dice"></caption>
+          <thead><tr><th scope="col" data-i18n="web.html.clip"></th><th scope="col" data-i18n="web.html.timecode"></th><th scope="col" data-i18n="web.html.frase"></th></tr></thead>
           <tbody id="buscar-filas"></tbody>
         </table>
       </section>
 
       <section class="bloque" aria-labelledby="glosario-titulo">
-        <h2 id="glosario-titulo">Glosario de nombres propios</h2>
+        <h2 id="glosario-titulo" data-i18n="web.html.glosario-de-nombres-propios"></h2>
         <form class="formulario" id="form-glosario" novalidate>
           <div class="campo">
-            <label for="glosario-texto">Un nombre o palabra por línea</label>
+            <label for="glosario-texto" data-i18n="web.html.un-nombre-o-palabra-por-linea"></label>
             <textarea id="glosario-texto" rows="8" spellcheck="false" aria-describedby="glosario-ayuda"></textarea>
-            <p class="nota" id="glosario-ayuda">Se corrige al momento lo ya transcrito, sin volver a transcribir. Si quitas un nombre, se deshace lo que cambió. Las frases dudosas se repasan con la voz en la próxima preparación.</p>
+            <p class="nota" id="glosario-ayuda" data-i18n="web.html.se-corrige-al-momento-lo-ya-transcrito"></p>
           </div>
           <div class="acciones">
-            <button type="submit" class="boton boton--primario" id="glosario-guardar">Guardar glosario</button>
+            <button type="submit" class="boton boton--primario" id="glosario-guardar" data-i18n="web.html.guardar-glosario"></button>
           </div>
         </form>
         <p id="glosario-estado" role="status" aria-live="polite"></p>
@@ -377,71 +377,71 @@
 
     <div class="vista" id="vista-partes" data-vista="partes" hidden>
       <div class="cabecera">
-        <h1 id="partes-titulo" tabindex="-1">Partes y guion</h1>
+        <h1 id="partes-titulo" tabindex="-1" data-i18n="web.html.partes-y-guion"></h1>
         <div class="acciones">
-          <button type="button" class="boton boton--texto" data-ir="preparar">Preparar</button>
-          <button type="button" class="boton boton--texto" data-ir="visionado">Visionado</button>
-          <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
+          <button type="button" class="boton boton--texto" data-ir="preparar" data-i18n="web.html.preparar"></button>
+          <button type="button" class="boton boton--texto" data-ir="visionado" data-i18n="web.html.visionado"></button>
+          <button type="button" class="boton boton--texto" data-ir="proyecto" data-i18n="web.html.cambiar-de-proyecto"></button>
         </div>
       </div>
-      <p class="entrada">Pasa el parte de script de papel a una tabla y la app marcará las tomas buenas y malas, emparejará cada clip con su sonido y montará la secuencia «03_Assembly».</p>
+      <p class="entrada" data-i18n="web.html.pasa-el-parte-de-script-de-papel"></p>
 
       <section class="bloque" aria-labelledby="partes-paso1">
-        <h2 id="partes-paso1">1. Pasa el parte a la tabla</h2>
-        <p>Rellena la plantilla a mano, o haz fotos del parte y pídeselo a tu IA (ChatGPT, Claude…) con el texto de abajo. La app no usa ninguna IA: el texto solo se copia.</p>
+        <h2 id="partes-paso1" data-i18n="web.html.1-pasa-el-parte-a-la-tabla"></h2>
+        <p data-i18n="web.html.rellena-la-plantilla-a-mano-o-haz"></p>
         <div class="acciones">
-          <button type="button" class="boton boton--primario" id="partes-copiar">Copiar prompt para tu IA</button>
-          <button type="button" class="boton boton--secundario" data-plantilla="xlsx">Plantilla en Excel</button>
-          <button type="button" class="boton boton--secundario" data-plantilla="csv">Plantilla en CSV</button>
+          <button type="button" class="boton boton--primario" id="partes-copiar" data-i18n="web.html.copiar-prompt-para-tu-ia"></button>
+          <button type="button" class="boton boton--secundario" data-plantilla="xlsx" data-i18n="web.html.plantilla-en-excel"></button>
+          <button type="button" class="boton boton--secundario" data-plantilla="csv" data-i18n="web.html.plantilla-en-csv"></button>
         </div>
         <p id="partes-copiado" role="status" aria-live="polite"></p>
         <details class="plegable formulario">
-          <summary>Ver el texto para tu IA</summary>
-          <label class="visually-hidden" for="partes-prompt">Texto para tu IA</label>
+          <summary data-i18n="web.html.ver-el-texto-para-tu-ia"></summary>
+          <label class="visually-hidden" for="partes-prompt" data-i18n="web.html.texto-para-tu-ia"></label>
           <textarea id="partes-prompt" rows="14" readonly spellcheck="false"></textarea>
         </details>
       </section>
 
       <section class="bloque" aria-labelledby="partes-paso2">
-        <h2 id="partes-paso2">2. Revisa la tabla</h2>
+        <h2 id="partes-paso2" data-i18n="web.html.2-revisa-la-tabla"></h2>
         <form class="formulario" id="form-parte" novalidate>
           <div class="campo">
-            <label for="parte-ruta">Tabla del parte (Excel o CSV)</label>
+            <label for="parte-ruta" data-i18n="web.html.tabla-del-parte-excel-o-csv"></label>
             <div class="campo__fila">
-              <input type="text" id="parte-ruta" autocomplete="off" spellcheck="false" placeholder="D:\Faro\parte.xlsx" aria-describedby="parte-ayuda">
-              <button type="button" class="boton boton--secundario" id="parte-elegir">Elegir tabla…</button>
+              <input type="text" id="parte-ruta" autocomplete="off" spellcheck="false" data-i18n-placeholder="web.html.d-faro-parte-xlsx" aria-describedby="parte-ayuda">
+              <button type="button" class="boton boton--secundario" id="parte-elegir" data-i18n="web.html.elegir-tabla"></button>
             </div>
-            <p class="nota" id="parte-ayuda">Antes de usarla te enseño qué he entendido y lo que no cuadra. No se guarda nada hasta que pulses «Usar este parte».</p>
+            <p class="nota" id="parte-ayuda" data-i18n="web.html.antes-de-usarla-te-enseno-que-he"></p>
           </div>
           <div class="acciones">
-            <button type="submit" class="boton boton--primario" id="parte-revisar">Revisar la tabla</button>
+            <button type="submit" class="boton boton--primario" id="parte-revisar" data-i18n="web.html.revisar-la-tabla"></button>
           </div>
         </form>
         <form class="formulario" id="form-pegar" novalidate>
           <div class="campo">
-            <label for="parte-texto">O pega aquí la tabla que te ha dado tu IA como texto</label>
+            <label for="parte-texto" data-i18n="web.html.o-pega-aqui-la-tabla-que-te"></label>
             <textarea id="parte-texto" rows="6" spellcheck="false" aria-describedby="parte-texto-ayuda"></textarea>
-            <p class="nota" id="parte-texto-ayuda">Vale el bloque CSV con punto y coma o una tabla con rayas «|». La guardo como CSV en la carpeta Documentos del proyecto y la reviso igual que un archivo.</p>
+            <p class="nota" id="parte-texto-ayuda" data-i18n="web.html.vale-el-bloque-csv-con-punto-y"></p>
           </div>
           <div class="acciones">
-            <button type="submit" class="boton boton--secundario" id="parte-pegar">Revisar el texto pegado</button>
+            <button type="submit" class="boton boton--secundario" id="parte-pegar" data-i18n="web.html.revisar-el-texto-pegado"></button>
           </div>
         </form>
       </section>
 
       <section class="resultado" id="parte-revision" aria-labelledby="parte-revision-titulo" hidden>
-        <h2 id="parte-revision-titulo" tabindex="-1">Esto es lo que he entendido</h2>
+        <h2 id="parte-revision-titulo" tabindex="-1" data-i18n="web.html.esto-es-lo-que-he-entendido"></h2>
         <p id="parte-resumen"></p>
-        <h3 id="parte-avisos-titulo" hidden>Lo que no cuadra</h3>
+        <h3 id="parte-avisos-titulo" hidden data-i18n="web.html.lo-que-no-cuadra"></h3>
         <ul class="aviso__lista" id="parte-avisos" aria-labelledby="parte-avisos-titulo" hidden></ul>
         <table class="tabla" id="parte-tabla" hidden>
-          <caption class="visually-hidden">Clips del parte</caption>
-          <thead><tr><th scope="col">Fila</th><th scope="col">Clip</th><th scope="col">Sonido</th><th scope="col">Escena</th><th scope="col">Plano</th><th scope="col">Toma</th><th scope="col">Nota</th><th scope="col">Dudoso</th></tr></thead>
+          <caption class="visually-hidden" data-i18n="web.html.clips-del-parte"></caption>
+          <thead><tr><th scope="col" data-i18n="web.html.fila"></th><th scope="col" data-i18n="web.html.clip"></th><th scope="col" data-i18n="web.html.sonido"></th><th scope="col" data-i18n="web.html.escena"></th><th scope="col" data-i18n="web.html.plano"></th><th scope="col" data-i18n="web.html.toma"></th><th scope="col" data-i18n="web.html.nota"></th><th scope="col" data-i18n="web.html.dudoso"></th></tr></thead>
           <tbody id="parte-filas"></tbody>
         </table>
         <div class="acciones">
-          <button type="button" class="boton boton--primario" id="parte-usar">Usar este parte</button>
-          <button type="button" class="boton boton--secundario" id="parte-sustituir" aria-describedby="parte-otro" hidden>Sustituir el parte anterior</button>
+          <button type="button" class="boton boton--primario" id="parte-usar" data-i18n="web.html.usar-este-parte"></button>
+          <button type="button" class="boton boton--secundario" id="parte-sustituir" aria-describedby="parte-otro" hidden data-i18n="web.html.sustituir-el-parte-anterior"></button>
         </div>
         <p class="nota" id="parte-otro" hidden></p>
         <p id="parte-estado" role="status" aria-live="polite"></p>
@@ -450,23 +450,23 @@
 
     <div class="vista" id="vista-visionado" data-vista="visionado" hidden>
       <div class="cabecera">
-        <h1 id="visionado-titulo" tabindex="-1">Visionado</h1>
+        <h1 id="visionado-titulo" tabindex="-1" data-i18n="web.html.visionado"></h1>
         <div class="acciones">
-          <button type="button" class="boton boton--texto" data-ir="preparar">Preparar</button>
-          <button type="button" class="boton boton--texto" data-ir="partes">Partes y guion</button>
-          <button type="button" class="boton boton--texto" data-ir="proyecto">Cambiar de proyecto</button>
+          <button type="button" class="boton boton--texto" data-ir="preparar" data-i18n="web.html.preparar"></button>
+          <button type="button" class="boton boton--texto" data-ir="partes" data-i18n="web.html.partes-y-guion"></button>
+          <button type="button" class="boton boton--texto" data-ir="proyecto" data-i18n="web.html.cambiar-de-proyecto"></button>
         </div>
       </div>
-      <p class="entrada" id="visionado-datos">Pon tu nota a cada clip. La tuya manda sobre la del parte. Se usa la próxima vez que pulses Empezar en Preparar (Selects, Assembly y marcadores).</p>
+      <p class="entrada" id="visionado-datos" data-i18n="web.html.pon-tu-nota-a-cada-clip-la"></p>
       <div class="acciones">
-        <button type="button" class="boton boton--secundario" id="hoja-exportar">Crear hoja para Excel</button>
-        <button type="button" class="boton boton--secundario" id="hoja-importar">Traer las notas de Excel…</button>
+        <button type="button" class="boton boton--secundario" id="hoja-exportar" data-i18n="web.html.crear-hoja-para-excel"></button>
+        <button type="button" class="boton boton--secundario" id="hoja-importar" data-i18n="web.html.traer-las-notas-de-excel"></button>
       </div>
       <p id="visionado-estado" role="status" aria-live="polite"></p>
       <form class="formulario" id="form-visionado" novalidate>
         <table class="tabla tabla--editable" id="visionado-tabla" hidden>
-          <caption class="visually-hidden">Clips del proyecto con sus notas</caption>
-          <thead><tr><th scope="col">Clip</th><th scope="col" class="num">Duración</th><th scope="col">Escena, plano y toma</th><th scope="col">Parte</th><th scope="col">Mi nota</th><th scope="col">Comentario</th></tr></thead>
+          <caption class="visually-hidden" data-i18n="web.html.clips-del-proyecto-con-sus-notas"></caption>
+          <thead><tr><th scope="col" data-i18n="web.html.clip"></th><th scope="col" class="num" data-i18n="web.html.duracion"></th><th scope="col" data-i18n="web.html.escena-plano-y-toma"></th><th scope="col" data-i18n="web.html.parte"></th><th scope="col" data-i18n="web.html.mi-nota"></th><th scope="col" data-i18n="web.html.comentario"></th></tr></thead>
           <tbody id="visionado-filas"></tbody>
         </table>
       </form>
@@ -474,61 +474,72 @@
   </main>
 
   <dialog class="dialogo dialogo--ancho" id="plantillas" aria-labelledby="plantillas-titulo">
-    <h2 id="plantillas-titulo">Plantillas de carpetas</h2>
+    <h2 id="plantillas-titulo" data-i18n="web.html.plantillas-de-carpetas"></h2>
     <div class="editor">
       <div class="editor__lista">
-        <label for="plantilla-elegida">Plantilla</label>
+        <label for="plantilla-elegida" data-i18n="web.html.plantilla"></label>
         <select id="plantilla-elegida" size="8"></select>
         <p class="nota" id="plantilla-tipo"></p>
       </div>
       <form class="formulario editor__campos" id="form-plantilla" novalidate>
         <div class="campo">
-          <label for="pl-nombre">Nombre</label>
+          <label for="pl-nombre" data-i18n="web.html.nombre"></label>
           <input type="text" id="pl-nombre" autocomplete="off">
           <p class="campo__error" id="pl-nombre-error" hidden></p>
         </div>
-        <p class="nota" id="pl-ayuda">Escribe la carpeta de cada tipo de archivo. Puedes usar
-          {dia} (fecha de rodaje), {camara} y {tarjeta}.</p>
-        <div class="campo"><label for="pl-video">Vídeo</label><input type="text" id="pl-video" data-clase="video" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
-        <div class="campo"><label for="pl-audio">Sonido</label><input type="text" id="pl-audio" data-clase="audio" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
-        <div class="campo"><label for="pl-foto">Fotos</label><input type="text" id="pl-foto" data-clase="foto" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
-        <div class="campo"><label for="pl-documento">Documentos</label><input type="text" id="pl-documento" data-clase="documento" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
-        <div class="campo"><label for="pl-revisar">Para revisar</label><input type="text" id="pl-revisar" data-clase="revisar" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
-        <div class="marcadores" role="group" aria-label="Insertar en el campo de carpeta">
-          <button type="button" class="boton boton--texto" data-marcador="{dia}">Insertar {dia}</button>
-          <button type="button" class="boton boton--texto" data-marcador="{camara}">Insertar {camara}</button>
-          <button type="button" class="boton boton--texto" data-marcador="{tarjeta}">Insertar {tarjeta}</button>
+        <p class="nota" id="pl-ayuda" data-i18n="web.html.escribe-la-carpeta-de-cada-tipo-de"></p>
+        <div class="campo"><label for="pl-video" data-i18n="web.html.video"></label><input type="text" id="pl-video" data-clase="video" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="campo"><label for="pl-audio" data-i18n="web.html.sonido"></label><input type="text" id="pl-audio" data-clase="audio" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="campo"><label for="pl-foto" data-i18n="web.html.fotos"></label><input type="text" id="pl-foto" data-clase="foto" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="campo"><label for="pl-documento" data-i18n="web.html.documentos"></label><input type="text" id="pl-documento" data-clase="documento" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="campo"><label for="pl-revisar" data-i18n="web.html.para-revisar"></label><input type="text" id="pl-revisar" data-clase="revisar" spellcheck="false" aria-describedby="pl-ayuda"><p class="campo__error" hidden></p></div>
+        <div class="marcadores" role="group" data-i18n-aria-label="web.html.insertar-en-el-campo-de-carpeta">
+          <button type="button" class="boton boton--texto" data-marcador="{dia}" data-i18n="web.html.insertar-dia"></button>
+          <button type="button" class="boton boton--texto" data-marcador="{camara}" data-i18n="web.html.insertar-camara"></button>
+          <button type="button" class="boton boton--texto" data-marcador="{tarjeta}" data-i18n="web.html.insertar-tarjeta"></button>
         </div>
         <div class="campo">
-          <label for="pl-carpetas">Carpetas que se crean siempre (una por línea)</label>
+          <label for="pl-carpetas" data-i18n="web.html.carpetas-que-se-crean-siempre-una-por"></label>
           <textarea id="pl-carpetas" rows="3" spellcheck="false"></textarea>
           <p class="campo__error" id="pl-carpetas-error" hidden></p>
         </div>
-        <pre class="arbol" id="pl-vista" aria-label="Ejemplo de cómo quedan las carpetas"></pre>
+        <pre class="arbol" id="pl-vista" data-i18n-aria-label="web.html.ejemplo-de-como-quedan-las-carpetas"></pre>
         <p class="campo__error" id="pl-errores" role="alert" hidden></p>
       </form>
     </div>
     <div class="dialogo__pie">
-      <button type="button" class="boton boton--texto" id="pl-borrar">Borrar</button>
-      <button type="button" class="boton boton--secundario" id="pl-duplicar">Duplicar</button>
-      <button type="button" class="boton boton--primario" id="pl-guardar">Guardar</button>
-      <button type="button" class="boton boton--secundario" id="pl-cerrar">Cerrar</button>
+      <button type="button" class="boton boton--texto" id="pl-borrar" data-i18n="web.html.borrar"></button>
+      <button type="button" class="boton boton--secundario" id="pl-duplicar" data-i18n="web.html.duplicar"></button>
+      <button type="button" class="boton boton--primario" id="pl-guardar" data-i18n="web.html.guardar"></button>
+      <button type="button" class="boton boton--secundario" id="pl-cerrar" data-i18n="web.html.cerrar"></button>
     </div>
   </dialog>
 
   <dialog class="dialogo" id="acerca" aria-labelledby="acerca-titulo">
-    <h2 id="acerca-titulo">Acerca de</h2>
+    <h2 id="acerca-titulo" data-i18n="web.html.acerca-de"></h2>
+    <form class="formulario" id="form-idioma">
+      <div class="campo">
+        <label for="idioma" data-i18n="web.idioma.etiqueta"></label>
+        <div class="campo__fila">
+          <select id="idioma" aria-describedby="idioma-ayuda"></select>
+          <button type="submit" class="boton boton--secundario" data-i18n="web.idioma.aplicar"></button>
+        </div>
+        <p class="nota" id="idioma-ayuda" data-i18n="web.idioma.ayuda"></p>
+        <p class="campo__error" id="idioma-error" role="alert"></p>
+      </div>
+    </form>
     <dl class="datos" id="acerca-datos"></dl>
-    <h3>Licencias</h3>
-    <p class="dialogo__nota">Esta app usa ffmpeg (licencia GPL), que va aparte como programa propio.
-      Los textos están en la carpeta de licencias:</p>
+    <h3 data-i18n="web.html.licencias"></h3>
+    <p class="dialogo__nota" data-i18n="web.html.esta-app-usa-ffmpeg-licencia-gpl-que"></p>
     <p class="dialogo__ruta" id="acerca-carpeta"></p>
     <ul class="dialogo__lista" id="acerca-licencias"></ul>
     <form method="dialog" class="dialogo__pie">
-      <button type="submit" class="boton boton--secundario" id="cerrar-acerca">Cerrar</button>
+      <button type="submit" class="boton boton--secundario" id="cerrar-acerca" data-i18n="web.html.cerrar"></button>
     </form>
   </dialog>
 
+  <script type="application/json" id="catalogo-idioma">{{TEXTOS}}</script>
+  <script src="/web/i18n.js"></script>
   <script src="/web/app.js"></script>
   <script src="/web/proyecto.js"></script>
   <script src="/web/preparar.js"></script>

@@ -4,12 +4,13 @@
 
 (function () {
   const $ = (id) => document.getElementById(id);
+  const { codigo, t } = window.i18n;
   const clave = document.querySelector('meta[name="clave"]').content;
-  const formatoNumero = new Intl.NumberFormat("es-ES");
-  const NOMBRES_TIPO = { video: "Vídeo", audio: "Audio", foto: "Fotos", otros: "Otros archivos" };
+  const formatoNumero = new Intl.NumberFormat(codigo);
+  const NOMBRES_TIPO = { video: t("web.html.video"), audio: t("web.app.audio"), foto: t("web.html.fotos"), otros: t("web.app.otros") };
 
   const estado = { carpeta: null, trabajo: null, tipo: null, sondeo: null, fallos: 0 };
-  const TITULOS = { revisar: "Revisión", xml: "Creando el XML" };
+  const TITULOS = { revisar: t("web.html.revision"), xml: t("web.app.creando-xml") };
 
   // ---------- API ----------
   async function api(metodo, ruta, cuerpo) {
@@ -22,7 +23,7 @@
     try {
       respuesta = await fetch(ruta, opciones);
     } catch (error) {
-      return { ok: false, datos: { mensaje: "No hay conexión con la parte interna de la app. Ciérrala y vuelve a abrirla.", detalle: String(error) } };
+      return { ok: false, datos: { mensaje: t("web.app.sin-servidor"), detalle: String(error) } };
     }
     let datos = null;
     try { datos = await respuesta.json(); } catch (_) { datos = null; }
@@ -54,25 +55,25 @@
     let valor = bytes, i = 0;
     while (valor >= 1024 && i < unidades.length - 1) { valor /= 1024; i += 1; }
     const decimales = i === 0 || valor >= 100 ? 0 : 1;
-    return `${valor.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales })} ${unidades[i]}`;
+    return `${valor.toLocaleString(codigo, { maximumFractionDigits: decimales, minimumFractionDigits: decimales })} ${unidades[i]}`;
   }
 
   // ---------- Carpeta ----------
   // «otras»: cuántas carpetas más se soltaron a la vez (solo se usa la primera).
   async function recibirCarpeta(ruta, otras = 0) {
-    if (estado.trabajo) { anunciar("Espera a que termine el trabajo en marcha o cancélalo."); return; }
+    if (estado.trabajo) { anunciar(t("web.app.trabajo-activo")); return; }
     ocultarAviso();
     const r = await api("POST", "/api/carpeta", { ruta: String(ruta || "") });
     if (!r.ok) {
       const d = r.datos || {};
-      mostrarAviso(d.mensaje || "No he podido usar esa carpeta.", d.detalle || "");
+      mostrarAviso(d.mensaje || t("web.app.carpeta-no-valida"), d.detalle || "");
       return;
     }
     estado.carpeta = r.datos.ruta;
     $("elegida-nombre").textContent = r.datos.nombre;
     $("elegida-ruta").textContent = r.datos.ruta;
     const nota = otras > 0
-      ? `Has soltado ${otras + 1} carpetas y solo uso la primera. Para revisar otra, suéltala sola.` : "";
+      ? t("web.app.varias-carpetas", { valor: otras + 1 }) : "";
     $("elegida-nota").textContent = nota;
     $("elegida-nota").hidden = !nota;
     $("elegida").hidden = false;
@@ -80,7 +81,7 @@
     $("xml").hidden = true;
     $("trabajo").hidden = true;
     $("manual").hidden = true;
-    anunciar(`Carpeta elegida: ${r.datos.nombre}. ${nota}`.trim());
+    anunciar(t("web.app.carpeta-elegida", { nombre: r.datos.nombre, nota }).trim());
     $("crear-xml").focus();
   }
 
@@ -153,20 +154,20 @@
     pintarProgreso(info);
     if (info.estado === "terminado" && estado.tipoTerminado === "xml") {
       pintarXml(info);
-      const raros = info.incidencias.length ? ` ${info.incidencias.length} cosas a revisar.` : "";
-      anunciar(`XML creado con ${formatoNumero.format(info.resultado.clips)} vídeos.${raros}`);
+      const raros = info.incidencias.length ? t("web.app.revisar-incidencias", { length: info.incidencias.length }) : "";
+      anunciar(t("web.app.resumen-xml", { valor: formatoNumero.format(info.resultado.clips), raros }));
       $("xml-titulo").focus();
     } else if (info.estado === "terminado") {
       pintarResultado(info);
-      const raros = info.incidencias.length ? ` ${info.incidencias.length} cosas raras anotadas.` : "";
-      anunciar(`Revisión terminada: ${formatoNumero.format(info.resultado.archivos)} archivos.${raros}`);
+      const raros = info.incidencias.length ? t("web.app.revisar-raros", { length: info.incidencias.length }) : "";
+      anunciar(t("web.app.resumen-revision", { valor: formatoNumero.format(info.resultado.archivos), raros }));
       $("resultado-titulo").focus();
     } else if (info.estado === "cancelado") {
       anunciar(info.texto);
       $("revisar").focus();
     } else {
       const e = info.error || {};
-      mostrarAviso(e.mensaje || "Algo ha fallado. La app sigue funcionando.", e.detalle || "");
+      mostrarAviso(e.mensaje || t("web.app.fallo"), e.detalle || "");
     }
   }
 
@@ -186,9 +187,9 @@
     if (!r.ok || !r.datos) {
       estado.fallos += 1;
       if (estado.fallos >= FALLOS_MAXIMOS) {
-        terminarTrabajo({ estado: "error", hecho: 0, total: null, texto: "Sin respuesta.",
-          error: { mensaje: "He perdido el contacto con la revisión. Vuelve a pulsar «Revisar carpeta»; si se repite, cierra y abre la app.",
-                   detalle: (r.datos && r.datos.detalle) || `Respuesta ${r.status || "sin conexión"}` } });
+        terminarTrabajo({ estado: "error", hecho: 0, total: null, texto: t("web.app.sin-respuesta"),
+          error: { mensaje: t("web.app.revision-desconectada"),
+                   detalle: (r.datos && r.datos.detalle) || t("web.app.respuesta", { valor: r.status || t("web.app.sin-conexion") }) } });
         return;
       }
       programarConsulta(id);
@@ -211,8 +212,8 @@
     if (!r.ok) {
       for (const id of ["revisar", "crear-xml", "elegir"]) $(id).disabled = false;
       const d = r.datos || {};
-      mostrarAviso(d.mensaje || (tipo === "xml" ? "No he podido empezar a crear el XML."
-        : "No he podido empezar la revisión."), d.detalle || "");
+      mostrarAviso(d.mensaje || (tipo === "xml" ? t("web.app.no-empezo-xml")
+        : t("web.app.no-empezo-revision")), d.detalle || "");
       return;
     }
     estado.trabajo = r.datos.id;
@@ -223,8 +224,8 @@
     $("trabajo").hidden = false;
     $("cancelar").hidden = false;
     $("cancelar").disabled = false;
-    pintarProgreso({ estado: "en_marcha", hecho: 0, total: null, texto: "Empezando…" });
-    anunciar(tipo === "xml" ? "Creando el XML…" : "Revisando la carpeta…");
+    pintarProgreso({ estado: "en_marcha", hecho: 0, total: null, texto: t("web.app.empezando") });
+    anunciar(tipo === "xml" ? t("web.app.creando-xml-progreso") : t("web.app.revisando"));
     $("cancelar").focus();
     estado.fallos = 0;
     programarConsulta(estado.trabajo);
@@ -238,10 +239,10 @@
     const r = info.resultado;
     $("xml-archivo").textContent = nombreDeArchivo(r.xml);
     $("fcpxml-archivo").textContent = nombreDeArchivo(r.fcpxml);
-    $("xml-carpeta").textContent = `Guardados en ${r.carpeta}`;
-    const partes = [`${formatoNumero.format(r.clips)} vídeos en la secuencia «Todo el material»`];
-    if (r.audios) partes.push(`${formatoNumero.format(r.audios)} de solo sonido en su bin`);
-    if (r.fotos) partes.push(`${formatoNumero.format(r.fotos)} fotos que no entran en el XML`);
+    $("xml-carpeta").textContent = t("web.app.guardados", { carpeta: r.carpeta });
+    const partes = [t("web.app.videos-en-secuencia", { valor: formatoNumero.format(r.clips) })];
+    if (r.audios) partes.push(t("web.app.audio-en-bin", { valor: formatoNumero.format(r.audios) }));
+    if (r.fotos) partes.push(t("web.app.fotos-fuera-xml", { valor: formatoNumero.format(r.fotos) }));
     $("xml-resumen").textContent = partes.join(" · ") + ".";
     $("xml-incidencias-lista").replaceChildren(...info.incidencias.map((texto) => {
       const li = document.createElement("li");
@@ -254,20 +255,22 @@
 
   async function abrirSalida() {
     const r = await api("POST", "/api/abrir-salida", {});
-    if (r.ok) anunciar("Abriendo la carpeta en el Explorador…");
-    else mostrarAviso("No he podido abrir la carpeta.", (r.datos && r.datos.detalle) || "");
+    if (r.ok) anunciar(t("web.app.abriendo-carpeta"));
+    else mostrarAviso(t("web.app.no-abre-carpeta"), (r.datos && r.datos.detalle) || "");
   }
 
   async function cancelar() {
     if (!estado.trabajo) return;
     $("cancelar").disabled = true;
-    $("estado").textContent = "Cancelando…";
+    $("estado").textContent = t("web.app.cancelando");
     await api("POST", `/api/trabajos/${estado.trabajo}/cancelar`);
   }
 
   // ---------- Acerca de ----------
   async function abrirAcerca() {
     const dialogo = $("acerca");
+    $("idioma").value = codigo;
+    $("idioma-error").textContent = "";
     const r = await api("GET", "/api/acerca");
     const datos = $("acerca-datos");
     datos.replaceChildren();
@@ -279,8 +282,8 @@
       datos.append(dt, dd);
     };
     if (r.ok) {
-      fila("Versión", r.datos.version);
-      for (const h of r.datos.herramientas) fila(h.nombre, h.version || "No encontrado");
+      fila(t("web.app.version"), r.datos.version);
+      for (const h of r.datos.herramientas) fila(h.nombre, h.version || t("web.app.no-encontrado"));
       $("acerca-carpeta").textContent = r.datos.carpeta_licencias;
       $("acerca-licencias").replaceChildren(...r.datos.licencias.map((n) => {
         const li = document.createElement("li");
@@ -288,10 +291,25 @@
         return li;
       }));
     } else {
-      fila("Estado", "No he podido leer los datos.");
+      fila(t("web.app.estado"), t("web.app.no-lee-datos"));
     }
     dialogo.showModal();
     $("cerrar-acerca").focus();
+  }
+
+  async function aplicarIdioma(evento) {
+    evento.preventDefault();
+    const elegido = $("idioma").value;
+    if (elegido === codigo) return;
+    const boton = evento.submitter;
+    if (boton) boton.disabled = true;
+    const r = await api("POST", "/api/textos", { codigo: elegido });
+    if (r.ok) {
+      window.location.reload();
+      return;
+    }
+    $("idioma-error").textContent = t(r.datos?.clave || "web.idioma.no-guardado");
+    if (boton) boton.disabled = false;
   }
 
   // ---------- Arrastrar y soltar ----------
@@ -306,7 +324,7 @@
     profundidad = 0;
     marcarZonas(false);
     if (!window.pywebview) {
-      mostrarAviso("Aquí no puedo leer la ruta de lo que sueltas. Usa el botón para elegir la carpeta.", "");
+      mostrarAviso(t("web.app.arrastre-sin-ruta"), "");
     }
   });
 
@@ -318,13 +336,14 @@
   $("abrir-salida").addEventListener("click", abrirSalida);
   $("cancelar").addEventListener("click", cancelar);
   $("abrir-acerca").addEventListener("click", abrirAcerca);
+  $("form-idioma").addEventListener("submit", aplicarIdioma);
   $("acerca").addEventListener("close", () => $("abrir-acerca").focus());
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && estado.trabajo && !$("acerca").open) { e.preventDefault(); cancelar(); }
   });
 
   function soltadoSinRuta() {
-    mostrarAviso("No he podido leer la ruta de lo que has soltado. Usa el botón para elegir la carpeta.", "");
+    mostrarAviso(t("web.app.no-lee-arrastre"), "");
   }
 
   window.asistente = { recibirCarpeta, soltadoSinRuta };

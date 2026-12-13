@@ -87,7 +87,8 @@ class GestorTrabajos:
 
     def hay_en_marcha(self, *tipos: str) -> bool:
         with self._lock:
-            return any(t["estado"] == "en_marcha" and t["tipo"] in tipos for t in self._trabajos.values())
+            return any(t["estado"] == "en_marcha" and (not tipos or t["tipo"] in tipos)
+                       for t in self._trabajos.values())
 
     def cancelar(self, id_: str) -> bool:
         with self._lock:

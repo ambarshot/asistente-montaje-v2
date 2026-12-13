@@ -3,8 +3,9 @@
 "use strict";
 
 (function () {
+  const { t } = window.i18n;
   const { $, api, anunciar, mostrarAviso, ocultarAviso, tamanoLegible, formatoNumero } = window.comun;
-  const EJEMPLO = { dia: "2026-11-10", camara: "Sony ILME-FX3", tarjeta: "Tarjeta A" };
+  const EJEMPLO = { dia: "2026-11-10", camara: "Sony ILME-FX3", tarjeta: t("web.proyecto.ejemplo-tarjeta") };
   const PAUSA_SONDEO = 300;
   const FALLOS_MAXIMOS = 5;
 
@@ -35,7 +36,7 @@
   async function pedirCarpeta() {
     const nativo = window.pywebview && window.pywebview.api && window.pywebview.api.elegir_carpeta;
     if (!nativo) {
-      mostrarAviso("Aquí no puedo abrir el selector de carpetas. Escribe la ruta en el campo.", "");
+      mostrarAviso(t("web.proyecto.selector-no-disponible"), "");
       return null;
     }
     return await window.pywebview.api.elegir_carpeta();
@@ -124,8 +125,8 @@
     const p = estado.plantillas.find((x) => x.id === $("nuevo-plantilla").value);
     if (!p) { $("plantilla-vista").textContent = ""; return; }
     const rutas = ["video", "audio", "foto", "documento"].map((c) => rellenar(p.destinos[c]));
-    rutas.push(...p.carpetas, "XML", "Informes");
-    $("plantilla-vista").textContent = arbol($("nuevo-nombre").value.trim() || "Proyecto", rutas);
+    rutas.push(...p.carpetas, "XML", t("web.proyecto.informes"));
+    $("plantilla-vista").textContent = arbol($("nuevo-nombre").value.trim() || t("web.html.proyecto"), rutas);
   }
 
   function pintarRecientes(lista) {
@@ -150,7 +151,7 @@
       nombre: $("nuevo-nombre").value.trim(), padre: $("nuevo-padre").value.trim(),
       tipo: $("nuevo-tipo").value, plantilla: $("nuevo-plantilla").value });
     $("crear-proyecto").disabled = false;
-    if (!r.ok) { avisoDe(r, "No he podido crear el proyecto."); return; }
+    if (!r.ok) { avisoDe(r, t("web.proyecto.no-creado")); return; }
     entrarEnProyecto(r.datos);
   }
 
@@ -158,7 +159,7 @@
     if (!ruta) return;
     ocultarAviso();
     const r = await api("POST", "/api/proyectos/abrir", { ruta: String(ruta) });
-    if (!r.ok) { avisoDe(r, "No he podido abrir ese proyecto."); return; }
+    if (!r.ok) { avisoDe(r, t("web.proyecto.no-abierto")); return; }
     entrarEnProyecto(r.datos);
   }
 
@@ -167,14 +168,14 @@
     estado.proyecto = datos;
     estado.origenes = [];
     estado.importacion = null;
-    $("importar-titulo").textContent = `Importar a «${datos.nombre}»`;
+    $("importar-titulo").textContent = t("web.proyecto.importar-a", { nombre: datos.nombre });
     const tipo = estado.tipos.find((t) => t.id === datos.tipo);
     $("importar-datos").textContent =
-      `${tipo ? tipo.nombre : datos.tipo}, plantilla «${datos.plantilla}», en ${datos.ruta}`;
+      t("web.proyecto.datos", { tipo: tipo ? tipo.nombre : datos.tipo, plantilla: datos.plantilla, ruta: datos.ruta });
     mostrarInicioImportar();
     ver("importar");
-    anunciar(datos.pendiente ? `Proyecto «${datos.nombre}» abierto. Hay una importación sin terminar.`
-      : `Proyecto «${datos.nombre}» abierto.`);
+    anunciar(datos.pendiente ? t("web.proyecto.abierto-pendiente", { nombre: datos.nombre })
+      : t("web.proyecto.abierto", { nombre: datos.nombre }));
   }
 
   function mostrarInicioImportar() {
@@ -203,20 +204,20 @@
     $("zona-imp").hidden = false;
     pintarOrigenes();
     if (nuevas) {
-      anunciar(nuevas === 1 ? "Carpeta añadida. Cuando estén todas, pulsa «Revisar antes de copiar»."
-        : `${nuevas} carpetas añadidas. Cuando estén todas, pulsa «Revisar antes de copiar».`);
+      anunciar(nuevas === 1 ? t("web.proyecto.una-carpeta-anadida")
+        : t("web.proyecto.carpetas-anadidas", { nuevas }));
       $("revisar-antes").focus();
     } else {
-      anunciar("Esa carpeta ya estaba en la lista.");
+      anunciar(t("web.proyecto.carpeta-repetida"));
     }
   }
 
   function pintarOrigenes() {
     $("origenes").replaceChildren(...estado.origenes.map((ruta, i) => {
       const item = elemento("li");
-      const quitar = elemento("button", "Quitar", "boton boton--texto");
+      const quitar = elemento("button", t("web.proyecto.quitar"), "boton boton--texto");
       quitar.type = "button";
-      quitar.setAttribute("aria-label", `Quitar ${ruta}`);
+      quitar.setAttribute("aria-label", t("web.proyecto.quitar-ruta", { ruta }));
       quitar.addEventListener("click", () => quitarOrigen(i));
       item.append(elemento("span", ruta, "origen__ruta"), quitar);
       return item;
@@ -227,7 +228,7 @@
   function quitarOrigen(i) {
     const [ruta] = estado.origenes.splice(i, 1);
     pintarOrigenes();
-    anunciar(`Quitada ${ruta}.`);
+    anunciar(t("web.proyecto.ruta-quitada", { ruta }));
     const botones = $("origenes").querySelectorAll("button");
     (botones[Math.min(i, botones.length - 1)] || $("imp-elegir")).focus();
   }
@@ -246,11 +247,11 @@
     const conCopia = estado.modo === "copiar" && $("con-copia").checked;
     const copia = conCopia ? $("copia-ruta").value.trim() : "";
     if (conCopia && !copia) {
-      mostrarAviso("Elige la carpeta de la copia de seguridad o desmarca «Hacer también una copia en otro disco».", "");
+      mostrarAviso(t("web.proyecto.falta-copia"), "");
       return;
     }
     lanzar("analizar", { tipo: "analizar", origenes: estado.origenes, modo: estado.modo, copia },
-      "Revisando el material");
+      t("web.proyecto.revisando-material"));
   }
 
   // ---------- Trabajos (revisar e importar) ----------
@@ -264,7 +265,7 @@
     } finally {
       estado.lanzando = false;
     }
-    if (!r.ok) { avisoDe(r, "No he podido empezar."); return; }
+    if (!r.ok) { avisoDe(r, t("web.proyecto.no-empezo")); return; }
     estado.trabajo = r.datos.id;
     estado.tipoTrabajo = tipo;
     estado.fallos = 0;
@@ -274,7 +275,7 @@
     $("trabajo-imp").dataset.estado = "en_marcha";
     $("cancelar-imp").hidden = false;
     $("cancelar-imp").disabled = false;
-    pintarProgreso({ hecho: 0, total: null, texto: "Empezando…" });
+    pintarProgreso({ hecho: 0, total: null, texto: t("web.app.empezando") });
     anunciar(`${titulo}…`);
     $("cancelar-imp").focus();
     programar(estado.trabajo);
@@ -291,9 +292,9 @@
     if (!r.ok || !r.datos) {
       estado.fallos += 1;
       if (estado.fallos >= FALLOS_MAXIMOS) {
-        terminar({ estado: "error", hecho: 0, total: null, texto: "Sin respuesta.",
-          error: { mensaje: "He perdido el contacto con el trabajo. Cierra y vuelve a abrir la app: lo ya copiado está verificado.",
-                   detalle: `Respuesta ${r.status || "sin conexión"}` } });
+        terminar({ estado: "error", hecho: 0, total: null, texto: t("web.app.sin-respuesta"),
+          error: { mensaje: t("web.proyecto.trabajo-desconectado"),
+                   detalle: t("web.app.respuesta", { valor: r.status || t("web.app.sin-conexion") }) } });
         return;
       }
       programar(id);
@@ -322,7 +323,7 @@
   async function cancelar() {
     if (!estado.trabajo) return;
     $("cancelar-imp").disabled = true;
-    $("estado-imp").textContent = "Cancelando…";
+    $("estado-imp").textContent = t("web.app.cancelando");
     await api("POST", `/api/trabajos/${estado.trabajo}/cancelar`);
   }
 
@@ -342,15 +343,15 @@
     else mostrarInicioImportar();
     if (info.estado === "cancelado") {
       if (tipo === "importar") {
-        anunciar("Copia cancelada. Lo ya copiado está verificado: pulsa «Continuar la importación» cuando quieras.");
+        anunciar(t("web.proyecto.copia-cancelada"));
         $("continuar").focus();
       } else {
-        anunciar("Revisión cancelada. No se ha cambiado nada.");
+        anunciar(t("web.proyecto.revision-cancelada"));
         $("revisar-antes").focus();
       }
     } else {
       const e = info.error || {};
-      mostrarAviso(e.mensaje || "Algo ha fallado. La app sigue funcionando.", e.detalle || "");
+      mostrarAviso(e.mensaje || t("web.app.fallo"), e.detalle || "");
     }
   }
 
@@ -372,35 +373,35 @@
   function pintarResumen(info) {
     const r = info.resultado;
     estado.importacion = r.importacion;
-    const cuentas = [["Vídeos", r.videos], ["Sonidos", r.audios], ["Fotos", r.fotos], ["Documentos", r.documentos],
-      ["Para revisar", r.revisar], ["Repetidos (no se copian)", r.repetidos]];
-    $("resumen-filas").replaceChildren(...cuentas.filter(([t, n]) => n || t === "Vídeos")
-      .map(([t, n]) => fila(t, [formatoNumero.format(n), "num"])));
+    const cuentas = [[t("web.proyecto.videos"), r.videos], [t("web.proyecto.sonidos"), r.audios], [t("web.html.fotos"), r.fotos], [t("web.html.documentos"), r.documentos],
+      [t("web.html.para-revisar"), r.revisar], [t("web.proyecto.repetidos"), r.repetidos]];
+    $("resumen-filas").replaceChildren(...cuentas.filter(([, cantidad], indice) => cantidad || indice === 0)
+      .map(([titulo, cantidad]) => fila(titulo, [formatoNumero.format(cantidad), "num"])));
     const datos = $("resumen-datos");
     datos.replaceChildren();
     const dato = (titulo, valor) => datos.append(elemento("dt", titulo), elemento("dd", valor));
-    dato("Cámaras", r.camaras.length ? r.camaras.join(", ") : "Ninguna reconocida");
-    dato("Días de rodaje", r.dias.length ? r.dias.join(", ") : "Sin fecha");
-    dato(estado.modo === "copiar" ? "A copiar" : "Material", estado.modo === "copiar"
-      ? tamanoLegible(r.bytes_a_copiar) : "Se usa donde está, sin copiar");
+    dato(t("web.proyecto.camaras"), r.camaras.length ? r.camaras.join(", ") : t("web.proyecto.sin-camara"));
+    dato(t("web.proyecto.dias"), r.dias.length ? r.dias.join(", ") : t("web.proyecto.sin-fecha"));
+    dato(estado.modo === "copiar" ? t("web.proyecto.a-copiar") : t("web.proyecto.material"), estado.modo === "copiar"
+      ? tamanoLegible(r.bytes_a_copiar) : t("web.proyecto.sin-copiar"));
     lista("resumen-avisos", "resumen-avisos-lista", r.avisos);
     lista("resumen-incidencias", "resumen-incidencias-lista", r.incidencias);
 
     $("espacio-filas").replaceChildren(...r.espacio.map((e) => fila(e.unidad,
       [tamanoLegible(e.necesario), "num"], [tamanoLegible(e.libre), "num"],
-      e.suficiente ? ["✓ Cabe", "cabe"] : ["⚠ No cabe", "no-cabe"])));
+      e.suficiente ? [t("web.proyecto.cabe"), "cabe"] : [t("web.proyecto.no-cabe"), "no-cabe"])));
     $("espacio").hidden = r.espacio.length === 0;
 
     const sinSitio = r.espacio.filter((e) => !e.suficiente);
     const copiar = $("copiar");
-    copiar.textContent = estado.modo === "copiar" ? "Copiar y verificar" : "Usar el material donde está";
+    copiar.textContent = estado.modo === "copiar" ? t("web.html.copiar-y-verificar") : t("web.proyecto.usar-en-sitio");
     copiar.disabled = sinSitio.length > 0;
-    const razon = sinSitio.map((e) => `No cabe en ${e.unidad} (faltan ${tamanoLegible(e.necesario - e.libre)}).`).join(" ");
-    $("copiar-razon").textContent = razon ? `${razon} Libera espacio o elige otro disco y pulsa «Cambiar algo».` : "";
+    const razon = sinSitio.map((e) => t("web.proyecto.espacio-insuficiente", { unidad: e.unidad, valor: tamanoLegible(e.necesario - e.libre) })).join(" ");
+    $("copiar-razon").textContent = razon ? t("web.proyecto.libera-espacio", { razon }) : "";
     $("copiar-razon").hidden = !razon;
     $("resumen").hidden = false;
     $("resumen-titulo").focus();
-    anunciar(razon ? `Revisión terminada. ${razon}` : "Revisión terminada. Comprueba el resumen y pulsa «Copiar y verificar».");
+    anunciar(razon ? t("web.proyecto.revision-terminada-razon", { razon }) : t("web.proyecto.revision-terminada"));
   }
 
   function cambiarAlgo() {
@@ -412,13 +413,13 @@
   function importarAhora() {
     if (estado.importacion === null) return;
     lanzar("importar", { tipo: "importar", importacion: estado.importacion, crear_xml: $("con-xml").checked },
-      estado.modo === "copiar" ? "Copiando" : "Creando el XML");
+      estado.modo === "copiar" ? t("web.html.copiando") : t("web.app.creando-xml"));
   }
 
   function continuarImportacion() {
     if (!estado.proyecto || !estado.proyecto.pendiente) return;
     estado.modo = "copiar";
-    lanzar("importar", { tipo: "importar", importacion: estado.proyecto.pendiente, crear_xml: true }, "Copiando");
+    lanzar("importar", { tipo: "importar", importacion: estado.proyecto.pendiente, crear_xml: true }, t("web.html.copiando"));
   }
 
   // ---------- Resultado ----------
@@ -426,12 +427,12 @@
     const r = info.resultado;
     const fallidos = r.fallidos || [];
     estado.proyecto.pendiente = null;
-    $("hecho-titulo").textContent = fallidos.length ? "Importación terminada con errores" : "Importación terminada";
+    $("hecho-titulo").textContent = fallidos.length ? t("web.proyecto.importacion-con-errores") : t("web.html.importacion-terminada");
 
     $("hecho-fallidos").hidden = fallidos.length === 0;
     if (fallidos.length) {
-      $("hecho-fallidos-titulo").textContent = fallidos.length === 1 ? "1 archivo no se ha podido copiar"
-        : `${formatoNumero.format(fallidos.length)} archivos no se han podido copiar`;
+      $("hecho-fallidos-titulo").textContent = fallidos.length === 1 ? t("web.proyecto.fallo-un-archivo")
+        : t("web.proyecto.fallo-archivos", { valor: formatoNumero.format(fallidos.length) });
       $("hecho-fallidos-lista").replaceChildren(...fallidos.map((f) => {
         const item = elemento("li");
         const linea = elemento("p");
@@ -443,18 +444,18 @@
 
     const partes = [];
     if (estado.modo === "copiar") {
-      partes.push(`✓ ${formatoNumero.format(r.verificados)} archivos copiados y verificados (${tamanoLegible(r.bytes)}).`);
+      partes.push(t("web.proyecto.archivos-copiados", { valor: formatoNumero.format(r.verificados), valor2: tamanoLegible(r.bytes) }));
     } else {
-      partes.push("✓ Material usado donde está: no se ha copiado nada.");
+      partes.push(t("web.proyecto.archivos-en-sitio"));
     }
-    if (r.repetidos) partes.push(`${formatoNumero.format(r.repetidos)} repetidos no se han copiado.`);
-    partes.push("El material original no se ha modificado.");
+    if (r.repetidos) partes.push(t("web.proyecto.repetidos-saltados", { valor: formatoNumero.format(r.repetidos) }));
+    partes.push(t("web.proyecto.originales-intactos"));
     $("hecho-resumen").textContent = partes.join(" ");
 
     const archivos = $("hecho-archivos");
     archivos.replaceChildren();
-    if (r.xml) archivos.append(elemento("dt", "XML para Premiere Pro y DaVinci Resolve"), elemento("dd", r.xml));
-    archivos.append(elemento("dt", "Informe"), elemento("dd", r.informe_html));
+    if (r.xml) archivos.append(elemento("dt", t("web.proyecto.xml-premiere-davinci")), elemento("dd", r.xml));
+    archivos.append(elemento("dt", t("web.proyecto.informe")), elemento("dd", r.informe_html));
     $("abrir-xml").hidden = !r.xml;
 
     const yaContados = fallidos.map((f) => `«${f.archivo}»:`);
@@ -464,14 +465,14 @@
     $("hecho").hidden = false;
     $("hecho-titulo").focus();
     anunciar(fallidos.length
-      ? `Importación terminada con errores: ${$("hecho-fallidos-titulo").textContent}. No formatees la tarjeta.`
-      : `Importación terminada. ${partes[0].replace("✓ ", "")}`);
+      ? t("web.proyecto.importacion-con-errores-aviso", { textContent: $("hecho-fallidos-titulo").textContent })
+      : t("web.proyecto.importacion-terminada-aviso", { valor: partes[0].replace("✓ ", "") }));
   }
 
   async function abrir(que) {
     const r = await api("POST", "/api/abrir", { que });
-    if (r.ok) anunciar("Abriendo en el Explorador…");
-    else avisoDe(r, "No he podido abrirlo.");
+    if (r.ok) anunciar(t("web.proyecto.abriendo"));
+    else avisoDe(r, t("web.proyecto.no-abre"));
   }
 
   function otraImportacion() {
@@ -493,7 +494,7 @@
     const r = await api("GET", "/api/plantillas");
     if (r.ok) estado.plantillas = r.datos;
     const sel = $("plantilla-elegida");
-    sel.replaceChildren(...estado.plantillas.map((p) => opcion(p.id, p.de_serie ? `${p.nombre} (de serie)` : p.nombre)));
+    sel.replaceChildren(...estado.plantillas.map((p) => opcion(p.id, p.de_serie ? t("web.proyecto.de-serie", { nombre: p.nombre }) : p.nombre)));
     sel.value = estado.plantillas.some((p) => p.id === elegir) ? elegir : estado.plantillas[0].id;
     pintarSelectPlantillas();
     cargarEnEditor();
@@ -511,7 +512,7 @@
     for (const campo of camposDestino()) campo.value = p.destinos[campo.dataset.clase] || "";
     $("pl-carpetas").value = p.carpetas.join("\n");
     $("plantilla-tipo").textContent = p.de_serie
-      ? "Viene con la app: si la cambias, se guarda como una plantilla tuya." : "Plantilla tuya.";
+      ? t("web.proyecto.plantilla-de-serie") : t("web.proyecto.plantilla-propia");
     $("pl-borrar").disabled = p.de_serie;
     $("pl-errores").hidden = true;
     pintarEjemplo();
@@ -527,24 +528,24 @@
   function pintarEjemplo() {
     const d = datosEditor();
     const ejemplos = [["video", "C0001.MP4"], ["audio", "ZOOM0001.WAV"], ["foto", "IMG_0001.JPG"],
-      ["documento", "parte de script.xlsx"]];
-    $("pl-vista").textContent = ["Ejemplo:", ...ejemplos.map(([c, archivo]) => `${rellenar(d.destinos[c])}/${archivo}`)]
+      ["documento", t("web.proyecto.ejemplo-parte")]];
+    $("pl-vista").textContent = [t("web.proyecto.ejemplo"), ...ejemplos.map(([c, archivo]) => `${rellenar(d.destinos[c])}/${archivo}`)]
       .join("\n");
   }
 
   async function guardarPlantilla(duplicar) {
     const datos = datosEditor();
-    if (duplicar) datos.nombre = `${datos.nombre} (copia)`;
+    if (duplicar) datos.nombre = t("web.proyecto.nombre-copia", { nombre: datos.nombre });
     else if (!estado.editando.de_serie) datos.id = estado.editando.id;
     const r = await api("POST", "/api/plantillas", datos);
     if (!r.ok) {
       const d = r.datos || {};
-      $("pl-errores").textContent = (d.errores || [d.mensaje || "No he podido guardar la plantilla."]).join(" ");
+      $("pl-errores").textContent = (d.errores || [d.mensaje || t("web.proyecto.plantilla-no-guardada")]).join(" ");
       $("pl-errores").hidden = false;
       return;
     }
     await recargarPlantillas(r.datos.id);
-    anunciar(`Plantilla «${r.datos.nombre}» guardada.`);
+    anunciar(t("web.proyecto.plantilla-guardada", { nombre: r.datos.nombre }));
     $("plantilla-elegida").focus();
   }
 
@@ -552,9 +553,9 @@
     const p = estado.editando;
     if (!p || p.de_serie) return;
     const r = await api("DELETE", `/api/plantillas/${encodeURIComponent(p.id)}`);
-    if (!r.ok) { $("pl-errores").textContent = (r.datos && r.datos.mensaje) || "No he podido borrarla."; $("pl-errores").hidden = false; return; }
+    if (!r.ok) { $("pl-errores").textContent = (r.datos && r.datos.mensaje) || t("web.proyecto.plantilla-no-borrada"); $("pl-errores").hidden = false; return; }
     await recargarPlantillas();
-    anunciar(`Plantilla «${p.nombre}» borrada.`);
+    anunciar(t("web.proyecto.plantilla-borrada", { nombre: p.nombre }));
     $("plantilla-elegida").focus();
   }
 
@@ -576,12 +577,12 @@
     if (vista === "suelta") { window.asistente.recibirCarpeta(lista[0], lista.length - 1); return; }
     // Con una copia o una preparación en marcha no se cambia de proyecto ni se añade nada.
     if (estado.trabajo || (window.preparar && window.preparar.ocupado())) {
-      anunciar("Espera a que termine el trabajo en marcha o cancélalo.");
+      anunciar(t("web.app.trabajo-activo"));
       return;
     }
     if (vista === "importar") { anadirOrigenes(lista); return; }
     if (vista === "preparar") {
-      anunciar("Para añadir material, pulsa «Importar más material».");
+      anunciar(t("web.proyecto.anadir-material"));
       return;
     }
     abrirProyecto(lista[0]);  // en la vista Proyecto, soltar una carpeta de proyecto la abre
@@ -591,7 +592,7 @@
   for (const boton of document.querySelectorAll("[data-ir]")) {
     boton.addEventListener("click", () => {
       if (estado.trabajo || (window.preparar && window.preparar.ocupado())) {
-        anunciar("Espera a que termine el trabajo en marcha o cancélalo.");
+        anunciar(t("web.app.trabajo-activo"));
         return;
       }
       ver(boton.dataset.ir);
@@ -600,7 +601,7 @@
   $("form-nuevo").addEventListener("submit", crearProyecto);
   $("nuevo-tipo").addEventListener("change", () => {
     const p = proponerPlantilla();
-    if (p) anunciar(`Carpetas propuestas: «${p.nombre}». Puedes cambiarlas.`);
+    if (p) anunciar(t("web.proyecto.carpetas-propuestas", { nombre: p.nombre }));
   });
   $("nuevo-plantilla").addEventListener("change", pintarArbol);
   $("nuevo-nombre").addEventListener("input", pintarArbol);
