@@ -11,7 +11,7 @@ historial antiguo en `C:\dev\asistente-montaje-v2-respaldo-antes-de-publicar.bun
 `tests/test_publicacion.py` vigila que no vuelvan datos personales. Instalador 1.0.1 regenerado.
 
 **Pendiente (manual, del autor):**
-1. Portada: generar con `docs/publicacion-banner.md`, guardar como `docs/imagenes/banner.png` y ponerla en el README.
+1. ~~Portada~~: hecha (`docs/imagenes/portada.jpg`, fondo de Krea 3 + logo y título; el original de 5 MB `banner.png` no se sube).
 2. Formulario de opiniones (`docs/publicacion-formulario.md`): pasar el enlace para README y `config.yml`.
 3. Activar Debates (Discussions) y crear las etiquetas «fallo» e «idea».
 4. Hacer público el repositorio y crear la Release v1.0.1 (normal, «beta» en el título) con el instalador.

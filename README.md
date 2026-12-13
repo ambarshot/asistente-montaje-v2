@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.svg" alt="" width="96">
-
-# Asistente de montaje
+<img src="docs/imagenes/portada.jpg" alt="Asistente de montaje: del rodaje al montaje, copiado, ordenado y sincronizado sin tocar el original" width="100%">
 
 **Arrastras las tarjetas del rodaje y te devuelve el proyecto ordenado, sincronizado y listo para abrir en Premiere, DaVinci Resolve o Final Cut.**
 
