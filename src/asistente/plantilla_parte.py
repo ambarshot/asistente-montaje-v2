@@ -8,6 +8,8 @@ import csv
 import io
 from pathlib import Path
 
+from asistente.idiomas import idioma_actual, t, t_en
+from asistente.notas import texto_nota
 from asistente.parte import COLUMNAS
 from asistente.salida import guardar_seguro
 
@@ -19,48 +21,32 @@ EJEMPLO = [
      "La toma puede ser 1 o 7"],
 ]
 
-PROMPT = f"""Te paso fotos o un PDF de un parte de script de rodaje (está escrito a mano). Quiero que me devuelvas un ARCHIVO de Excel (.xlsx) descargable, no texto en el chat. Sin código y sin explicaciones: solo el archivo.
+COLUMNAS_EN = ["day", "date", "scene", "shot", "take", "camera", "clip", "sound", "timecode",
+               "rating", "image", "audio", "notes", "uncertain"]
 
-El archivo .xlsx tiene una sola hoja llamada «Parte». En la fila 1, EXACTAMENTE estas columnas, una por celda y en este orden (escritas así, en minúsculas):
 
-{";".join(COLUMNAS)}
+def _columnas() -> list[str]:
+    return COLUMNAS_EN if idioma_actual() == "en" else COLUMNAS
 
-Debajo, una fila por toma.
 
-Qué va en cada columna:
-- jornada: número o nombre de la jornada de rodaje (el parte puede tener varias jornadas, cada una \
-rellenada por una persona distinta: inclúyelas todas).
-- fecha: la de esa jornada, como DD/MM/AAAA.
-- escena, plano, toma: tal como estén escritos (por ejemplo 3, 24A, 2).
-- camara: la cámara (A, B…), si consta.
-- clip: el nombre del archivo de vídeo (por ejemplo C0341), si consta.
-- sonido: el nombre del archivo de sonido tal como esté escrito (por ejemplo MONO-080101-002, Mono 07). \
-Si no hay, déjalo vacío.
-- tc: el timecode de entrada, si consta.
-- valoracion: buena, mala o dudosa (solo una de esas tres palabras, o vacío si no se valora).
-- imagen y audio: buena, mala o dudosa por separado, si el parte las distingue (por ejemplo, \
-«vídeo ✓ audio ✗» → imagen buena, audio mala, y valoracion mala).
-- notas: las observaciones de esa toma, copiadas.
-- dudoso: qué no has podido leer bien en esa fila. Vacío si todo se lee bien.
+def prompt() -> str:
+    return t("plantilla_parte.prompt", columnas=";".join(_columnas()))
 
-Reglas:
-1. No inventes nada. Si algo no se lee o no está, deja la celda vacía y explica en «dudoso» qué falta \
-o qué no se lee. Es mejor una celda vacía que un dato inventado.
-2. Una fila por toma. Incluye todas las tomas de todas las páginas y jornadas, también las que \
-parezcan de otros clips.
-3. «Lo mismo que arriba» (flechas ↓, comillas '' o 〃, rayas, «id.»): escribe el valor que se repite.
-4. Tachones y números corregidos encima: pon el valor corregido. Si dudas cuál es, ponlo en «dudoso».
-5. Valoraciones: BUENA, OK, ✓, un círculo, subrayado o resaltado en amarillo → buena (salvo que el parte \
-diga otra cosa). MALA, ✗, NG → mala. «?» → dudosa.
-6. Si una columna no existe en el parte (por ejemplo no hay sonido o no hay escena), déjala vacía en \
-todas las filas, pero mantenla.
-7. Devuélveme el archivo .xlsx para descargar. No escribas código (ni Python ni otro) ni me expliques cómo hacerlo: crea el archivo tú.
-8. Si no puedes crear archivos, devuélveme la misma tabla como texto CSV separado por punto y coma (;), con la fila de nombres de columna primero, dentro de un único bloque de código. Nada más: ni texto antes ni después.
-"""
+
+PROMPT = t_en("es", "plantilla_parte.prompt", columnas=";".join(COLUMNAS))
 
 
 def _filas() -> list[list[str]]:
-    return [COLUMNAS] + EJEMPLO
+    if idioma_actual() == "es":
+        return [COLUMNAS] + EJEMPLO
+    filas = [fila.copy() for fila in EJEMPLO]
+    for fila in filas:
+        fila[1] = "2026-04-22"
+        fila[9:12] = [texto_nota(nota) for nota in fila[9:12]]
+    filas[0][12] = t("plantilla_parte.ejemplo-ruido")
+    filas[2][12] = t("plantilla_parte.ejemplo-frase")
+    filas[2][13] = t("plantilla_parte.ejemplo-toma")
+    return [_columnas(), *filas]
 
 
 def plantilla_csv(ruta: Path) -> Path:
@@ -78,7 +64,7 @@ def plantilla_xlsx(ruta: Path) -> Path:
 
     libro = openpyxl.Workbook()
     hoja = libro.active
-    hoja.title = "Parte"
+    hoja.title = t("plantilla_parte.hoja")
     for fila in _filas():
         hoja.append(fila)
     for celda in hoja[1]:
@@ -86,8 +72,8 @@ def plantilla_xlsx(ruta: Path) -> Path:
     hoja.freeze_panes = "A2"
     for columna, ancho in zip("ABCDEFGHIJKLMN", (8, 11, 7, 6, 6, 7, 10, 18, 12, 10, 8, 8, 28, 28)):
         hoja.column_dimensions[columna].width = ancho
-    ayuda = libro.create_sheet("Cómo rellenarlo")
-    for linea in PROMPT.splitlines():
+    ayuda = libro.create_sheet(t("plantilla_parte.ayuda"))
+    for linea in prompt().splitlines():
         ayuda.append([linea])
     ayuda.column_dimensions["A"].width = 120
     datos = io.BytesIO()

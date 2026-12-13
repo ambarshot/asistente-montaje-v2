@@ -58,5 +58,9 @@ def cambiar_idioma(codigo: str) -> None:
 
 
 def t(clave: str, **datos) -> str:
-    mensaje = textos(idioma_actual()).get(clave, textos("es").get(clave))
+    return t_en(idioma_actual(), clave, **datos)
+
+
+def t_en(idioma: str, clave: str, **datos) -> str:
+    mensaje = textos(idioma).get(clave, textos("es").get(clave))
     return mensaje.format(**datos) if mensaje is not None else clave

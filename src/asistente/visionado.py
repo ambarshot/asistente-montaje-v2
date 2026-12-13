@@ -6,15 +6,17 @@ import shutil
 import zipfile
 from pathlib import Path
 
+from asistente.idiomas import idioma_actual, idiomas_disponibles, t, t_en
 from asistente.cruce_parte import cruzar
 from asistente.derivados import clave
-from asistente.notas import NOTAS_VALIDAS, clips_con_parte, guardar_parte, info_parte, poner_nota
+from asistente.notas import NOTAS_VALIDAS, clips_con_parte, guardar_parte, info_parte, poner_nota, texto_nota
 from asistente.parte import TablaIlegible, leer_tabla, normalizar_valoracion, validar
+from asistente.proyecto import carpeta_del_proyecto, idioma_carpetas
 from asistente.trabajos import ErrorParaUsuario
 from asistente.salida import guardar_seguro, ruta_libre
 
-COLUMNAS_HOJA = ["Clip", "Duración", "Cámara", "Escena", "Plano", "Toma", "Nota del parte", "Notas del parte",
-                 "Mi nota", "Comentario"]
+COLUMNAS_HOJA = ["visionado.clip", "visionado.duracion", "visionado.camara", "visionado.escena", "visionado.plano", "visionado.toma", "visionado.nota-parte", "visionado.notas-parte",
+                 "visionado.mi-nota", "visionado.comentario"]
 
 
 def _duracion(segundos: float) -> str:
@@ -30,7 +32,7 @@ def filas_visionado(con, proyecto: Path, fichas: list) -> list[dict]:
         i = info.get(f.ruta)
         filas.append({"clip": clave(f.ruta, proyecto), "nombre": f.ruta.name, "duracion": _duracion(float(f.duracion)),
                       "camara": f.camara or "", "escena": i.escena if i else "", "plano": i.plano if i else "",
-                      "toma": i.toma if i else "", "nota_parte": ("imagen buena, audio malo" if i.solo_imagen else i.nota_parte) if i else "",
+                      "toma": i.toma if i else "", "nota_parte": (t("visionado.solo-imagen") if i.solo_imagen else i.nota_parte) if i else "",
                       "notas_parte": i.notas_parte if i else "", "nota": i.nota if i else "",
                       "de": ("tuya" if i.nota_manual else "parte") if i and i.nota else "",
                       "nota_manual": i.nota_manual if i else "", "comentario": i.comentario if i else ""})
@@ -44,16 +46,17 @@ def escribir_hoja(ruta: Path, filas: list[dict]) -> Path:
 
     libro = openpyxl.Workbook()
     hoja = libro.active
-    hoja.title = "Visionado"
-    hoja.append(COLUMNAS_HOJA)
+    hoja.title = t("visionado.hoja")
+    hoja.append([t(columna) for columna in COLUMNAS_HOJA])
     for celda in hoja[1]:
         celda.font = Font(bold=True)
     repetidos = {f["nombre"].lower() for f in filas if sum(g["nombre"].lower() == f["nombre"].lower() for g in filas) > 1}
     for f in filas:
         nombre = f["clip"] if f["nombre"].lower() in repetidos else f["nombre"]   # C0001 de dos cámaras
-        hoja.append([nombre, f["duracion"], f["camara"], f["escena"], f["plano"], f["toma"], f["nota_parte"],
-                     f["notas_parte"], f["nota_manual"], f["comentario"]])
-    lista = DataValidation(type="list", formula1='"buena,mala,dudosa"', allow_blank=True)
+        hoja.append([nombre, f["duracion"], f["camara"], f["escena"], f["plano"], f["toma"],
+                     texto_nota(f["nota_parte"]), f["notas_parte"], texto_nota(f["nota_manual"]), f["comentario"]])
+    opciones = ",".join(texto_nota(nota) for nota in NOTAS_VALIDAS if nota)
+    lista = DataValidation(type="list", formula1=f'"{opciones}"', allow_blank=True)
     hoja.add_data_validation(lista)
     lista.add(f"I2:I{max(2, len(filas) + 1)}")
     hoja.freeze_panes = "B2"
@@ -82,16 +85,21 @@ def importar_hoja(con, proyecto: Path, fichas: list, ruta: Path) -> dict:
         finally:
             libro.close()
     except (zipfile.BadZipFile, KeyError, ValueError, OSError) as error:
-        raise ErrorParaUsuario(f"«{Path(ruta).name}» no es un Excel válido: usa la hoja que crea la app "
-                               "(guardada como .xlsx).", str(ruta)) from error
+        raise ErrorParaUsuario(t("visionado.excel-invalido", name=Path(ruta).name), str(ruta)) from error
     if not filas:
-        return {"cambiadas": 0, "desconocidos": [], "avisos": ["La hoja está vacía."]}
-    cabecera = [str(c or "").strip().lower() for c in filas[0]]
+        return {"cambiadas": 0, "desconocidos": [], "avisos": [t("visionado.hoja-vacia")]}
+    cabecera = [str(c or "").strip().casefold() for c in filas[0]]
+
+    def indice(clave_columna):
+        variantes = {t_en(idioma, clave_columna).casefold() for idioma in idiomas_disponibles()}
+        return next(i for i, texto in enumerate(cabecera) if texto in variantes)
+
     try:
-        i_clip, i_nota, i_coment = (cabecera.index(n.lower()) for n in ("Clip", "Mi nota", "Comentario"))
-    except ValueError:
-        return {"cambiadas": 0, "desconocidos": [], "avisos": ["No encuentro las columnas «Clip», «Mi nota» y "
-                                                                "«Comentario». Usa la hoja que exporta la app."]}
+        i_clip = indice("visionado.clip")
+        i_nota = indice("visionado.mi-nota")
+        i_coment = indice("visionado.comentario")
+    except StopIteration:
+        return {"cambiadas": 0, "desconocidos": [], "avisos": [t("visionado.sin-columnas")]}
     cambiadas, desconocidos, avisos, quitadas = 0, [], [], 0
     for numero, fila in enumerate(filas[1:], start=2):
         celda = lambda i: str(fila[i]).strip() if i < len(fila) and fila[i] is not None else ""  # noqa: E731
@@ -105,7 +113,7 @@ def importar_hoja(con, proyecto: Path, fichas: list, ruta: Path) -> dict:
         texto = celda(i_nota)
         nota = normalizar_valoracion(texto)
         if texto and not nota:
-            avisos.append(f"Fila {numero} ({nombre}): «{texto}» no es una nota (buena, mala o dudosa); la dejo igual.")
+            avisos.append(t("visionado.nota-no-valida", numero=numero, nombre=nombre, texto=texto))
             continue
         antes = actuales.get(f.ruta)
         comentario = celda(i_coment)
@@ -115,8 +123,7 @@ def importar_hoja(con, proyecto: Path, fichas: list, ruta: Path) -> dict:
             cambiadas += 1
             quitadas += bool(ahora[0] and not nota)
     if quitadas:
-        avisos.append(f"He quitado {quitadas} notas tuyas que en la hoja estaban vacías (vuelven a la del parte). "
-                      "Si no querías, ponlas otra vez en Visionado.")
+        avisos.append(t("visionado.notas-quitadas", quitadas=quitadas))
     return {"cambiadas": cambiadas, "desconocidos": desconocidos, "avisos": avisos}
 
 
@@ -126,14 +133,15 @@ def exportar_hoja(con, proyecto: Path, fichas: list) -> Path:
     import json
     from asistente import bd
     nombre = bd.leer_dato(con, "nombre") or Path(proyecto).name
-    carpeta = Path(proyecto) / "Documentos"
-    ruta = carpeta / f"Hoja de visionado — {nombre}.xlsx"
+    carpeta = carpeta_del_proyecto(proyecto, "documentos", con)
+    ruta = carpeta / t("visionado.ruta-hoja", nombre=nombre)
     try:
         anterior = json.loads(bd.leer_dato(con, "hoja_visionado") or "{}")
     except ValueError:
         anterior = {}
     ultima = Path(anterior.get("ruta", ""))
-    if anterior.get("ruta") and ultima.parent == carpeta and ultima.exists()             and anterior.get("mtime") == ultima.stat().st_mtime_ns:
+    if (anterior.get("ruta") and ultima.parent == carpeta and ultima.exists()
+            and anterior.get("idioma", "es") == idioma_actual() and anterior.get("mtime") == ultima.stat().st_mtime_ns):
         ruta = ultima                                 # la de la última vez, sin tocar: se rehace esa
     elif ruta.exists() and (anterior.get("ruta") != str(ruta) or anterior.get("mtime") != ruta.stat().st_mtime_ns):
         ruta = ruta_libre(carpeta, ruta.name)
@@ -141,8 +149,9 @@ def exportar_hoja(con, proyecto: Path, fichas: list) -> Path:
         carpeta.mkdir(parents=True, exist_ok=True)
         escribir_hoja(ruta, filas_visionado(con, proyecto, fichas))
     except PermissionError as error:
-        raise ErrorParaUsuario("Cierra la hoja de visionado en Excel y vuelve a pulsar el botón.") from error
-    bd.poner_dato(con, "hoja_visionado", json.dumps({"ruta": str(ruta), "mtime": ruta.stat().st_mtime_ns}))
+        raise ErrorParaUsuario(t("visionado.hoja-abierta")) from error
+    bd.poner_dato(con, "hoja_visionado", json.dumps({"ruta": str(ruta), "mtime": ruta.stat().st_mtime_ns,
+                                                  "idioma": idioma_actual()}))
     return ruta
 
 
@@ -192,7 +201,7 @@ def usar_parte(con, proyecto: Path, ruta: Path, fichas: list, sincronizados: dic
     if revision["graves"] or cruce is None:
         return {**revision, "guardadas": 0}
     guardadas = guardar_parte(con, proyecto, cruce, sustituir)
-    carpeta = Path(proyecto) / "Documentos" / "Partes"
+    carpeta = carpeta_del_proyecto(proyecto, "documentos", con) / t_en(idioma_carpetas(con), "carpetas.partes")
     destino = carpeta / Path(ruta).name
     try:
         carpeta.mkdir(parents=True, exist_ok=True)

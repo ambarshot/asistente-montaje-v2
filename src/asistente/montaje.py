@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from fractions import Fraction
 
+from asistente.camaras import nombre_camara
+from asistente.idiomas import t
 from asistente.fichas import Ficha
 from asistente.tiempo import fotogramas_completos
 
@@ -16,11 +18,10 @@ STRINGOUTS = ("dia", "camara")      # secuencias extra que se crean por defecto
 # Bin «Secuencias», en el orden del montaje (visionado → sincronía → selección → assembly). Los editores
 # ordenan por nombre: el número delante mantiene ese orden.
 CARPETA_STRINGOUTS = "00_Stringouts"
-CARPETA_DIA, CARPETA_CAMARA = "Por día", "Por cámara"   # sub-bins dentro de «00_Stringouts»
-NOMBRE_TODO = "Todo el material"
-NOMBRE_SINCRONIZADO, NOMBRE_MULTICAMARA, PREFIJO_VIDEOCLIP = "01_Sincronizado", "01_Multicámara", "01_Videoclip"
-NOMBRE_SELECTS, NOMBRE_ASSEMBLY, NOMBRE_FUERA = "02_Selects", "03_Assembly", "99_Sin sincronizar"
-MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+CARPETA_DIA, CARPETA_CAMARA = "montaje.por-dia", "montaje.por-camara"   # sub-bins dentro de «00_Stringouts»
+NOMBRE_TODO = "montaje.todo"
+NOMBRE_SINCRONIZADO, NOMBRE_MULTICAMARA, PREFIJO_VIDEOCLIP = "montaje.sincronizado", "montaje.multicamara", "montaje.videoclip"
+NOMBRE_SELECTS, NOMBRE_ASSEMBLY, NOMBRE_FUERA = "02_Selects", "03_Assembly", "montaje.fuera"
 
 
 @dataclass
@@ -112,7 +113,7 @@ class Proyecto:
     nombre: str
     bins: list[Bin] = field(default_factory=list)
     secuencias: list[Secuencia] = field(default_factory=list)
-    bin_secuencias: str | None = "Secuencias"   # las secuencias de la app van a este bin (el último)
+    bin_secuencias: str | None = field(default_factory=lambda: t("montaje.secuencias"))
 
 
 def _clave_rodaje(f: Ficha):
@@ -129,7 +130,8 @@ def _dia_de_rodaje(f: Ficha) -> date:
 
 
 def _nombre_dia(numero: int, dia: date) -> str:
-    return f"Día {numero} — {dia.day} {MESES[dia.month - 1]} {dia.year}"
+    mes = t("montaje.meses").split()[dia.month - 1]
+    return t("montaje.dia", numero=numero, day=dia.day, valor=mes, year=dia.year)
 
 
 def _formato_mayoritario(videos: list[Ficha]) -> Formato:
@@ -138,7 +140,7 @@ def _formato_mayoritario(videos: list[Ficha]) -> Formato:
     for f in videos:  # en empate, el del primer clip rodado
         if cuenta[(f.ancho, f.alto, f.fps)] == mas_repetido:
             return Formato(f.ancho, f.alto, f.fps)
-    raise ValueError("sin vídeos")
+    raise ValueError(t("montaje.sin-videos"))
 
 
 def _bins_por_carpetas(clips: list[Clip], carpetas: dict, vacios) -> list[Bin]:
@@ -159,7 +161,7 @@ def _bins_por_carpetas(clips: list[Clip], carpetas: dict, vacios) -> list[Bin]:
     for partes in vacios:
         bajar(partes)
     for clip in clips:  # ya vienen en orden de rodaje
-        bajar(tuple(carpetas.get(clip.ficha.ruta) or ()) or ("Sin carpeta",)).hijos.append(clip)
+        bajar(tuple(carpetas.get(clip.ficha.ruta) or ()) or (t("montaje.sin-carpeta"),)).hijos.append(clip)
 
     def ordenar(b: Bin) -> None:
         subs = sorted((h for h in b.hijos if isinstance(h, Bin)), key=lambda h: h.nombre.lower())
@@ -172,7 +174,7 @@ def _bins_por_carpetas(clips: list[Clip], carpetas: dict, vacios) -> list[Bin]:
 
 
 def nombre_relleno(nombre_bin: str) -> str:
-    return f"(vacío) {nombre_bin}, puedes borrarla"
+    return t("montaje.relleno", nombre_bin=nombre_bin)
 
 
 def _rellenar_vacios(bins: list[Bin], formato: Formato) -> None:
@@ -227,8 +229,7 @@ def _numeros_de_dia(dia_de: dict) -> dict:
 
 
 def _nombre_del_dia(numero_dia: dict, dia) -> str:
-    from asistente.fechas import CARPETA_SIN_FECHA
-    return CARPETA_SIN_FECHA if dia is None else _nombre_dia(numero_dia[dia], dia)
+    return t("carpetas.sin-fecha") if dia is None else _nombre_dia(numero_dia[dia], dia)
 
 
 def _orden_dias(dias):
@@ -247,7 +248,7 @@ def _stringouts(clips: list[Clip], formato: Formato | None, que) -> list[Secuenc
         for clip in clips:
             dias.setdefault(dia_de[id(clip)], []).append(clip)
         candidatas = [_secuencia_seguida("", _nombre_del_dia(numero_dia, d), dias[d], formato,
-                                          (CARPETA_STRINGOUTS, CARPETA_DIA))
+                                          (CARPETA_STRINGOUTS, t(CARPETA_DIA)))
                       for d in _orden_dias(dias)]
         candidatas = [s for s in candidatas if s]
         if len(candidatas) > 1:
@@ -259,7 +260,7 @@ def _stringouts(clips: list[Clip], formato: Formato | None, que) -> list[Secuenc
         for clip in clips:
             if clip.ficha.tipo == "video":
                 camaras.setdefault(clip.ficha.camara, []).append(clip)
-        candidatas = [_secuencia_seguida("", c, camaras[c], formato, (CARPETA_STRINGOUTS, CARPETA_CAMARA))
+        candidatas = [_secuencia_seguida("", nombre_camara(c), camaras[c], formato, (CARPETA_STRINGOUTS, t(CARPETA_CAMARA)))
                       for c in sorted(camaras, key=str.lower)]
         candidatas = [s for s in candidatas if s]
         if len(candidatas) > 1:
@@ -297,11 +298,11 @@ def construir_proyecto(fichas: list[Ficha], nombre: str, formato: Formato | None
         for dia in _orden_dias(dias):
             camaras = dias[dia]
             proyecto.bins.append(Bin(_nombre_del_dia(numero_dia, dia),
-                                     [Bin(c, camaras[c]) for c in sorted(camaras, key=str.lower)]))
+                                     [Bin(nombre_camara(c), camaras[c]) for c in sorted(camaras, key=str.lower)]))
 
     videos = [c for c in clips if c.ficha.tipo == "video" and c.ficha.fps]
     if videos:
-        todo = _secuencia_seguida("secuencia-1", NOMBRE_TODO, videos,
+        todo = _secuencia_seguida("secuencia-1", t(NOMBRE_TODO), videos,
                                   formato or _formato_mayoritario([c.ficha for c in videos]),
                                   carpeta=(CARPETA_STRINGOUTS,))
         if todo:
@@ -320,13 +321,10 @@ def incidencias_de(fichas: list[Ficha]) -> list[str]:
         if f.tipo != "video":
             continue
         if f.vfr:
-            avisos.append(f"«{f.ruta.name}» tiene velocidad de fotogramas variable (típico de móviles): "
-                          "en el editor el sonido puede desfasarse. Más adelante la app podrá convertirlo.")
+            avisos.append(t("montaje.fps-variable", name=f.ruta.name))
         # Fallo conocido (skill premiere-xml): por XML, Premiere no aplica el giro del móvil.
         if f.rotacion in (90, 270):
-            avisos.append(f"«{f.ruta.name}»: vídeo vertical de móvil; puede salir tumbado en Premiere. "
-                          "Gíralo a mano.")
+            avisos.append(t("montaje.giro-vertical", name=f.ruta.name))
         elif f.rotacion == 180:
-            avisos.append(f"«{f.ruta.name}»: vídeo grabado con el móvil del revés; puede salir boca abajo "
-                          "en Premiere. Gíralo a mano.")
+            avisos.append(t("montaje.giro-invertido", name=f.ruta.name))
     return avisos

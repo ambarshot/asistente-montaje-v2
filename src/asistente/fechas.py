@@ -8,6 +8,7 @@ y se avisa. Todo en hora local (la que se ve en el reloj del PC y de la cámara)
 
 from datetime import datetime, timedelta
 
+from asistente.idiomas import idioma_actual, t, t_en
 from asistente.montaje import dia_de_rodaje
 
 CARPETA_SIN_FECHA = "Sin fecha fiable"
@@ -28,21 +29,21 @@ def fechas_dudosas(fichas) -> set:
     return dudosas
 
 
-def carpeta_del_dia(fecha: datetime, dudosa: bool) -> str:
+def carpeta_del_dia(fecha: datetime, dudosa: bool, idioma: str | None = None) -> str:
     """El nombre de la carpeta del día («2026-04-22») o «Sin fecha fiable»."""
-    return CARPETA_SIN_FECHA if dudosa else dia_de_rodaje(fecha).isoformat()
+    return t_en(idioma or idioma_actual(), "carpetas.sin-fecha") if dudosa else dia_de_rodaje(fecha).isoformat()
 
 
-def aviso_fecha(archivos: list[tuple[str, datetime]]) -> str:
+def aviso_fecha(archivos: list[tuple[str, datetime]], idioma_carpetas: str | None = None) -> str:
     """Un solo aviso para todos los archivos con fecha que no es de fiar (40 WAV de una Zoom = una línea)."""
     if len(archivos) == 1:
         nombre, fecha = archivos[0]
-        que = f"«{nombre}» tiene una fecha que no parece real ({fecha:%d/%m/%Y %H:%M})"
+        que = t("fechas.dudosa", nombre=nombre, fecha=fecha)
     else:
-        lista = ", ".join(f"«{n}»" for n, _f in archivos[:10]) + (" y más" if len(archivos) > 10 else "")
-        que = f"{len(archivos)} archivos tienen una fecha que no parece real (por ejemplo {archivos[0][1]:%d/%m/%Y}): {lista}"
-    return (f"{que}. Seguramente la grabadora no tenía la fecha puesta: van a «{CARPETA_SIN_FECHA}» en vez de a "
-            "una carpeta con ese día. Pon la fecha y la hora en la grabadora antes del próximo rodaje.")
+        lista = ", ".join(f"«{n}»" for n, _f in archivos[:10]) + (t("fechas.mas") if len(archivos) > 10 else "")
+        que = t("fechas.dudosas", cantidad=len(archivos), ejemplo=archivos[0][1], lista=lista)
+    nombre_carpeta = t_en(idioma_carpetas or idioma_actual(), "carpetas.sin-fecha")
+    return t("fechas.consejo", que=que, carpeta=nombre_carpeta)
 
 
 __all__ = ["AÑO_FIABLE", "CARPETA_SIN_FECHA", "aviso_fecha", "carpeta_del_dia", "fechas_dudosas"]

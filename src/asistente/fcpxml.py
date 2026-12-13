@@ -8,6 +8,7 @@ from fractions import Fraction
 from pathlib import Path
 from urllib.parse import quote
 
+from asistente.idiomas import t
 from asistente.montaje import Bin, Clip, Marcador, Proyecto, Secuencia
 from asistente.tiempo import es_drop, tc_a_fotogramas, tc_es_drop
 
@@ -177,7 +178,7 @@ class _Escritor:
             for clip in clips:
                 self._clip_de_bin(evento, clip)
         if self.p.secuencias:
-            evento = ET.SubElement(biblioteca, "event", name="Secuencias")
+            evento = ET.SubElement(biblioteca, "event", name=self.p.bin_secuencias or t("montaje.secuencias"))
             for s in self.p.secuencias:
                 self._secuencia(evento, s)
         ET.indent(raiz, space="  ")

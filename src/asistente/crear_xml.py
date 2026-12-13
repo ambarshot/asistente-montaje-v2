@@ -4,7 +4,7 @@ import logging
 from collections import Counter
 from pathlib import Path
 
-from asistente.idiomas import t
+from asistente.idiomas import idioma_actual, t, t_en
 from asistente.fcpxml import escribir_fcpxml
 from asistente.fichas import FichaNoValida, ficha_desde_ffprobe
 from asistente.inventario import listar_archivos, tipo_de
@@ -41,12 +41,16 @@ def _aviso_de_otros(otros: list) -> str:
     return t("crear_xml.no-son-medios", valor=len(otros), detalle=detalle)
 
 
+def nombre_archivo_xml(base: str, idioma: str, formato: str) -> str:
+    return t_en(idioma, f"crear_xml.archivo-{formato}", base=base)
+
+
 def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | None = None,
                   bins_vacios=(), stringouts=STRINGOUTS, etiqueta: str | None = None,
                   sobrescribir: bool = False, sincronia=None, beats=None, compactar: bool = False,
                   cancion: Path | None = None, analisis: dict | None = None,
                   nota_minima: int = NOTA_MINIMA, notas: dict | None = None,
-                  avisos: list | None = None) -> tuple[Path, Path, int]:
+                  avisos: list | None = None, idioma_archivo: str | None = None) -> tuple[Path, Path, int]:
     """Escribe el XML FCP7 y el FCPXML en `destino` (no sobrescribe: añade « (2)»; con `sobrescribir`,
     reescribe el suyo, p. ej. el «preparado», para que no se acumulen copias que duplicarían clips).
     Con `carpetas` (ruta → partes), los bins siguen las carpetas del proyecto. `etiqueta` va en el
@@ -102,9 +106,10 @@ def xml_de_fichas(fichas: list, nombre: str, destino: Path, carpetas: dict | Non
     def ruta(nombre_archivo):
         return destino / nombre_archivo if sobrescribir else ruta_libre(destino, nombre_archivo)
 
-    ruta_xml = ruta(f"{base} — Premiere y DaVinci.xml")
+    idioma_archivo = idioma_archivo or idioma_actual()
+    ruta_xml = ruta(nombre_archivo_xml(base, idioma_archivo, "fcp7"))
     guardar_seguro(ruta_xml, xml)
-    ruta_fcpxml = ruta(f"{base} — Final Cut y DaVinci.fcpxml")
+    ruta_fcpxml = ruta(nombre_archivo_xml(base, idioma_archivo, "fcpxml"))
     guardar_seguro(ruta_fcpxml, fcpxml)
     return ruta_xml, ruta_fcpxml, cuantos
 

@@ -11,7 +11,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CARPETA = "Documentos"
+from asistente.idiomas import t
+from asistente.proyecto import carpeta_del_proyecto
 
 
 @dataclass
@@ -25,11 +26,11 @@ class FilaClip:
 
 def _texto(nombre_proyecto: str, filas: list[FilaClip]) -> str:
     con_voz = sum(1 for f in filas if f.frases)
-    lineas = [f"TRANSCRIPCIÓN · {nombre_proyecto}",
-              f"{len(filas)} clips, {con_voz} con voz.", ""]
+    lineas = [t("documentos.titulo-txt", proyecto=nombre_proyecto),
+              t("documentos.resumen", clips=len(filas), con_voz=con_voz), ""]
     for f in filas:
         lineas += [f"== {f.nombre} ==", f"{f.camara} · {f.fecha} · {f.duracion}"]
-        lineas += [f"[{tc}] {texto}" for tc, texto in f.frases] or ["(sin voz)"]
+        lineas += [f"[{tc}] {texto}" for tc, texto in f.frases] or [t("documentos.sin-voz")]
         lineas.append("")
     return "\n".join(lineas)
 
@@ -39,14 +40,14 @@ def _docx(nombre_proyecto: str, filas: list[FilaClip], ruta: Path) -> None:
     from docx.shared import Pt, RGBColor
 
     doc = Document()
-    doc.add_heading(f"Transcripción · {nombre_proyecto}", 0)
+    doc.add_heading(t("documentos.titulo-docx", proyecto=nombre_proyecto), 0)
     gris = RGBColor(0x66, 0x66, 0x66)
     for f in filas:
         doc.add_heading(f.nombre, 2)
         datos = doc.add_paragraph().add_run(f"{f.camara} · {f.fecha} · {f.duracion}")
         datos.font.size, datos.font.color.rgb = Pt(9), gris
         if not f.frases:
-            doc.add_paragraph("(sin voz)")
+            doc.add_paragraph(t("documentos.sin-voz"))
         for tc, texto in f.frases:
             p = doc.add_paragraph()
             marca = p.add_run(f"[{tc}] ")
@@ -68,8 +69,7 @@ def _escribir_atomico(ruta: Path, escribir) -> None:
         escribir(temporal)
         _reemplazar(temporal, ruta)
     except PermissionError as error:
-        raise DocumentoAbierto(f"Cierra «{ruta.name}» (está abierto en otro programa): lo pondré al día la "
-                               "próxima vez.") from error
+        raise DocumentoAbierto(t("documentos.abierto", archivo=ruta.name)) from error
     finally:
         temporal.unlink(missing_ok=True)
 
@@ -77,9 +77,10 @@ def _escribir_atomico(ruta: Path, escribir) -> None:
 def escribir_transcripcion(proyecto: Path, nombre_proyecto: str, filas: list[FilaClip]) -> list[Path]:
     """Escribe (o deja como están, si no ha cambiado nada) los dos documentos. Devuelve sus rutas."""
     proyecto = Path(proyecto)
-    carpeta = proyecto / CARPETA
+    carpeta = carpeta_del_proyecto(proyecto, "documentos")
     carpeta.mkdir(parents=True, exist_ok=True)
-    txt, docx = carpeta / f"Transcripción — {nombre_proyecto}.txt", carpeta / f"Transcripción — {nombre_proyecto}.docx"
+    base = t("documentos.nombre-archivo", proyecto=nombre_proyecto)
+    txt, docx = carpeta / f"{base}.txt", carpeta / f"{base}.docx"
     texto = _texto(nombre_proyecto, filas)
     huella = hashlib.sha1(texto.encode("utf-8")).hexdigest()
     registro = proyecto / "_asistente" / "documentos.json"

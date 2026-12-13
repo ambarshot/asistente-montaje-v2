@@ -7,6 +7,10 @@
   const NOTAS = [["", t("web.partes.nota-del-parte")], ["buena", t("web.partes.buena")], ["mala", t("web.partes.mala")], ["dudosa", t("web.partes.dudosa")]];
   const estado = { revisada: null };
 
+  function textoNota(nota) {
+    return NOTAS.find(([valor]) => valor === nota && valor)?.[1].toLocaleLowerCase() || nota;
+  }
+
   function fallo(r, texto) {
     mostrarAviso((r.datos && r.datos.mensaje) || texto, (r.datos && r.datos.detalle) || "");
   }
@@ -81,7 +85,7 @@
     $("parte-filas").replaceChildren(...d.emparejadas.map((e) => {
       const tr = document.createElement("tr");
       tr.append(celda(String(e.fila), "num"), celda(e.clip), celda(e.sonido), celda(e.escena), celda(e.plano),
-        celda(e.toma), celda(e.valoracion), celda(e.dudoso));
+        celda(e.toma), celda(textoNota(e.valoracion)), celda(e.dudoso));
       return tr;
     }));
     $("parte-tabla").hidden = d.emparejadas.length === 0;
@@ -140,7 +144,7 @@
     const tr = document.createElement("tr");
     tr.dataset.clip = f.clip;
     const etiqueta = [f.escena && t("web.partes.escena", { escena: f.escena }), f.plano && t("web.partes.plano", { plano: f.plano }), f.toma && t("web.partes.toma", { toma: f.toma })].filter(Boolean).join(", ");
-    const parte = [f.nota_parte, f.notas_parte].filter(Boolean).join(" — ");
+    const parte = [textoNota(f.nota_parte), f.notas_parte].filter(Boolean).join(" — ");
     const th = document.createElement("th");
     th.scope = "row";
     th.textContent = f.nombre;
@@ -166,10 +170,9 @@
   async function guardarNota(tr, select, comentario, nombre) {
     const r = await api("POST", "/api/visionado/nota", { clip: tr.dataset.clip, nota: select.value, comentario: comentario.value });
     if (!r.ok) { fallo(r, t("web.partes.nota-no-guardada", { nombre })); return; }
-    const textoNota = NOTAS.find(([valor]) => valor === r.datos.nota)?.[1].toLocaleLowerCase() || r.datos.nota;
     $("visionado-estado").textContent = t("web.partes.nota-guardada", {
       nombre,
-      valor: textoNota ? `, ${textoNota}` : "",
+      valor: r.datos.nota ? `, ${textoNota(r.datos.nota)}` : "",
       valor3: r.datos.de === "parte" ? t("web.partes.nota-origen-parte") : "",
     });
   }

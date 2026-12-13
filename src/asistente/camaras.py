@@ -10,6 +10,7 @@ import dataclasses
 import re
 
 from asistente.fichas import Ficha, camara_por_carpeta
+from asistente.idiomas import idioma_actual, t, t_en
 
 CAMARA_DESCONOCIDA = "Cámara desconocida"
 _SUFIJOS = (r"stabili[sz]ed|stab|estabilizad[oa]|edit|edited|editad[oa]|export|exported|exportad[oa]|final|"
@@ -27,7 +28,12 @@ def original_de(nombre: str) -> str | None:
     return encontrado["base"]
 
 
-def ajustar_derivados(fichas: list[Ficha]) -> tuple[list[Ficha], list[str]]:
+def nombre_camara(camara: str, idioma: str | None = None) -> str:
+    clave = {"Sin cámara": "plantillas.sin-camara", CAMARA_DESCONOCIDA: "plantillas.camara-desconocida"}.get(camara)
+    return t_en(idioma or idioma_actual(), clave) if clave else camara
+
+
+def ajustar_derivados(fichas: list[Ficha], idioma_carpetas: str | None = None) -> tuple[list[Ficha], list[str]]:
     """Las mismas fichas, con los derivados en la cámara de su original (y su fecha, para que caigan en el
     mismo día). Devuelve también los avisos para el informe."""
     originales: dict[str, Ficha] = {}
@@ -45,8 +51,8 @@ def ajustar_derivados(fichas: list[Ficha]) -> tuple[list[Ficha], list[str]]:
             salida.append(dataclasses.replace(f, camara=original.camara, fecha=original.fecha))
         elif f.camara == camara_por_carpeta(f.ruta):        # sin datos de cámara: solo tenía el de la carpeta
             salida.append(dataclasses.replace(f, camara=CAMARA_DESCONOCIDA))
-            avisos.append(f"«{f.ruta.name}» parece hecho a partir de «{base}», pero ese original no está: lo pongo "
-                          f"en «{CAMARA_DESCONOCIDA}». Si añades el original, irá con su cámara.")
+            avisos.append(t("camaras.derivado-sin-original", archivo=f.ruta.name, base=base,
+                            camara=nombre_camara(CAMARA_DESCONOCIDA, idioma_carpetas)))
         else:
             salida.append(f)
     return salida, avisos

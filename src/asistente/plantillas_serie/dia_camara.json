@@ -9,5 +9,19 @@
     "documento": "Documentos",
     "revisar": "Revisar/{tarjeta}"
   },
-  "carpetas": []
+  "carpetas": [],
+  "traducciones": {
+    "en": {
+      "nombre": "By day and camera",
+      "descripcion": "Footage by shoot day and camera, with documents kept separately.",
+      "destinos": {
+        "video": "Footage/{dia}/{camara}",
+        "audio": "Footage/{dia}/{camara}",
+        "foto": "Footage/{dia}/{camara}",
+        "documento": "Documents",
+        "revisar": "Review/{tarjeta}"
+      },
+      "carpetas": []
+    }
+  }
 }

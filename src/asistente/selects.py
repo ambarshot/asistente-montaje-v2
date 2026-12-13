@@ -32,7 +32,7 @@ def marcar_avisos(clip: Clip, eventos: list[Evento], fps_sin_video: Fraction = F
             continue
         entrada = min(_fotogramas(e.inicio, fps), max(0, largo - 1))
         salida = min(_fotogramas(e.fin, fps), largo)
-        clip.marcadores.append(Marcador(t(NOMBRES[e.tipo]), "Aviso del análisis", entrada, max(entrada, salida),
+        clip.marcadores.append(Marcador(t(NOMBRES[e.tipo]), t("selects.aviso"), entrada, max(entrada, salida),
                                         "azul" if e.tipo == "barrido" else "rojo"))
 
 
@@ -70,14 +70,14 @@ def secuencia_selects(clips: list[Clip], analisis: dict[Path, list[Tramo]], form
             continue
         largo = f.fotogramas if f.fps == fps else fotogramas_completos(f.duracion, fps)
         if manual == "buena":
-            de = "parte" if f.ruta in (del_parte or set()) else "tu nota"
-            trozos = [(0, largo, Marcador(f"Buena ({de})"))]
+            de = t("notas.parte") if f.ruta in (del_parte or set()) else t("selects.nota-manual")
+            trozos = [(0, largo, Marcador(t("selects.nota-buena", de=de)))]
         else:
             trozos = []
             for desde, hasta, nota, razones in elegidos(analisis.get(f.ruta) or [], nota_minima, max_por_clip):
                 entrada, salida = _fotogramas(desde, fps), min(largo, _fotogramas(hasta, fps))
-                comentario = "; ".join(razones) or "Sin avisos en este tramo."
-                trozos.append((entrada, salida, Marcador(f"Nota {nota}", comentario)))
+                comentario = "; ".join(razones) or t("selects.sin-avisos")
+                trozos.append((entrada, salida, Marcador(t("selects.nota", nota=nota), comentario)))
         for entrada, salida, marcador in trozos:
             if salida - entrada <= 0:
                 continue
@@ -91,7 +91,7 @@ def secuencia_selects(clips: list[Clip], analisis: dict[Path, list[Tramo]], form
     if not s.items:
         return None
     if sonidos:
-        s.pistas = [Pista("Cámara", s.items)] + pistas_de_sonido(sonidos)
+        s.pistas = [Pista(t("selects.camara"), s.items)] + pistas_de_sonido(sonidos)
         s.items = []
     return s
 

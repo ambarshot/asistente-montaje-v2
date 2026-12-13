@@ -12,6 +12,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from asistente.idiomas import t
+from asistente.proyecto import carpeta_del_proyecto
 from asistente.codificadores import args_video, orden
 from asistente.derivados import apuntar, fila_de, limpiar_partes, ya_hecho
 from asistente.pasos.base import Paso, ResultadoPaso
@@ -21,7 +22,6 @@ from asistente.sonda import SondaFallida, sondear
 from asistente.trabajos import Cancelado, ErrorParaUsuario
 
 VERSION = 1   # sube si cambia la receta: lo convertido antes se rehace
-CARPETA = "Convertidos"
 
 
 def fps_destino(fichas_de_la_camara: list) -> Fraction:
@@ -105,7 +105,8 @@ def borrar(ruta: Path) -> None:
 
 def _destino(entorno, ficha) -> Path:
     """Misma carpeta y nombre que en el proyecto. Si ya hay un archivo que no es nuestro, no se pisa."""
-    destino = entorno.proyecto.joinpath(CARPETA, *entorno.carpetas.get(ficha.ruta, ()), ficha.ruta.name)
+    carpeta = carpeta_del_proyecto(entorno.proyecto, "convertidos", entorno.con)
+    destino = carpeta.joinpath(*entorno.carpetas.get(ficha.ruta, ()), ficha.ruta.name)
     if destino.exists():
         fila = fila_de(entorno.con, entorno.proyecto, ficha.ruta, "cfr")
         if fila is None or entorno.proyecto / fila["salida"] != destino:
@@ -128,7 +129,7 @@ def sin_espacio(detalle: str) -> bool:
 
 def ejecutar(ctx, entorno, ajustes: dict) -> ResultadoPaso:
     resultado = ResultadoPaso()
-    limpiar_partes(entorno.proyecto / CARPETA)
+    limpiar_partes(carpeta_del_proyecto(entorno.proyecto, "convertidos", entorno.con))
     videos = [f for f in entorno.fichas if f.tipo == "video" and f.fps]
     por_camara: dict[str, list] = {}
     for f in videos:

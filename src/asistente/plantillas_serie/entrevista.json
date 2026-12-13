@@ -16,5 +16,26 @@
     "06_DOCUMENTOS/PREGUNTAS",
     "07_PROYECTOS",
     "08_EXPORTS"
-  ]
+  ],
+  "traducciones": {
+    "en": {
+      "nombre": "Interview",
+      "descripcion": "Interview cameras, production sound and B-roll.",
+      "destinos": {
+        "video": "01_VIDEO/{dia}/{camara}",
+        "audio": "02_SOUND/{dia}/{camara}",
+        "foto": "04_PHOTOS/{dia}",
+        "documento": "06_DOCUMENTS",
+        "revisar": "99_OTHER/{tarjeta}"
+      },
+      "carpetas": [
+        "01_VIDEO/B-ROLL",
+        "03_MUSIC",
+        "05_GRAPHICS",
+        "06_DOCUMENTS/QUESTIONS",
+        "07_PROJECTS",
+        "08_EXPORTS"
+      ]
+    }
+  }
 }

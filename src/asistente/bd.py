@@ -52,6 +52,17 @@ def ruta_bd(proyecto: Path) -> Path:
     return Path(proyecto) / "_asistente" / "proyecto.db"
 
 
+def abrir_bd_lectura(proyecto: Path) -> sqlite3.Connection:
+    ruta = ruta_bd(proyecto).resolve()
+    # Una base cerrada ya contiene los cambios confirmados. Evita que SQLite cree
+    # archivos auxiliares de WAL solo por consultar los datos del proyecto.
+    auxiliares = [ruta.with_name(ruta.name + sufijo) for sufijo in ("-wal", "-shm")]
+    modo = "?mode=ro" if all(archivo.is_file() for archivo in auxiliares) else "?mode=ro&immutable=1"
+    con = sqlite3.connect(ruta.as_uri() + modo, uri=True, timeout=10)
+    con.row_factory = sqlite3.Row
+    return con
+
+
 def abrir_bd(proyecto: Path) -> BD:
     con = sqlite3.connect(ruta_bd(proyecto), factory=BD, check_same_thread=False, timeout=10)
     con.row_factory = sqlite3.Row

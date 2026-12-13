@@ -10,6 +10,7 @@ from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.tiempo import fps_desde_texto, segundos_a_fotogramas
 
 FPS_ESTANDAR = [Fraction(24000, 1001), Fraction(24), Fraction(25), Fraction(30000, 1001),
@@ -208,7 +209,7 @@ def ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha:
               and not (s.get("disposition") or {}).get("attached_pic")]
     audios = [s for s in streams if s.get("codec_type") == "audio"]
     if not videos and not audios:
-        raise FichaNoValida("El archivo no tiene imagen ni sonido que pueda usar.")
+        raise FichaNoValida(t("fichas.sin-pistas"))
 
     duracion = (_fraccion((videos or audios)[0].get("duration"))
                 or _fraccion(formato.get("duration")) or Fraction(0))
@@ -239,7 +240,7 @@ def ficha_desde_ffprobe(datos: dict, ruta: Path, mtime: float) -> Ficha:
 
     fps, vfr = _fps_y_vfr(v)
     if fps is None:
-        raise FichaNoValida("No sé a cuántos fotogramas por segundo va este vídeo.")
+        raise FichaNoValida(t("fichas.fps-desconocido"))
     fotogramas = segundos_a_fotogramas(duracion, fps) if fps else 0
     if fps and not vfr and str(v.get("nb_frames") or "").isdigit() and int(v["nb_frames"]) > 0:
         fotogramas = int(v["nb_frames"])

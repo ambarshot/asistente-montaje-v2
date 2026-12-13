@@ -12,6 +12,7 @@ from fractions import Fraction
 
 import numpy as np
 
+from asistente.idiomas import t
 from asistente.montaje import Marcador
 
 HZ_ATAQUES = 100
@@ -169,7 +170,7 @@ def marcadores(beats: list[tuple[float, bool]], fps: Fraction) -> list[Marcador]
     for fotograma in sorted(por_fotograma):
         if por_fotograma[fotograma]:
             compas += 1
-            salida.append(Marcador(f"Compás {compas}", entrada=fotograma, color="azul"))
+            salida.append(Marcador(t("ritmo.compas", compas=compas), entrada=fotograma, color="azul"))
         else:
             salida.append(Marcador("Beat", entrada=fotograma))
     return salida

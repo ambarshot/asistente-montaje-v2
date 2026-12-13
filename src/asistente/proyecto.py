@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from asistente import bd
+from asistente.idiomas import idioma_actual, idiomas_disponibles, t, t_en
 from asistente.nombres import nombre_seguro
 from asistente.plantillas import Plantilla, plantilla_desde_dict
 from asistente.rutas import carpeta_datos
@@ -16,7 +17,7 @@ from asistente.trabajos import ErrorParaUsuario
 registro = logging.getLogger(__name__)
 
 TIPOS_TRABAJO = ("reel", "videoclip", "evento", "entrevista", "cortometraje")
-CARPETAS_FIJAS = ("XML", "Informes", "_asistente")
+CARPETAS_FIJAS = ("XML", "_asistente")
 MAX_RECIENTES = 10
 PENDIENTES = ("en_marcha", "cancelada", "interrumpida")
 
@@ -32,25 +33,25 @@ def _ocultar(ruta: Path) -> None:
 
 def crear_proyecto(padre: Path, nombre: str, tipo: str, plantilla: Plantilla) -> Path:
     if tipo not in TIPOS_TRABAJO:
-        raise ErrorParaUsuario("Elige un tipo de trabajo de la lista.", f"Tipo: {tipo}")
+        raise ErrorParaUsuario(t("proyecto.tipo-no-valido"), t("servidor.tipo", tipo=tipo))
     nombre = nombre_seguro(nombre)
     ruta = Path(padre) / nombre
     if es_proyecto(ruta):
         return ruta
     if ruta.exists():
         raise ErrorParaUsuario(
-            "Ya existe una carpeta con ese nombre y no es un proyecto del asistente. "
-            "Elige otro nombre u otro sitio.", str(ruta))
+            t("proyecto.carpeta-existe"), str(ruta))
+    idioma = idioma_actual()
     try:
-        for carpeta in (*CARPETAS_FIJAS, *plantilla.carpetas_a_crear()):
+        for carpeta in (*CARPETAS_FIJAS, t_en(idioma, "carpetas.informes"), *plantilla.carpetas_a_crear()):
             (ruta / carpeta).mkdir(parents=True, exist_ok=True)
     except OSError as error:
-        raise ErrorParaUsuario("No he podido crear la carpeta del proyecto. "
-                               "Comprueba que el disco está conectado y tienes permiso.", str(error)) from error
+        raise ErrorParaUsuario(t("proyecto.no-creado"), str(error)) from error
     _ocultar(ruta / "_asistente")
     con = bd.abrir_bd(ruta)
     try:
         for clave, valor in (("nombre", nombre), ("tipo_trabajo", tipo),
+                             ("idioma_carpetas", idioma),
                              ("creado", datetime.now().isoformat(timespec="seconds")),
                              ("plantilla", json.dumps(plantilla.a_dict(), ensure_ascii=False))):
             bd.poner_dato(con, clave, valor)
@@ -61,22 +62,43 @@ def crear_proyecto(padre: Path, nombre: str, tipo: str, plantilla: Plantilla) ->
 
 def plantilla_del_proyecto(con) -> Plantilla:
     """La copia guardada al crear el proyecto: editar la plantilla después no cambia nada aquí."""
-    return plantilla_desde_dict(json.loads(bd.leer_dato(con, "plantilla")), de_serie=False)
+    return plantilla_desde_dict(json.loads(bd.leer_dato(con, "plantilla")), de_serie=False,
+                                idioma=idioma_carpetas(con))
+
+
+def idioma_carpetas(con) -> str:
+    """Los proyectos anteriores a la elección de idioma usan sus nombres originales en español."""
+    guardado = bd.leer_dato(con, "idioma_carpetas")
+    return guardado if guardado in idiomas_disponibles() else "es"
+
+
+def idioma_del_proyecto(ruta: Path) -> str:
+    if not es_proyecto(ruta):
+        return idioma_actual()
+    con = bd.abrir_bd_lectura(ruta)
+    try:
+        return idioma_carpetas(con)
+    finally:
+        con.close()
+
+
+def carpeta_del_proyecto(ruta: Path, clase: str, con=None) -> Path:
+    idioma = idioma_carpetas(con) if con is not None else idioma_del_proyecto(ruta)
+    return Path(ruta) / t_en(idioma, f"carpetas.{clase}")
 
 
 def abrir_proyecto(ruta: Path) -> dict:
     ruta = Path(ruta)
     if not es_proyecto(ruta):
-        raise ErrorParaUsuario("Esta carpeta no es un proyecto del asistente. "
-                               "Elige la carpeta del proyecto (la que tiene dentro XML e Informes).", str(ruta))
-    con = bd.abrir_bd(ruta)
+        raise ErrorParaUsuario(t("proyecto.no-es-proyecto"), str(ruta))
+    con = bd.abrir_bd_lectura(ruta)
     try:
         importaciones = [dict(f) for f in con.execute(
             "SELECT id, creada, modo, estado FROM importaciones ORDER BY id")]
         pendiente = next((i["id"] for i in reversed(importaciones) if i["estado"] in PENDIENTES), None)
         return {"ruta": str(ruta), "nombre": bd.leer_dato(con, "nombre"),
                 "tipo": bd.leer_dato(con, "tipo_trabajo"), "plantilla": plantilla_del_proyecto(con).nombre,
-                "importaciones": importaciones, "pendiente": pendiente}
+                "importaciones": importaciones, "pendiente": pendiente, "idioma_carpetas": idioma_carpetas(con)}
     finally:
         con.close()
 

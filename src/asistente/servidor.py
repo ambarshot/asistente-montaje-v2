@@ -29,9 +29,9 @@ from asistente.pasos import PASOS
 from asistente.pasos import transcribir as voz_proyecto
 from asistente.transcripcion import buscar as buscar_en_transcripciones, leer_glosario
 from asistente.derivados import clave as clave_de_ruta
-from asistente.notas import NOTAS_VALIDAS, clips_con_parte, poner_nota
-from asistente.parte import TablaIlegible, guardar_texto_pegado
-from asistente.plantilla_parte import PROMPT, plantilla_csv, plantilla_xlsx
+from asistente.notas import clips_con_parte, poner_nota
+from asistente.parte import TablaIlegible, guardar_texto_pegado, normalizar_valoracion
+from asistente.plantilla_parte import plantilla_csv, plantilla_xlsx, prompt
 from asistente.visionado import exportar_hoja, filas_visionado, importar_hoja, revisar_parte, sincronizados, usar_parte
 from asistente.perfiles import pasos_del_proyecto
 from asistente.preparar import codificador_previsto, preparar
@@ -367,20 +367,20 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         return ruta
 
     def _documentos(proyecto: Path) -> Path:
-        carpeta = proyecto / "Documentos"
+        carpeta = proyectos.carpeta_del_proyecto(proyecto, "documentos")
         carpeta.mkdir(parents=True, exist_ok=True)
         return carpeta
 
     @app.get("/api/partes/prompt", dependencies=[Depends(exigir_clave)])
     def prompt_parte():
-        return {"texto": PROMPT}
+        return {"texto": prompt()}
 
     @app.post("/api/partes/plantilla", dependencies=[Depends(exigir_clave)])
     def plantilla_parte(peticion: PeticionFormato = PeticionFormato()):
         proyecto = proyecto_abierto()
         if peticion.formato not in ("xlsx", "csv"):
             raise ErrorParaUsuario(t("servidor.formato"), peticion.formato)
-        ruta = _documentos(proyecto) / f"Plantilla del parte de script.{peticion.formato}"
+        ruta = _documentos(proyecto) / t("plantilla_parte.archivo", formato=peticion.formato)
         ya_estaba = ruta.exists()          # quizá ya la has rellenado: nunca se pisa
         if not ya_estaba:
             try:
@@ -442,7 +442,8 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     @app.post("/api/visionado/nota", dependencies=[Depends(exigir_clave)])
     def cambiar_nota(peticion: PeticionNota = PeticionNota()):
         proyecto = proyecto_abierto()
-        if peticion.nota not in NOTAS_VALIDAS:
+        nota = normalizar_valoracion(peticion.nota)
+        if peticion.nota and not nota:
             raise ErrorParaUsuario(t("servidor.nota-no-valida"), peticion.nota)
         con = bd.abrir_bd(proyecto)
         try:
@@ -450,7 +451,7 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
             ficha = next((f for f in fichas if f.tipo == "video" and clave_de_ruta(f.ruta, proyecto) == peticion.clip), None)
             if ficha is None:
                 raise ErrorParaUsuario(t("servidor.clip-no-encontrado"), peticion.clip)
-            poner_nota(con, proyecto, ficha.ruta, peticion.nota, peticion.comentario)
+            poner_nota(con, proyecto, ficha.ruta, nota, peticion.comentario)
             return next(f for f in filas_visionado(con, proyecto, fichas) if f["clip"] == peticion.clip)
         finally:
             con.close()
@@ -499,7 +500,8 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
     @app.get("/api/tipos", dependencies=[Depends(exigir_clave)])
     def tipos():
         orden = ("cortometraje", "reel", "videoclip", "evento", "entrevista")
-        return [{"id": t, "nombre": t.capitalize(), "plantilla": plantillas.PLANTILLA_POR_TIPO[t]} for t in orden]
+        return [{"id": tipo, "nombre": t(f"web.html.{tipo}"), "plantilla": plantillas.PLANTILLA_POR_TIPO[tipo]}
+                for tipo in orden]
 
     @app.get("/api/plantillas", dependencies=[Depends(exigir_clave)])
     def lista_plantillas():
@@ -530,7 +532,8 @@ def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
         elif peticion.que == "xml":
             destino = carpeta_xml(proyecto)
         else:
-            informes = sorted((proyecto / "Informes").glob("*.html"), key=lambda r: r.stat().st_mtime)
+            carpeta = proyectos.carpeta_del_proyecto(proyecto, "informes")
+            informes = sorted(carpeta.glob("*.html"), key=lambda r: r.stat().st_mtime)
             if not informes:
                 return JSONResponse(status_code=404, content={"mensaje": t("servidor.informe-no-guardado"),
                                                               "detalle": ""})

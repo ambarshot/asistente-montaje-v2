@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
+from asistente.idiomas import t as traducir
 from asistente.montaje import NOMBRE_ASSEMBLY, Clip, Formato, Item, Marcador, Pista, Secuencia
 from asistente.sonido_debajo import SonidoDebajo, pistas_de_sonido
 from asistente.tiempo import fotogramas_completos
@@ -25,7 +26,7 @@ class InfoToma:
     audio_malo: bool = False      # el parte dice audio malo: aviso aunque la toma sea buena
 
 
-AVISO_AUDIO_MALO = "Audio malo: busca sonido de otra toma o un wild"
+AVISO_AUDIO_MALO = "assembly.audio-malo"
 
 
 def _natural(texto: str):
@@ -53,29 +54,26 @@ def secuencia_assembly(clips: dict[Path, Clip], tomas: dict[Path, InfoToma], for
         lista.sort(key=lambda x: _natural(x[1].toma))
         buenas = [x for x in lista if x[1].nota == "buena"]
         if buenas:
-            elegidas += [(r, t, Marcador(AVISO_AUDIO_MALO, "El parte dice que el audio es malo.", color="rojo")
-                          if t.audio_malo else None) for r, t in buenas]
+            elegidas += [(r, toma, Marcador(traducir(AVISO_AUDIO_MALO), traducir("assembly.parte-audio-malo"), color="rojo")
+                           if toma.audio_malo else None) for r, toma in buenas]
             continue
         solo_imagen = [x for x in lista if x[1].solo_imagen]
         usables = [x for x in lista if x[1].nota != "mala"]
         if solo_imagen:
-            elegidas.append((*solo_imagen[-1], Marcador(AVISO_AUDIO_MALO, "El parte dice que la imagen es buena "
-                                                        "y el audio malo.", color="rojo")))
+            elegidas.append((*solo_imagen[-1], Marcador(traducir(AVISO_AUDIO_MALO), traducir("assembly.solo-imagen"), color="rojo")))
         elif usables:
-            elegidas.append((*usables[-1], Marcador("Sin toma buena en el parte", "Es la última toma que no está "
-                                                    "marcada como mala.", color="rojo")))
+            elegidas.append((*usables[-1], Marcador(traducir("assembly.sin-buenas"), traducir("assembly.ultima-util"), color="rojo")))
         else:
-            avisos.append(f"Escena {escena}, plano {plano}: todas las tomas son malas según el parte; no está en el "
-                          "03_Assembly.")
+            avisos.append(traducir("assembly.tomas-malas", escena=escena, plano=plano))
     if not elegidas:
         return None, avisos
     debajo = SonidoDebajo(sincronia, clips, fps)
-    imagen, sonidos = Pista("Cámara", []), []
+    imagen, sonidos = Pista(traducir("selects.camara"), []), []
     inicio = 0
     for ruta, t, aviso in elegidas:
         clip = clips[ruta]
         largo = _largo(clip.ficha, fps)
-        marcadores = [Marcador(f"Esc {t.escena} · Pl {t.plano} · T {t.toma}")]
+        marcadores = [Marcador(traducir("assembly.escena-plano-toma", escena=t.escena, plano=t.plano, toma=t.toma))]
         if aviso is not None:
             marcadores.append(aviso)
         camara = Item(clip, inicio, 0, largo, marcadores)

@@ -14,5 +14,24 @@
     "03_GRAFICOS",
     "05_PROYECTO",
     "06_EXPORTS"
-  ]
+  ],
+  "traducciones": {
+    "en": {
+      "nombre": "Reel / social and small projects",
+      "descripcion": "A short folder list for video, audio, graphics, documents, project files and exports.",
+      "destinos": {
+        "video": "01_VIDEO/{dia}/{camara}",
+        "audio": "02_AUDIO/{dia}/{camara}",
+        "foto": "03_GRAPHICS/PHOTOS",
+        "documento": "04_DOCUMENTS",
+        "revisar": "04_DOCUMENTS/OTHER/{tarjeta}"
+      },
+      "carpetas": [
+        "02_AUDIO/MUSIC",
+        "03_GRAPHICS",
+        "05_PROJECT",
+        "06_EXPORTS"
+      ]
+    }
+  }
 }

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.parte import Aviso, Fila
 from asistente.tiempo import tc_a_fotogramas
 
@@ -41,6 +42,12 @@ def _letras(nombre: str) -> str:
 
 
 def _fecha(texto: str):
+    iso = re.search(r"\b\d{4}-\d{2}-\d{2}\b", texto or "")
+    if iso:
+        try:
+            return date.fromisoformat(iso[0])
+        except ValueError:
+            return None
     m = re.search(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})", texto or "")
     if not m:
         return None
@@ -57,7 +64,7 @@ def _de_su_camara(f: Fila, candidatos: list) -> list:
         return candidatos
     cam = f.camara.strip().lower()
     return [v for v in candidatos
-            if (v.camara or "").strip().lower() in (cam, f"cam {cam}", f"camara {cam}", f"cámara {cam}")
+            if (v.camara or "").strip().lower() in (cam, f"cam {cam}", f"camara {cam}", f"cámara {cam}", f"camera {cam}")
             or cam in [p.lower() for p in v.ruta.parts] or f"cam{cam}" in [p.lower() for p in v.ruta.parts]]
 
 
@@ -71,8 +78,7 @@ def _buscar_video(f: Fila, videos: list) -> tuple[object | None, str]:
             exacto = _de_su_camara(f, [v for v in videos if numeros and _numeros(v.ruta.stem)[-1:] == numeros[-1:]
                                        and _letras(v.ruta.name) == _letras(f.clip)])
         if len(exacto) > 1:
-            return None, (f"Hay {len(exacto)} clips «{exacto[0].ruta.name}» (de distintas cámaras o carpetas) y la "
-                          "fila no dice de qué cámara es: pon la cámara en la columna «camara».")
+            return None, (t("cruce_parte.clip-ambiguo", valor=len(exacto), name=exacto[0].ruta.name))
         return (exacto[0] if exacto else None), ""
     if f.tc:
         dia = _fecha(f.fecha)
@@ -125,34 +131,28 @@ def cruzar(filas: list[Fila], fichas: list, sincronizados: dict | None = None) -
             sonido, candidatos = _buscar_sonido(f.sonido, sonidos, sincronizados.get(video.ruta, set()))
             if sonido is None and len(candidatos) > 1:
                 nombres = ", ".join(s.ruta.name for s in candidatos)
-                c.avisos.append(Aviso(f.numero, f"El sonido «{f.sonido}» de {video.ruta.stem} puede ser varios "
-                                                f"archivos ({nombres}): no sé cuál."))
+                c.avisos.append(Aviso(f.numero, t("cruce_parte.sonido-ambiguo", sonido=f.sonido, stem=video.ruta.stem, nombres=nombres)))
             elif sonido is None:
-                c.avisos.append(Aviso(f.numero, f"El parte dice que {video.ruta.stem} tiene el sonido "
-                                                f"«{f.sonido}» y no está en el material."))
+                c.avisos.append(Aviso(f.numero, t("cruce_parte.sonido-ausente", stem=video.ruta.stem, sonido=f.sonido)))
         anterior = next((e for e in c.emparejadas if e.video.ruta == video.ruta), None)
         if anterior is not None:
-            distinta = " y no dicen lo mismo" if anterior.fila.valoracion != f.valoracion else ""
-            c.avisos.append(Aviso(f.numero, f"Las filas {anterior.fila.numero} y {f.numero} son del mismo clip "
-                                            f"{video.ruta.stem}{distinta}: me quedo con la {f.numero}. Revisa el "
-                                            "nombre del clip en las dos."))
+            distinta = t("cruce_parte.filas-distintas") if anterior.fila.valoracion != f.valoracion else ""
+            c.avisos.append(Aviso(f.numero, t("cruce_parte.mismo-clip", numero=anterior.fila.numero, numero2=f.numero, stem=video.ruta.stem, distinta=distinta)))
             c.emparejadas.remove(anterior)
         c.emparejadas.append(Emparejada(f, video, sonido))
     if filas and not c.emparejadas:
-        c.avisos.insert(0, Aviso(0, "Ninguna fila del parte corresponde a clips de este proyecto. Mira que la "
-                                    "columna «clip» tenga los nombres de los archivos de vídeo.", True))
+        c.avisos.insert(0, Aviso(0, t("cruce_parte.sin-coincidencias"), True))
     elif c.ignoradas:
-        c.avisos.append(Aviso(0, f"{c.ignoradas} filas son de clips que no están en este proyecto: no pasa nada si "
-                                 "el parte tiene más jornadas."))
+        c.avisos.append(Aviso(0, t("cruce_parte.otras-jornadas", ignoradas=c.ignoradas)))
     vistos = {e.video.ruta for e in c.emparejadas}
     sin_parte = [v for v in videos if v.ruta not in vistos] if c.emparejadas else []
     repetidos = {v.ruta.name for v in sin_parte if sum(o.ruta.name == v.ruta.name for o in sin_parte) > 1}
     # Si dos clips sin parte se llaman igual (dos tarjetas), se dice la cámara para distinguirlos.
-    fuera = [f"{v.ruta.name} (cámara {v.camara})" if v.ruta.name in repetidos else v.ruta.name for v in sin_parte]
+    fuera = [t("cruce_parte.nombre-camara", name=v.ruta.name, camara=v.camara) if v.ruta.name in repetidos else v.ruta.name for v in sin_parte]
     if 0 < len(fuera) <= 5:
-        c.avisos += [Aviso(0, f"{nombre} no aparece en el parte.") for nombre in fuera]
+        c.avisos += [Aviso(0, t("cruce_parte.clip-ausente", nombre=nombre)) for nombre in fuera]
     elif fuera:
-        c.avisos.append(Aviso(0, f"{len(fuera)} clips no aparecen en el parte (por ejemplo {', '.join(fuera[:3])})."))
+        c.avisos.append(Aviso(0, t("cruce_parte.clips-ausentes", valor=len(fuera), valor2=', '.join(fuera[:3]))))
     return c
 
 

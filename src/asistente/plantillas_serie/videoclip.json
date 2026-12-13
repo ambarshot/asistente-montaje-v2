@@ -14,5 +14,24 @@
     "05_GRAFICOS",
     "07_PROYECTOS",
     "08_EXPORTS"
-  ]
+  ],
+  "traducciones": {
+    "en": {
+      "nombre": "Music video",
+      "descripcion": "Playback takes, the song and camera reference audio.",
+      "destinos": {
+        "video": "01_VIDEO/{dia}/{camara}",
+        "audio": "03_REFERENCE_AUDIO/{dia}/{camara}",
+        "foto": "04_PHOTOS/{dia}",
+        "documento": "06_DOCUMENTS",
+        "revisar": "99_OTHER/{tarjeta}"
+      },
+      "carpetas": [
+        "02_SONG",
+        "05_GRAPHICS",
+        "07_PROJECTS",
+        "08_EXPORTS"
+      ]
+    }
+  }
 }

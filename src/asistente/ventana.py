@@ -14,6 +14,7 @@ import webview
 from webview.dom import DOMEventHandler
 
 from asistente import NOMBRE_APP, __version__
+from asistente.idiomas import t
 from asistente.registro import configurar_registro
 from asistente.rutas import ID_BARRA_DE_TAREAS, carpeta_datos, icono_app
 from asistente.servidor import config_servidor, crear_app, puerto_libre
@@ -34,12 +35,13 @@ class ApiVentana:
         return elegida[0] if elegida else None
 
     def elegir_tabla(self):
-        tipos = ("Tabla (*.xlsx;*.csv)", "Todos los archivos (*.*)")
+        tipos = (f'{t("ventana.filtro-tabla")} (*.xlsx;*.csv)', f'{t("ventana.filtro-todo")} (*.*)')
         elegida = self._ventana.create_file_dialog(webview.FileDialog.OPEN, file_types=tipos)
         return elegida[0] if elegida else None
 
     def elegir_cancion(self):
-        tipos = ("Sonido (*.wav;*.mp3;*.aif;*.aiff;*.flac;*.m4a)", "Todos los archivos (*.*)")
+        tipos = (f'{t("ventana.filtro-audio")} (*.wav;*.mp3;*.aif;*.aiff;*.flac;*.m4a)',
+                 f'{t("ventana.filtro-todo")} (*.*)')
         elegida = self._ventana.create_file_dialog(webview.FileDialog.OPEN, file_types=tipos)
         return elegida[0] if elegida else None
 
@@ -62,6 +64,7 @@ def _al_cerrar(gestor) -> None:
 
 
 def _preparar_soltar(ventana) -> None:
+    ventana.set_title(t("web.html.asistente-de-montaje"))
     registro.info("Ventana cargada: %s", ventana.evaluate_js("document.title"))
     documento = ventana.dom.document
     documento.events.dragover += DOMEventHandler(lambda e: None, True, False)
@@ -120,7 +123,7 @@ def main() -> None:
 
     api = ApiVentana()
     ventana = webview.create_window(
-        NOMBRE_APP, f"http://127.0.0.1:{puerto}/", js_api=api,
+        t("web.html.asistente-de-montaje"), f"http://127.0.0.1:{puerto}/", js_api=api,
         width=1200, height=800, min_size=(900, 600), background_color=FONDO,
     )
     api._ventana = ventana

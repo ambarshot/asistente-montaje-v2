@@ -17,5 +17,27 @@
     "05_DOCUMENTOS/PARTES",
     "06_PROYECTOS",
     "07_EXPORTS"
-  ]
+  ],
+  "traducciones": {
+    "en": {
+      "nombre": "Narrative (short / feature)",
+      "descripcion": "A film folder structure with footage by day and camera, production sound, script and reports.",
+      "destinos": {
+        "video": "01_FOOTAGE/{dia}/{camara}",
+        "audio": "02_SOUND/PRODUCTION/{dia}/{camara}",
+        "foto": "03_PHOTOS/{dia}",
+        "documento": "05_DOCUMENTS",
+        "revisar": "99_OTHER/{tarjeta}"
+      },
+      "carpetas": [
+        "02_SOUND/MUSIC",
+        "02_SOUND/SFX",
+        "04_GRAPHICS",
+        "05_DOCUMENTS/SCRIPT",
+        "05_DOCUMENTS/REPORTS",
+        "06_PROJECTS",
+        "07_EXPORTS"
+      ]
+    }
+  }
 }

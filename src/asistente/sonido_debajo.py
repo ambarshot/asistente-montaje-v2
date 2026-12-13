@@ -9,6 +9,7 @@ de cada toma.
 from fractions import Fraction
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.montaje import Clip, Item, Pista
 from asistente.tiempo import fotogramas_completos, segundos_a_fotogramas
 
@@ -64,7 +65,7 @@ def pistas_de_sonido(items: list[Item]) -> list[Pista]:
         por_equipo.setdefault(item.clip.ficha.camara, []).append(item)
     pistas = []
     for equipo, lista in sorted(por_equipo.items()):
-        nombre = "Sonido" if len(por_equipo) == 1 else f"Sonido — {equipo}"
+        nombre = t("sonido_debajo.pista") if len(por_equipo) == 1 else t("sonido_debajo.pista-equipo", equipo=equipo)
         pistas += _repartir(lista, nombre, True, 0)
     return pistas
 

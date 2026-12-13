@@ -9,17 +9,16 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
-from asistente.idiomas import t
+from asistente.idiomas import t, t_en
 from asistente import bd
 from asistente.copia import DiscoLleno, FalloCopia, copiar_verificado
 from asistente.derivados import clave
 from asistente.fichas import FichaNoValida, ficha_a_dict, ficha_desde_ffprobe
-from asistente.proyecto import plantilla_del_proyecto
+from asistente.proyecto import idioma_carpetas, plantilla_del_proyecto
 from asistente.sonda import SondaFallida, sondear
 from asistente.trabajos import Cancelado, ErrorParaUsuario
 
 TIPOS_CON_CANCION = ("videoclip", "reel")
-CARPETA_SI_NO_HAY = "Música"
 DURACION_MINIMA = 30        # s: un audio suelto más corto no se propone como canción
 _PALABRAS = ("cancion", "musica", "music", "song")
 _NINGUNA = ""               # guardado en `datos.cancion`: el montador dijo «sin canción»
@@ -66,7 +65,7 @@ def carpeta_de_musica(con) -> PurePosixPath:
     for carpeta in plantilla_del_proyecto(con).carpetas:
         if es_de_musica(carpeta):
             return PurePosixPath(carpeta)
-    return PurePosixPath(CARPETA_SI_NO_HAY)
+    return PurePosixPath(t_en(idioma_carpetas(con), "carpetas.musica"))
 
 
 def anadir(ctx, con, proyecto: Path, origen: Path, ffprobe: Path) -> Path:

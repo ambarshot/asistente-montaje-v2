@@ -4,6 +4,7 @@ a mano en Visionado (manda y nunca lo pisa el parte)."""
 from dataclasses import dataclass
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.derivados import clave
 from asistente.montaje import Marcador
 
@@ -45,18 +46,23 @@ def marcar_nota(clip, info: InfoClip) -> None:
     """Marcador en el clip con la nota (verde buena, rojo mala, azul dudosa), de quién es y el porqué."""
     if not info.nota:
         return
-    de = "tuya" if info.nota_manual else "parte"
+    de = t("notas.tuya" if info.nota_manual else "notas.parte")
     if info.solo_imagen:
-        clip.marcadores.append(Marcador("Imagen buena, audio malo (parte)", " · ".join(
-            x for x in (f"Esc {info.escena} · Pl {info.plano} · T {info.toma}" if info.plano else "",
-                        "Busca sonido de otra toma o un wild", info.notas_parte, info.comentario) if x),
+        clip.marcadores.append(Marcador(t("notas.imagen-buena-audio-malo"), " · ".join(
+            x for x in (t("assembly.escena-plano-toma", escena=info.escena, plano=info.plano, toma=info.toma) if info.plano else "",
+                        t("notas.busca-audio"), info.notas_parte, info.comentario) if x),
             0, -1, "azul"))
         return
-    detalle = [f"Esc {info.escena} · Pl {info.plano} · T {info.toma}" if info.plano else "",
-               f"Imagen {info.imagen}" if info.imagen else "", f"Audio {info.audio}" if info.audio else "",
+    detalle = [t("assembly.escena-plano-toma", escena=info.escena, plano=info.plano, toma=info.toma) if info.plano else "",
+               t("notas.imagen", imagen=texto_nota(info.imagen)) if info.imagen else "",
+               t("notas.audio", audio=texto_nota(info.audio)) if info.audio else "",
                info.notas_parte, info.comentario]
-    clip.marcadores.append(Marcador(f"{info.nota.capitalize()} ({de})", " · ".join(x for x in detalle if x), 0, -1,
+    clip.marcadores.append(Marcador(f"{texto_nota(info.nota).capitalize()} ({de})", " · ".join(x for x in detalle if x), 0, -1,
                                     {"buena": None, "mala": "rojo", "dudosa": "azul"}[info.nota]))
+
+
+def texto_nota(nota: str) -> str:
+    return t(f"web.partes.{nota}").lower() if nota in NOTAS_VALIDAS and nota else nota
 
 
 def _ruta(texto: str, proyecto: Path) -> Path:
@@ -95,7 +101,7 @@ def guardar_parte(con, proyecto: Path, cruce, sustituir: bool = False) -> int:
 def poner_nota(con, proyecto: Path, ruta: Path, nota: str, comentario: str) -> None:
     """Tu nota (buena, mala, dudosa o vacía para volver a la del parte) y tu comentario."""
     if nota not in NOTAS_VALIDAS:
-        raise ValueError(f"Nota no válida: {nota}")
+        raise ValueError(t("notas.no-valida", nota=nota))
     comentario = (comentario or "").strip()[:2000]
     with con:
         con.execute("INSERT INTO notas(clip, nota_manual, comentario) VALUES (?, ?, ?) ON CONFLICT(clip) DO UPDATE "

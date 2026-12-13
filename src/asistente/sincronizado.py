@@ -10,6 +10,7 @@ Aquí no se escucha nada ni se escribe XML.
 from fractions import Fraction
 from pathlib import Path
 
+from asistente.idiomas import t
 from asistente.fichas import Ficha
 from asistente.montaje import (NOMBRE_FUERA, NOMBRE_MULTICAMARA, NOMBRE_SINCRONIZADO, PREFIJO_VIDEOCLIP, Clip,
                                Formato, Item, Marcador, Pista, Secuencia, _clave_rodaje, _formato_mayoritario,
@@ -93,12 +94,12 @@ def _videoclip(clips: dict[Path, Clip], r: Resultado, formato: Formato, beats, c
     cancion = _item(clips[tema.ficha.ruta], 0, fps)
     if cancion is None:
         return None
-    pistas = [Pista("Canción", [cancion])]
+    pistas = [Pista(t("sincronizado.cancion"), [cancion])]
     tomas.sort(key=lambda c: (c.ficha.camara, _clave_rodaje(c.ficha)))
     items = [i for c in tomas if c.ficha.ruta in clips
              and (i := _item(clips[c.ficha.ruta], _fotogramas(c.inicio, fps), fps)) is not None]
     if compactar:
-        pistas += [Pista(f"Tomas {n}", p.items, False) for n, p in enumerate(_repartir(items, "Tomas", False, 0), 1)]
+        pistas += [Pista(t("sincronizado.tomas-n", n=n), p.items, False) for n, p in enumerate(_repartir(items, t("sincronizado.tomas"), False, 0), 1)]
     else:
         pistas += [Pista(i.clip.nombre, [i], False) for i in items]
     if len(pistas) == 1:
@@ -138,7 +139,7 @@ def _directo(clips: dict[Path, Clip], r: Resultado, formato: Formato) -> Secuenc
             # la hora del vídeo: la de una grabadora puede ser falsa (sin la fecha puesta)
             del_grupo = [c.ficha for c in r.colocadas if c.grupo == grupo]
             primera = min(f.fecha for f in ([f for f in del_grupo if f.tipo == "video"] or del_grupo))
-            marcadores.append(Marcador(f"Grupo {grupo + 1} — {primera:%H:%M}", entrada=inicios[grupo], color="azul"))
+            marcadores.append(Marcador(t("sincronizado.grupo", valor=grupo + 1, primera=primera), entrada=inicios[grupo], color="azul"))
     id_ = ID_MULTICAMARA if _es_multicamara(r) else ID_SINCRONIZADO
     return Secuencia(id_, nombre_de_la_secuencia(r), fps, formato.ancho, formato.alto, marcadores=marcadores, pistas=pistas)
 
@@ -160,7 +161,7 @@ def secuencias_sincronizadas(clips: dict[Path, Clip], r: Resultado | None, forma
     secuencias = [principal]
     sueltos = [clips[x.ficha.ruta] for x in r.fuera
                if not x.sin_sonido and x.ficha.tipo == "video" and x.ficha.ruta in clips]
-    fuera = _secuencia_seguida(ID_FUERA, NOMBRE_FUERA, sueltos, formato)
+    fuera = _secuencia_seguida(ID_FUERA, t(NOMBRE_FUERA), sueltos, formato)
     if fuera is not None:
         secuencias.append(fuera)
     return secuencias
@@ -187,8 +188,8 @@ def nombre_de_la_secuencia(r: Resultado) -> str | None:
     if not _hay_pareja(r) or not any(c.ficha.tipo == "video" for c in r.colocadas):
         return None
     if r.modo == "cancion":
-        return f"{PREFIJO_VIDEOCLIP} — {r.colocadas[0].ficha.ruta.stem}"
-    return NOMBRE_MULTICAMARA if _es_multicamara(r) else NOMBRE_SINCRONIZADO
+        return f"{t(PREFIJO_VIDEOCLIP)} — {r.colocadas[0].ficha.ruta.stem}"
+    return t(NOMBRE_MULTICAMARA if _es_multicamara(r) else NOMBRE_SINCRONIZADO)
 
 
 def tc_en(fps: Fraction, r: Resultado, grupo: int, segundos: float) -> str:

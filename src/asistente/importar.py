@@ -11,7 +11,7 @@ import logging
 import time
 from pathlib import Path, PurePosixPath
 
-from asistente.idiomas import t
+from asistente.idiomas import t, t_en
 from asistente import bd
 from asistente.copia import DiscoLleno, FalloCopia, copiar_verificado, huella_archivo
 from asistente.crear_xml import xml_de_fichas
@@ -19,7 +19,7 @@ from asistente.derivados import limpiar_partes as _limpiar_partes
 from asistente.fechas import carpeta_del_dia
 from asistente.fichas import ficha_de_dict
 from asistente.informe import escribir_informe, tamano_legible
-from asistente.proyecto import plantilla_del_proyecto
+from asistente.proyecto import idioma_carpetas, plantilla_del_proyecto
 from asistente.salida import carpeta_xml
 from asistente.trabajos import Cancelado, ErrorParaUsuario
 
@@ -29,7 +29,7 @@ _FASES = {"lectura": "importar.motivo-lectura", "escritura": "importar.motivo-es
           "verificacion": "importar.motivo-verificacion"}
 
 
-ETIQUETA_RAPIDO = "rápido para empezar"   # el XML de la importación; el de Preparar será «preparado»
+ETIQUETA_RAPIDO = "crear_xml.rapido"
 
 
 def _cancelado(ctx) -> bool:
@@ -182,7 +182,8 @@ def _fichas_del_proyecto(con, proyecto: Path) -> tuple[list, dict]:
             ruta, carpeta = proyecto / fila["destino"], PurePosixPath(fila["destino"]).parent
         else:
             ruta = Path(fila["destino"])
-            carpeta = plantilla.carpeta_para(fila["clase"], carpeta_del_dia(ficha.fecha, bool(datos.get("fecha_dudosa"))),
+            carpeta = plantilla.carpeta_para(fila["clase"],
+                                             carpeta_del_dia(ficha.fecha, bool(datos.get("fecha_dudosa")), plantilla.idioma),
                                              ficha.camara or "", fila["tarjeta"] or "")
         fichas.append(dataclasses.replace(ficha, ruta=ruta))
         carpetas[ruta] = carpeta.parts
@@ -228,7 +229,8 @@ def _importar(ctx, con, proyecto: Path, importacion: int, crear_xml: bool) -> di
         if any(f.tipo == "video" for f in fichas):
             xml, fcpxml, stringouts = xml_de_fichas(
                 fichas, bd.leer_dato(con, "nombre") or proyecto.name, carpeta_xml(proyecto), carpetas,
-                plantilla_del_proyecto(con).bins_fijos(), etiqueta=ETIQUETA_RAPIDO)
+                plantilla_del_proyecto(con).bins_fijos(), etiqueta=t_en(idioma_carpetas(con), ETIQUETA_RAPIDO),
+                idioma_archivo=idioma_carpetas(con))
         else:
             incidencias.append(t("importar.sin-videos"))
             ctx.incidencia(incidencias[-1])

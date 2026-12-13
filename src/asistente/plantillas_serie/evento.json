@@ -14,5 +14,24 @@
     "05_GRAFICOS",
     "07_PROYECTOS",
     "08_EXPORTS"
-  ]
+  ],
+  "traducciones": {
+    "en": {
+      "nombre": "Event",
+      "descripcion": "Multiple cameras and recorders, organized by shoot day and device.",
+      "destinos": {
+        "video": "01_VIDEO/{dia}/{camara}",
+        "audio": "02_AUDIO/{dia}/{camara}",
+        "foto": "04_PHOTOS/{dia}/{camara}",
+        "documento": "06_DOCUMENTS",
+        "revisar": "99_OTHER/{tarjeta}"
+      },
+      "carpetas": [
+        "03_MUSIC",
+        "05_GRAPHICS",
+        "07_PROJECTS",
+        "08_EXPORTS"
+      ]
+    }
+  }
 }

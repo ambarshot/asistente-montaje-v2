@@ -3,6 +3,7 @@
 La app no usa ninguna IA: solo lee una tabla (CSV o Excel) con el formato de `COLUMNAS`. Acepta
 cabeceras parecidas, «;» o «,», BOM, y «lo mismo que arriba» si la IA no lo resolvió.
 """
+from asistente.idiomas import t
 
 import csv
 import io
@@ -27,16 +28,16 @@ _SINONIMOS = {
     "sonido": ["sonido", "audio file", "archivo de sonido", "wav", "son", "sound", "pista de sonido"],
     "tc": ["tc", "timecode", "tc entrada", "tc in", "codigo de tiempo"],
     "valoracion": ["valoracion", "nota", "buena mala", "estado", "ok", "resultado", "rating"],
-    "imagen": ["imagen", "valoracion imagen", "video ok"],
+    "imagen": ["imagen", "valoracion imagen", "video ok", "image", "picture"],
     "audio": ["audio", "valoracion audio", "audio ok", "valoracion sonido"],
     "notas": ["notas", "observaciones", "comentario", "comentarios", "notes"],
-    "dudoso": ["dudoso", "dudas", "duda", "revisar", "ilegible"],
+    "dudoso": ["dudoso", "dudas", "duda", "revisar", "ilegible", "uncertain", "unclear"],
 }
 _IGUAL_QUE_ARRIBA = {"↓", "⬇", "''", "\"", "〃", "”", "-", "—", "–", "id.", "id", "idem", "ídem", "ditto"}
 _SE_COPIAN = ("jornada", "fecha", "escena", "plano", "camara")
 _BUENA = {"buena", "bueno", "ok", "✓", "✔", "☑", "v", "si", "sí", "b", "good", "print", "circle", "vale", "bien"}
 _MALA = {"mala", "malo", "✗", "✘", "x", "no", "m", "ng", "bad", "mal", "nogood", "no good"}
-_DUDOSA = {"?", "¿?", "dudosa", "duda", "dudoso", "regular"}
+_DUDOSA = {"?", "¿?", "dudosa", "duda", "dudoso", "regular", "uncertain", "unsure", "maybe"}
 
 
 @dataclass
@@ -126,7 +127,7 @@ def _hojas_xlsx(ruta: Path) -> list[list[list[str]]]:
     try:
         libro = openpyxl.load_workbook(ruta, data_only=True)
     except (zipfile.BadZipFile, KeyError, ValueError, OSError) as error:
-        raise TablaIlegible(f"«{ruta.name}» no es un Excel válido: ábrelo y guárdalo como .xlsx o como CSV.") \
+        raise TablaIlegible(t("parte.excel-invalido", name=ruta.name)) \
             from error
     hojas = []
     try:
@@ -170,7 +171,7 @@ def _filas_crudas(ruta: Path) -> list[list[str]]:
     try:
         datos = ruta.read_bytes()
     except OSError as error:
-        raise TablaIlegible(f"No puedo leer «{ruta.name}»: {error.strerror or error}.") from error
+        raise TablaIlegible(t("parte.no-leido", name=ruta.name, valor=error.strerror or error)) from error
     return filas_de_texto(_decodificar(datos))
 
 
@@ -212,12 +213,12 @@ def guardar_texto_pegado(texto: str, carpeta: Path) -> Path:
     from asistente.salida import guardar_seguro, ruta_libre
     filas = [f for f in filas_de_texto(texto or "") if any(c.strip() for c in f)]
     if not filas:
-        raise TablaIlegible("No hay ninguna tabla en el texto pegado. Pega la respuesta de tu IA entera.")
+        raise TablaIlegible(t("parte.sin-tabla"))
     salida = io.StringIO()
     csv.writer(salida, delimiter=";", lineterminator="\r\n").writerows(filas)
     carpeta = Path(carpeta)
     carpeta.mkdir(parents=True, exist_ok=True)
-    ruta = ruta_libre(carpeta, "Parte pegado.csv")
+    ruta = ruta_libre(carpeta, t("parte.pegado"))
     guardar_seguro(ruta, ("﻿" + salida.getvalue()).encode("utf-8"))
     return ruta
 
@@ -250,8 +251,8 @@ def leer_tabla(ruta: Path) -> list[Fila]:
         if re.fullmatch(r"\d{1,2}:\d{2}:\d{2}", f.tc):
             f.tc += ":00"                     # Excel guarda el timecode como hora, sin fotogramas
         f.valoracion = normalizar_valoracion(f.valoracion)
-        f.imagen = normalizar_valoracion(f.imagen) or _marca_tras(f.notas, "v[ií]deo|imagen")
-        f.audio = normalizar_valoracion(f.audio) or _marca_tras(f.notas, "audio|sonido")
+        f.imagen = normalizar_valoracion(f.imagen) or _marca_tras(f.notas, "v[ií]deo|imagen|image|picture")
+        f.audio = normalizar_valoracion(f.audio) or _marca_tras(f.notas, "audio|sonido|sound")
         if not f.valoracion and (f.imagen or f.audio):
             f.valoracion = "mala" if "mala" in (f.imagen, f.audio) else (f.imagen or f.audio)
         filas.append(f)
@@ -264,23 +265,21 @@ def leer_tabla(ruta: Path) -> list[Fila]:
 def validar(filas: list[Fila]) -> list[Aviso]:
     """Avisos para que el montador revise antes de usar el parte. Graves: la fila no se puede usar."""
     if not filas:
-        return [Aviso(0, "La tabla está vacía.", True)]
+        return [Aviso(0, t("parte.tabla-vacia"), True)]
     if len(filas) == 1 and filas[0].numero == 0:
-        return [Aviso(0, "No reconozco ninguna columna. La primera fila debe tener los nombres de columna de "
-                         "la plantilla (escena, plano, toma, clip…).", True)]
+        return [Aviso(0, t("parte.cabecera-desconocida"), True)]
     avisos, vistas = [], {}
     for f in filas:
         if f.dudoso:
-            avisos.append(Aviso(f.numero, f"Dudoso: {f.dudoso}"))
+            avisos.append(Aviso(f.numero, t("parte.dudoso", dudoso=f.dudoso)))
         if not f.clip and not f.tc:
-            avisos.append(Aviso(f.numero, "No tiene ni clip ni timecode: no sé a qué clip corresponde.", True))
+            avisos.append(Aviso(f.numero, t("parte.sin-clip-ni-tc"), True))
         clave = (f.jornada, f.escena, f.plano, f.toma)
         if f.toma and clave in vistas:
-            avisos.append(Aviso(f.numero, f"Escena {f.escena or '?'}, plano {f.plano or '?'}, toma {f.toma} "
-                                          f"repetida (también en la fila {vistas[clave]})."))
+            avisos.append(Aviso(f.numero, t("parte.repetida", valor=f.escena or '?', valor2=f.plano or '?', toma=f.toma, valor3=vistas[clave])))
         vistas.setdefault(clave, f.numero)
         if not f.valoracion:
-            avisos.append(Aviso(f.numero, "Sin valoración (buena, mala o dudosa)."))
+            avisos.append(Aviso(f.numero, t("parte.sin-nota")))
     return avisos
 
 

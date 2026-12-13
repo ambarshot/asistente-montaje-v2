@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
+from asistente.idiomas import idioma_actual, t_en
 from asistente.nombres import nombre_seguro
 from asistente.rutas import carpeta_datos, ruta_recurso
 
@@ -17,12 +18,12 @@ registro = logging.getLogger(__name__)
 
 CLASES_PLANTILLA = ("video", "audio", "foto", "documento", "revisar")
 MARCADORES = ("{dia}", "{camara}", "{tarjeta}")
-RESERVADAS = ("xml", "informes", "_asistente")  # las pone la app, no la plantilla
+RESERVADAS = ("xml", "informes", "reports", "_asistente")  # las pone la app, no la plantilla
 PLANTILLA_POR_DEFECTO = "dia_camara"
 # La que se propone al elegir el tipo de trabajo (se puede cambiar).
 PLANTILLA_POR_TIPO = {"cortometraje": "ficcion", "reel": "reel", "videoclip": "videoclip",
                       "evento": "evento", "entrevista": "entrevista"}
-_VACIOS = {"{dia}": "Sin fecha", "{camara}": "Sin cámara", "{tarjeta}": "Sin tarjeta"}
+_VACIOS = {"{dia}": "plantillas.sin-fecha", "{camara}": "plantillas.sin-camara", "{tarjeta}": "plantillas.sin-tarjeta"}
 
 
 class PlantillaNoValida(Exception):
@@ -39,14 +40,16 @@ class Plantilla:
     destinos: dict[str, str]
     carpetas: list[str] = field(default_factory=list)
     de_serie: bool = False
+    idioma: str = "es"
 
     def carpeta_para(self, clase: str, dia: str, camara: str, tarjeta: str) -> PurePosixPath:
-        patron = self.destinos.get(clase) or self.destinos.get("revisar") or "Revisar"
+        patron = self.destinos.get(clase) or self.destinos.get("revisar") or t_en(self.idioma, "plantillas.revisar")
         valores = {"{dia}": dia, "{camara}": camara, "{tarjeta}": tarjeta}
         partes = []
         for parte in PurePosixPath(patron).parts:
             for marcador, valor in valores.items():
-                parte = parte.replace(marcador, valor or _VACIOS[marcador])
+                if marcador in parte:
+                    parte = parte.replace(marcador, valor or t_en(self.idioma, _VACIOS[marcador]))
             partes.append(nombre_seguro(parte))
         return PurePosixPath(*partes)
 
@@ -116,9 +119,10 @@ def validar(datos: dict) -> list[str]:
     return errores
 
 
-def plantilla_desde_dict(datos: dict, de_serie: bool) -> Plantilla:
+def plantilla_desde_dict(datos: dict, de_serie: bool, idioma: str = "es") -> Plantilla:
     return Plantilla(id=datos["id"], nombre=datos["nombre"].strip(), descripcion=datos.get("descripcion", ""),
-                     destinos=dict(datos["destinos"]), carpetas=list(datos.get("carpetas", [])), de_serie=de_serie)
+                     destinos=dict(datos["destinos"]), carpetas=list(datos.get("carpetas", [])),
+                     de_serie=de_serie, idioma=idioma)
 
 
 def _carpeta_usuario() -> Path:
@@ -127,12 +131,15 @@ def _carpeta_usuario() -> Path:
 
 def _leer(carpeta: Path, de_serie: bool) -> dict[str, Plantilla]:
     resultado = {}
+    idioma = idioma_actual()
     for ruta in sorted(carpeta.glob("*.json")) if carpeta.is_dir() else []:
         try:
             datos = json.loads(ruta.read_text(encoding="utf-8"))
+            if de_serie:
+                datos.update(datos.get("traducciones", {}).get(idioma, {}))
             if validar(datos) or set(datos["destinos"]) != set(CLASES_PLANTILLA):
                 raise ValueError(validar(datos) or "faltan clases")
-            p = plantilla_desde_dict(datos, de_serie)
+            p = plantilla_desde_dict(datos, de_serie, idioma)
             resultado[p.id] = p
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             registro.warning("Plantilla %s saltada: %s", ruta, error)  # una mal escrita no rompe la app

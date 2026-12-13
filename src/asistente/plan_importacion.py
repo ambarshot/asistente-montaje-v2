@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from asistente.idiomas import t
 from asistente import bd
 from asistente.copia import huella_archivo
-from asistente.camaras import CAMARA_DESCONOCIDA, ajustar_derivados, original_de
+from asistente.camaras import CAMARA_DESCONOCIDA, ajustar_derivados, nombre_camara, original_de
 from asistente.fechas import aviso_fecha, carpeta_del_dia, fechas_dudosas
 from asistente.fichas import FichaNoValida, camara_por_carpeta, ficha_a_dict, ficha_de_dict, ficha_desde_ffprobe
 from asistente.marcas import sony
@@ -104,12 +104,12 @@ def _leer_medio(ctx, fila: _Fila, ffprobe: Path, sony_xml: dict, modo: str = "co
     fila.ficha = ficha_a_dict(ficha)
 
 
-def _ajustar_camaras_y_fechas(ctx, filas: list[_Fila]) -> None:
+def _ajustar_camaras_y_fechas(ctx, filas: list[_Fila], idioma_carpetas: str | None = None) -> None:
     """Con todo leído: los derivados (C0363_stabilized.mp4) con la cámara de su original, y las fechas que no
     son de fiar (grabadora sin la fecha puesta) marcadas para que no creen una carpeta con ese día."""
     leidas = [f for f in filas if f.clase in ("video", "audio") and f.ficha and "camara" in f.ficha]
     fichas = [dataclasses.replace(ficha_de_dict(f.ficha), camara=f.camara) for f in leidas]
-    fichas, avisos = ajustar_derivados(fichas)
+    fichas, avisos = ajustar_derivados(fichas, idioma_carpetas)
     for aviso in avisos:
         ctx.incidencia(aviso)
     serie_de = {f.entrada.ruta.stem.lower(): f.serie for f in leidas if original_de(f.entrada.ruta.name) is None}
@@ -125,7 +125,7 @@ def _ajustar_camaras_y_fechas(ctx, filas: list[_Fila]) -> None:
             fila.ficha["fecha_dudosa"] = True
             sin_fecha.append((fila.entrada.relativa, ficha.fecha))
     if sin_fecha:
-        ctx.incidencia(aviso_fecha(sin_fecha))
+        ctx.incidencia(aviso_fecha(sin_fecha, idioma_carpetas))
 
 
 def _nombre_libre(carpeta: PurePosixPath, nombre: str, ocupado) -> tuple[str, str]:
@@ -220,7 +220,7 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
         xml = xml_de.get(fila.entrada.ruta)
         _leer_medio(ctx, fila, ffprobe, sony.leer_xml(xml) if xml else {}, modo)
 
-    _ajustar_camaras_y_fechas(ctx, filas)
+    _ajustar_camaras_y_fechas(ctx, filas, plantilla.idioma)
 
     # 2. Repetidos por contenido (solo al copiar): mismo tamaño → se compara la huella.
     huellas: dict[Path, str | None] = {}
@@ -281,7 +281,8 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
     # Carpeta de cámara en orden de rodaje: la cámara que graba antes se queda el nombre sin número.
     camaras = [f for f in filas if f.clase in ("video", "audio", "foto") and f.ficha]
     for fila in sorted(camaras, key=lambda f: (f.ficha["fecha"], str(f.entrada.ruta).lower())):
-        fila.camara = _carpeta_de_camara(con, fila.camara or "Sin cámara", fila.serie)
+        nombre = nombre_camara(fila.camara or "Sin cámara", plantilla.idioma)
+        fila.camara = _carpeta_de_camara(con, nombre, fila.serie)
         if "camara" in fila.ficha:   # el XML usa el mismo nombre que la carpeta (también sin copiar)
             fila.ficha["camara"] = fila.camara
 
@@ -300,7 +301,7 @@ def _analizar(ctx, con, proyecto, origenes, modo, copia, ffprobe) -> dict:
             continue
         if fila.clase in ("video", "audio", "foto"):
             fecha = datetime.fromisoformat(fila.ficha["fecha"])
-            dia = carpeta_del_dia(fecha, bool(fila.ficha.get("fecha_dudosa")))
+            dia = carpeta_del_dia(fecha, bool(fila.ficha.get("fecha_dudosa")), plantilla.idioma)
             carpeta = plantilla.carpeta_para(fila.clase, dia, fila.camara, e.tarjeta)
             nombre = e.ruta.name
         elif fila.clase == "revisar":
