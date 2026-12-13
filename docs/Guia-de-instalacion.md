@@ -1,4 +1,4 @@
-Asistente de montaje — cómo instalarlo y empezar
+Mise — cómo instalarlo y empezar
 ================================================
 
 Qué hace: copia el material de rodaje sin tocar el original, lo ordena, prepara lo que hace
@@ -21,12 +21,12 @@ Todo pasa en tu ordenador: no sube nada a internet.
 
 2. Instalar
 -----------
-1. Haz doble clic en «AsistenteMontaje-…-instalador.exe».
+1. Haz doble clic en «Mise-…-setup.exe».
 2. Si Windows dice «Windows protegió su PC»: pulsa «Más información» y luego «Ejecutar de
    todas formas». Sale porque el instalador no está firmado (la firma cuesta dinero cada
    año), no porque tenga nada malo.
 3. Sigue los pasos. No pide permisos de administrador: se instala solo para tu usuario.
-4. Al terminar, marca «Abrir Asistente de montaje».
+4. Al terminar, marca «Abrir Mise».
 5. Para cambiar el idioma de la app, abre «Acerca de», elige «Español» o «English» y pulsa
    «Aplicar idioma». Los proyectos mantienen los nombres de carpeta con los que nacieron.
 
@@ -35,7 +35,7 @@ Para actualizar: instala la versión nueva encima, sin desinstalar antes. Sustit
 instalación antigua con otro nombre interno, te pregunta si la quita; tus proyectos y tu
 material no se tocan.
 
-Para desinstalar: Configuración de Windows → Aplicaciones → Asistente de montaje → Desinstalar.
+Para desinstalar: Configuración de Windows → Aplicaciones → Mise → Desinstalar.
 Tus proyectos no se borran.
 
 
@@ -125,7 +125,7 @@ Si un sonido tiene una fecha imposible (grabadora sin la fecha puesta), va a la 
 8. Licencias
 ------------
 La app lleva ffmpeg y ffprobe (licencia GPL versión 3) como programas aparte. Sus licencias
-están en el menú Inicio, en «Asistente de montaje - licencias». El código fuente de ffmpeg y
+están en el menú Inicio, en «Mise - licencias». El código fuente de ffmpeg y
 de todas sus bibliotecas va en la carpeta «codigo-fuente-ffmpeg», junto al instalador. Si no
 te la han pasado, pídesela a quien te dio el instalador: se entrega gratis durante al menos
 tres años.

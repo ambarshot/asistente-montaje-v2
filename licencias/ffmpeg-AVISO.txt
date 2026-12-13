@@ -1,4 +1,4 @@
-ffmpeg y ffprobe incluidos en Asistente de montaje
+ffmpeg y ffprobe incluidos en Mise
 ==================================================
 
 Qué son: programas aparte (carpeta tools/ de la instalación). La app solo los ejecuta;

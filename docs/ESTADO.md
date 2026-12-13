@@ -1,14 +1,28 @@
 # Estado del proyecto
 
-_Última actualización: 2026-12-13 (app bilingüe 1.1.0, preparada en local)._
+_Última actualización: 2026-12-13 (Mise 1.1.0: nuevo nombre y app en español e inglés, publicada)._
+
+## Nuevo nombre: Mise (1.1.0)
+
+- La app se llama **Mise** (de *mise en place*). Repositorio: `ambarshot/mise-video` (GitHub redirige el
+  antiguo). Instalador `Mise-<versión>-setup.exe`, `Mise.exe`.
+- **No cambian** (para no perder nada al actualizar): la carpeta de datos `%APPDATA%\AsistenteMontajeV2`,
+  el AppId del instalador y el AppUserModelID `Ambarshot.AsistenteMontaje.2`. Al actualizar desde la 1.0,
+  el instalador quita el `AsistenteMontaje.exe` viejo y sus accesos directos.
+- Sin probar a mano: actualizar encima de una 1.0.1 instalada (accesos directos viejos fuera, uno nuevo «Mise»).
+- Las animaciones del README son de la 1.0 (cabecera con el nombre antiguo): regrabarlas con
+  `tests/grabar_demos.py` cuando haga falta.
 
 ## App en español e inglés (1.1.0)
+
+- Hecha por Codex con el plan `docs/superpowers/plans/2026-12-13-app-en-ingles.md`; revisión independiente
+  con 12 hallazgos, todos arreglados con test (`tests/test_revision_idiomas.py`).
 
 - «Acerca de» permite elegir idioma con el teclado. La app recuerda la elección. La primera vez usa el idioma de Windows, con inglés como alternativa si no está disponible.
 - Los proyectos nuevos usan el idioma elegido para sus carpetas. Los anteriores se abren con sus nombres originales. Los partes y las hojas de visionado se leen en ambos idiomas.
 - Interfaz, mensajes, informes, XML, plantillas de serie, transcripciones e instalador disponibles en los dos idiomas. [Guía en español](Guia-de-instalacion.md) y [guía en inglés](Installation-guide.md).
 - La revisión independiente comprobó la compatibilidad con plantillas previas y detectó problemas de lectura en rutas de red y tras cierres bruscos. Se corrigieron con pruebas de regresión. Las rutas de red se simulan en las pruebas.
-- Para regenerar el instalador con las herramientas guardadas, ejecuta `scripts\build.ps1 -SinInternet`. La publicación de la 1.1.0 queda pendiente de la revisión del autor.
+- Para regenerar el instalador con las herramientas guardadas, ejecuta `scripts\build.ps1 -SinInternet`.
 
 ## Publicación en GitHub (2026-12-13)
 Hecho: licencia GPL-3.0, README con 4 animaciones (`tests/grabar_demos.py` las vuelve a grabar),

@@ -1,6 +1,6 @@
-# Editing Assistant — installation guide
+# Mise — installation guide
 
-Editing Assistant takes footage from memory cards to your editor. It copies and verifies the files, organizes them, prepares proxies, syncs sound and creates sequences for Premiere Pro, DaVinci Resolve and Final Cut Pro. Media stays on your computer.
+Mise takes footage from memory cards to your editor. It copies and verifies the files, organizes them, prepares proxies, syncs sound and creates sequences for Premiere Pro, DaVinci Resolve and Final Cut Pro. Media stays on your computer.
 
 ## What you need
 
@@ -12,10 +12,10 @@ Editing Assistant takes footage from memory cards to your editor. It copies and 
 
 ## Install and choose a language
 
-1. Double-click `AsistenteMontaje-…-instalador.exe`.
+1. Double-click `Mise-…-setup.exe`.
 2. Choose **English** in the installer. If Windows SmartScreen shows **Windows protected your PC**, the installer is unsigned. For a copy you trust, choose **More info**, then **Run anyway**.
 3. Follow the installer. It installs for your Windows user and does not require administrator rights.
-4. Choose **Open Editing Assistant** at the end.
+4. Choose **Open Mise** at the end.
 5. To change the app language, open **About**, choose **English** or **Español**, and click **Apply language**. The first launch follows Windows when it is set to Spanish or English, with English as the fallback. Projects keep the folder names they had when created.
 
 To update, run the new installer over the current version. If it finds a separate older installation, it asks before removing it. To uninstall, use **Settings → Apps → Installed apps → Asistente de montaje → Uninstall**. Your projects and media stay on disk.
@@ -55,4 +55,4 @@ The **Sequences** bin contains **00_Stringouts** (all media, with by-day and by-
 
 ## Licenses
 
-The app runs ffmpeg and ffprobe separately under the GPL version 3. Their licenses are available in the Start menu under **Asistente de montaje - licenses**. The `codigo-fuente-ffmpeg` folder next to the installer contains the corresponding source for ffmpeg and its libraries. If you did not receive it, ask whoever gave you the installer. It is available for at least three years.
+The app runs ffmpeg and ffprobe separately under the GPL version 3. Their licenses are available in the Start menu under **Mise - licenses**. The `codigo-fuente-ffmpeg` folder next to the installer contains the corresponding source for ffmpeg and its libraries. If you did not receive it, ask whoever gave you the installer. It is available for at least three years.

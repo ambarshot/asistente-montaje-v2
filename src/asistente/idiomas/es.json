@@ -34,7 +34,7 @@
   "procesos.codigo": "ffmpeg terminó con código {codigo}",
   "ventana.falta-webview": "La app necesita Microsoft Edge WebView2, que no está en este equipo.\n\nInstálalo desde https://go.microsoft.com/fwlink/p/?LinkId=2124703 y vuelve a abrir la app.\n\nDetalle: {error}",
   "ventana.servidor-no-arranca": "La app no ha podido arrancar su parte interna.\n\nCiérrala y vuelve a abrirla. Si se repite, reinicia el equipo.\n\nDetalle en el registro: {registro}",
-  "carpetas.informes-propia": "Informes del asistente",
+  "carpetas.informes-propia": "Informes de Mise",
   "plantillas.ruta-absoluta": "{que}: tiene que ser una ruta dentro del proyecto, no una ruta absoluta.",
   "plantillas.ruta-fuera": "{que}: no puede usar «..» para salir del proyecto.",
   "plantillas.ruta-reservada": "{que}: «{carpeta}» la gestiona la app; usa otro nombre.",
@@ -86,9 +86,9 @@
   "plantillas.sin-camara": "Sin cámara",
   "plantillas.sin-tarjeta": "Sin tarjeta",
   "proyecto.tipo-no-valido": "Elige un tipo de trabajo de la lista.",
-  "proyecto.carpeta-existe": "Ya existe una carpeta con ese nombre y no es un proyecto del asistente. Elige otro nombre u otro sitio.",
+  "proyecto.carpeta-existe": "Ya existe una carpeta con ese nombre y no es un proyecto de Mise. Elige otro nombre u otro sitio.",
   "proyecto.no-creado": "No he podido crear la carpeta del proyecto. Comprueba que el disco está conectado y tienes permiso.",
-  "proyecto.no-es-proyecto": "Esta carpeta no es un proyecto del asistente. Elige la carpeta del proyecto (la que tiene dentro XML e Informes).",
+  "proyecto.no-es-proyecto": "Esta carpeta no es un proyecto de Mise. Elige la carpeta del proyecto (la que tiene dentro XML e Informes).",
   "web.partes.nota-origen-parte": " (la del parte)",
   "web.preparar.fotograma": "fotograma",
   "web.preparar.fotogramas": "fotogramas",
@@ -107,7 +107,7 @@
   "web.idioma.no-disponible": "Ese idioma no está disponible.",
   "web.idioma.no-guardado": "No he podido guardar el idioma. Vuelve a intentarlo.",
   "copia.verificando": "Verificando {n} archivos.",
-  "web.html.asistente-de-montaje": "Asistente de montaje",
+  "web.html.asistente-de-montaje": "Mise",
   "web.html.saltar-al-contenido": "Saltar al contenido",
   "web.html.acerca-de": "Acerca de",
   "web.html.ver-detalles": "Ver detalles",
@@ -976,5 +976,5 @@
   "plantillas.clase.documento": "documentos",
   "plantillas.clase.revisar": "archivos para revisar",
   "web.comun.cita": "«{texto}»",
-  "web.proyecto.informes-propia": "Informes del asistente"
+  "web.proyecto.informes-propia": "Informes de Mise"
 }

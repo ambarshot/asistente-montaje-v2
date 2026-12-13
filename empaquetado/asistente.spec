@@ -32,10 +32,10 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="AsistenteMontaje",
+    name="Mise",
     icon=str(RAIZ / "assets" / "logo.ico"),
     console=False,
     upx=False,
     disable_windowed_traceback=False,
 )
-coll = COLLECT(exe, a.binaries, a.datas, upx=False, name="AsistenteMontaje")
+coll = COLLECT(exe, a.binaries, a.datas, upx=False, name="Mise")

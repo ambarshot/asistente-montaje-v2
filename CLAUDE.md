@@ -1,4 +1,4 @@
-# Asistente de montaje v2 — reglas del proyecto
+# Mise (antes «Asistente de montaje v2») — reglas del proyecto
 
 App de escritorio para Windows que automatiza las tareas tediosas del montador de vídeo.
 Estado actual y siguiente paso: **docs/ESTADO.md** (léelo al empezar cada conversación).
@@ -57,5 +57,5 @@ Plan general (arquitectura y fases): **docs/PLAN.md**.
 
 ## Referencias
 - Versión anterior (SOLO LECTURA, no tocar): C:\dev\asistente-montaje
-- Repositorio: ambarshot/asistente-montaje-v2 (público, GPL-3.0)
+- Repositorio: ambarshot/mise-video (público, GPL-3.0)
 - Skills del proyecto: .claude/skills/

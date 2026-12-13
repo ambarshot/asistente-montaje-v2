@@ -1,4 +1,4 @@
-"""Comprobación de arranque sin ventana: `AsistenteMontaje.exe --comprobar salida.json`.
+"""Comprobación de arranque sin ventana: `Mise.exe --comprobar salida.json`.
 
 Sirve para probar la versión instalada de forma automática: arranca el servidor,
 pide la pantalla y la API, mira ffmpeg/ffprobe y escribe el resultado.

@@ -6,7 +6,7 @@ import uuid
 from ctypes import wintypes
 from pathlib import Path
 
-SUBCARPETA_SIN_PROYECTO = Path("Asistente de montaje") / "XML"
+SUBCARPETA_SIN_PROYECTO = Path("Mise") / "XML"
 _FOLDERID_DOCUMENTS = uuid.UUID("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}")
 
 
@@ -34,7 +34,7 @@ def carpeta_documentos() -> Path:
 
 
 def carpeta_xml(proyecto: Path | None = None) -> Path:
-    """Subcarpeta XML del proyecto; si aún no hay proyecto, Documentos\\Asistente de montaje\\XML."""
+    """Subcarpeta XML del proyecto; si aún no hay proyecto, Documentos\\Mise\\XML."""
     # Solo calcula la ruta: se crea al guardar, después de comprobar que no cae en el material.
     return Path(proyecto) / "XML" if proyecto else carpeta_documentos() / SUBCARPETA_SIN_PROYECTO
 

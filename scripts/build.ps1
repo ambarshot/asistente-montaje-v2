@@ -1,6 +1,6 @@
-﻿# Construye el instalador de Asistente de montaje en un paso.
+﻿# Construye el instalador de Mise en un paso.
 # Uso (desde la carpeta del proyecto):  powershell -ExecutionPolicy Bypass -File scripts\build.ps1
-# Resultado: dist\instalador\AsistenteMontaje-<versión>-instalador.exe
+# Resultado: dist\instalador\Mise-<versión>-setup.exe
 #            dist\instalador\codigo-fuente-ffmpeg\ (obligatorio repartirlo con la GPL)
 
 param([switch]$SinInternet)
@@ -37,7 +37,7 @@ Comprobar $LASTEXITCODE "licencias"
 Paso "4/7 PyInstaller (versión $Version)"
 & $Python -m PyInstaller --noconfirm --clean --log-level WARN --distpath dist --workpath build empaquetado\asistente.spec
 Comprobar $LASTEXITCODE "PyInstaller"
-$App = Join-Path $Raiz "dist\AsistenteMontaje"
+$App = Join-Path $Raiz "dist\Mise"
 Copy-Item -Recurse -Force tools (Join-Path $App "tools")
 Copy-Item -Recurse -Force licencias (Join-Path $App "licencias")
 
@@ -45,7 +45,7 @@ Paso "5/7 Comprobación de la app empaquetada (sin ventana)"
 $Informe = Join-Path $Raiz "build\comprobacion.json"
 Remove-Item $Informe -ErrorAction SilentlyContinue
 $env:ASISTENTE_DATOS = Join-Path $Raiz "build\datos-comprobacion"
-$p = Start-Process -FilePath (Join-Path $App "AsistenteMontaje.exe") -ArgumentList "--comprobar", "`"$Informe`"" -Wait -PassThru -WindowStyle Hidden
+$p = Start-Process -FilePath (Join-Path $App "Mise.exe") -ArgumentList "--comprobar", "`"$Informe`"" -Wait -PassThru -WindowStyle Hidden
 Remove-Item Env:\ASISTENTE_DATOS
 Get-Content $Informe -Encoding UTF8
 Comprobar $p.ExitCode "la comprobación del .exe"
@@ -81,7 +81,7 @@ Copy-Item -Force empaquetado\fuentes-gpl.json (Join-Path $Bibliotecas "lista.jso
 Copy-Item -Force docs\Guia-de-instalacion.md (Join-Path $Raiz "dist\instalador\Cómo instalar y usar.txt")
 Copy-Item -Force docs\Installation-guide.md (Join-Path $Raiz "dist\instalador\Installation guide.txt")
 
-$Instalador = Join-Path $Raiz "dist\instalador\AsistenteMontaje-$Version-instalador.exe"
+$Instalador = Join-Path $Raiz "dist\instalador\Mise-$Version-setup.exe"
 $mb = [math]::Round((Get-Item $Instalador).Length / 1MB, 1)
 Write-Host ""
 Write-Host "Listo: $Instalador ($mb MB)"

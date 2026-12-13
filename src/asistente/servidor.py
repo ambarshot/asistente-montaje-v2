@@ -46,7 +46,7 @@ from asistente.trabajos import ErrorParaUsuario, GestorTrabajos
 
 
 def _crear_xml(ctx, ruta):
-    # Sin proyecto todavía (Fase 3): plan B, Documentos\Asistente de montaje\XML.
+    # Sin proyecto todavía (Fase 3): plan B, Documentos\Mise\XML.
     return crear_xml(ctx, ruta, carpeta_xml())
 
 
@@ -136,7 +136,7 @@ def _plantilla_a_dict(p) -> dict:
 
 
 def crear_app(clave: str, gestor: GestorTrabajos) -> FastAPI:
-    app = FastAPI(title="Asistente de montaje", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Mise", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.gestor = gestor
     # Solo se acepta "127.0.0.1" como Host: frena el "DNS rebinding" (una web externa
     # que resuelva a 127.0.0.1 para leer la clave de la página).

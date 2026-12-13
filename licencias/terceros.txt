@@ -1,4 +1,4 @@
-Componentes de terceros incluidos en Asistente de montaje
+Componentes de terceros incluidos en Mise
 =========================================================
 
 Python 3.12.10 — Python Software Foundation License

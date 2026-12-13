@@ -1,11 +1,14 @@
-﻿; Instalador de Asistente de montaje (Inno Setup 6). Por usuario, sin administrador.
+﻿; Instalador de Mise, antes «Asistente de montaje» (Inno Setup 6). Por usuario, sin administrador.
 ; Uso: scripts\build.ps1 (compila con .herramientas\innosetup\ISCC.exe)
 
 #ifndef AppVersion
   #define AppVersion "1.1.0"
 #endif
-#define AppName "Asistente de montaje"
-#define AppExe "AsistenteMontaje.exe"
+#define AppName "Mise"
+#define AppExe "Mise.exe"
+; Nombres de la 1.0 (se quitan al actualizar y sirven para reconocer instalaciones antiguas)
+#define NombreViejo "Asistente de montaje"
+#define ExeViejo "AsistenteMontaje.exe"
 #define WebView2Id "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 [Setup]
@@ -22,7 +25,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist\instalador
-OutputBaseFilename=AsistenteMontaje-{#AppVersion}-instalador
+OutputBaseFilename=Mise-{#AppVersion}-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -42,8 +45,8 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 [CustomMessages]
 es.AccesoEscritorio=Crear un acceso directo en el escritorio
 en.AccesoEscritorio=Create a desktop shortcut
-es.AbrirApp=Abrir Asistente de montaje
-en.AbrirApp=Open Editing Assistant
+es.AbrirApp=Abrir Mise
+en.AbrirApp=Open Mise
 es.Licencias=licencias
 en.Licencias=licenses
 es.OtraInstalacion=Hay otra instalación del programa:
@@ -55,7 +58,7 @@ en.ConservarProyectos=Your projects and media will be kept.
 es.NoDesinstalada=No he podido desinstalar «%1». Quítala luego desde Configuración > Aplicaciones > Aplicaciones instaladas.
 en.NoDesinstalada=Could not uninstall “%1”. You can remove it later in Settings > Apps > Installed apps.
 es.FaltaWebView=La app necesita Microsoft Edge WebView2 y no lo encuentro en este equipo.
-en.FaltaWebView=Editing Assistant needs Microsoft Edge WebView2, which was not found on this computer.
+en.FaltaWebView=Mise needs Microsoft Edge WebView2, which was not found on this computer.
 es.DescargarWebView=¿Abro la página de Microsoft para descargarlo? Instálalo y luego abre la app.
 en.DescargarWebView=Open Microsoft's download page? Install WebView2 and then open the app.
 es.Desinstalada=La app se ha desinstalado. Tus ajustes y el registro se conservan en
@@ -69,9 +72,14 @@ Name: "escritorio"; Description: "{cm:AccesoEscritorio}"; Flags: unchecked
 [InstallDelete]
 ; Al actualizar, borrar las bibliotecas de la versión anterior para que no se mezclen.
 Type: filesandordirs; Name: "{app}\_internal"
+; De la 1.0 (con otro nombre): el .exe viejo y sus accesos directos.
+Type: files; Name: "{app}\{#ExeViejo}"
+Type: files; Name: "{autoprograms}\{#NombreViejo}.lnk"
+Type: files; Name: "{autoprograms}\{#NombreViejo} - *.lnk"
+Type: files; Name: "{autodesktop}\{#NombreViejo}.lnk"
 
 [Files]
-Source: "..\dist\AsistenteMontaje\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\dist\Mise\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "Ambarshot.AsistenteMontaje.2"
@@ -109,7 +117,8 @@ end;
 function EsDeEstaApp(Nombre: String): Boolean;
 begin
   Nombre := Lowercase(Nombre);
-  Result := (Pos('asistente de montaje', Nombre) = 1) or (Pos('asistentemontaje', Nombre) = 1);
+  Result := (Pos('asistente de montaje', Nombre) = 1) or (Pos('asistentemontaje', Nombre) = 1)
+    or (Pos('mise ', Nombre + ' ') = 1);
 end;
 
 // Una instalación antigua con otro AppId (de antes de fijarlo, o hecha a mano): se ofrece quitarla.
@@ -131,8 +140,8 @@ begin
       continue;
     RegQueryStringValue(Raiz, Clave, 'DisplayVersion', Version);
     RegQueryStringValue(Raiz, Clave, 'InstallLocation', Carpeta);
-    // Solo si de verdad es este programa (su .exe está ahí): «Asistente de montaje» es una frase corriente.
-    if not FileExists(AddBackslash(Carpeta) + '{#AppExe}') then
+    // Solo si de verdad es este programa (su .exe está ahí): «Asistente de montaje» y «Mise» son palabras corrientes.
+    if not FileExists(AddBackslash(Carpeta) + '{#AppExe}') and not FileExists(AddBackslash(Carpeta) + '{#ExeViejo}') then
       continue;
     Log('Otra instalación (' + NombreRaiz + '): ' + Nombre + ' ' + Version + ' en ' + Carpeta);
     if SuppressibleMsgBox(CustomMessage('OtraInstalacion') + #13#10#13#10 + Nombre + ' ' + Version + #13#10 +

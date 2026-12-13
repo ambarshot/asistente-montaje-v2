@@ -47,7 +47,7 @@ def descargar(url: str, destino: Path, sha256: str, *, sin_internet: bool = Fals
     destino.parent.mkdir(parents=True, exist_ok=True)
     parte = destino.with_name(destino.name + ".parte")
     print(f"Descargando {url}")
-    peticion = urllib.request.Request(url, headers={"User-Agent": "asistente-montaje-build"})
+    peticion = urllib.request.Request(url, headers={"User-Agent": "mise-build"})
     with urllib.request.urlopen(peticion, timeout=60) as respuesta, open(parte, "wb") as f:
         while bloque := respuesta.read(1 << 20):
             f.write(bloque)

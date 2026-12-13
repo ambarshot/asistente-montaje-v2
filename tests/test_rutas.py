@@ -32,7 +32,7 @@ def test_datos_por_defecto_en_appdata(monkeypatch, tmp_path):
 
 def test_raiz_app_congelada(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "AsistenteMontaje.exe"))
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "Mise.exe"))
     assert rutas.raiz_app() == tmp_path
 
 

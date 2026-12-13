@@ -350,4 +350,4 @@ def test_logo_en_la_cabecera(pagina):
     rellenos = pagina.evaluate("""() => ['.marca__fondo', '.marca__azul', '.marca__naranja'].map(
         s => getComputedStyle(document.querySelector(s)).fill)""")
     assert rellenos[0] != rellenos[1] != rellenos[2] and all(r not in ("none", "rgb(0, 0, 0)") for r in rellenos)
-    assert pagina.get_by_text("Asistente de montaje", exact=True).is_visible()
+    assert pagina.get_by_text("Mise", exact=True).is_visible()

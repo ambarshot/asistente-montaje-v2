@@ -3,7 +3,7 @@
 Es para quien no tiene cuenta de GitHub. Cómo crearlo:
 
 1. Entra en forms.google.com y pulsa «En blanco».
-2. Título: **Asistente de montaje — tu opinión**.
+2. Título: **Mise — tu opinión**.
    Descripción: *Gracias por probarla. Son 2 minutos. No adjuntes vídeos ni audio de tus rodajes.*
 3. Añade estas preguntas, en este orden:
 

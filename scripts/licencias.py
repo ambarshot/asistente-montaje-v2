@@ -98,7 +98,7 @@ def copiar_textos(destino: Path) -> None:
 
 def texto_terceros() -> str:
     lineas = [
-        "Componentes de terceros incluidos en Asistente de montaje",
+        "Componentes de terceros incluidos en Mise",
         "=========================================================",
         "",
         f"Python {sys.version.split()[0]} — Python Software Foundation License",
@@ -127,7 +127,7 @@ def texto_terceros() -> str:
 
 def texto_aviso_ffmpeg(datos: dict, sha_ffmpeg_exe: str) -> str:
     ff, fuente, scripts = datos["ffmpeg"], datos["ffmpeg_fuente"], datos["ffmpeg_scripts"]
-    return f"""ffmpeg y ffprobe incluidos en Asistente de montaje
+    return f"""ffmpeg y ffprobe incluidos en Mise
 ==================================================
 
 Qué son: programas aparte (carpeta tools/ de la instalación). La app solo los ejecuta;

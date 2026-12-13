@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="docs/imagenes/portada.jpg" alt="Asistente de montaje: from memory cards to your edit, copied, sorted and synced, originals untouched" width="100%">
+<img src="docs/imagenes/portada.jpg" alt="Mise: mise en place for video editors. From memory cards to your edit, copied, sorted and synced, originals untouched" width="100%">
+
+***Mise en place* para montadores de vídeo:** como un cocinero antes de cocinar, lo deja todo listo antes de montar.
 
 **Arrastras las tarjetas del rodaje y te devuelve el proyecto ordenado, sincronizado y listo para abrir en Premiere, DaVinci Resolve o Final Cut.**
 
@@ -8,7 +10,7 @@ Para Windows · Gratis y de código abierto · Todo en tu ordenador, sin subir n
 
 *A free, offline assistant for video editors on Windows. Version 1.1 and later support English and Spanish. Open About to change the language. Feedback in English is welcome.* [Installation guide](docs/Installation-guide.md)
 
-[**⬇ Descargar la beta**](https://github.com/ambarshot/asistente-montaje-v2/releases/latest) · [Cómo instalarla](docs/Guia-de-instalacion.md) · [Dar mi opinión](#cómo-dar-tu-opinión)
+[**⬇ Descargar la beta**](https://github.com/ambarshot/mise-video/releases/latest) · [Cómo instalarla](docs/Guia-de-instalacion.md) · [Dar mi opinión](#cómo-dar-tu-opinión)
 
 </div>
 
@@ -56,7 +58,7 @@ Está pensada para proyectos pequeños: reels, videoclips, eventos, entrevistas 
 
 ## Instalar
 
-1. Descarga `AsistenteMontaje-…-instalador.exe` de la [última versión](https://github.com/ambarshot/asistente-montaje-v2/releases/latest).
+1. Descarga `Mise-…-setup.exe` de la [última versión](https://github.com/ambarshot/mise-video/releases/latest).
 2. Ábrelo. Si Windows dice **«Windows protegió su PC»**, pulsa **«Más información»** y luego **«Ejecutar de todas formas»**. Sale porque el instalador no está firmado (la firma cuesta dinero cada año), no porque tenga nada malo.
 3. Sigue los pasos. No pide permisos de administrador.
 
@@ -75,9 +77,9 @@ Todo vale: un fallo, una pantalla que no se entiende, una función que te falta 
 
 | Si… | Usa |
 |---|---|
-| Algo va mal o se cuelga | [Abrir una incidencia «Algo va mal»](https://github.com/ambarshot/asistente-montaje-v2/issues/new?template=fallo.yml) |
-| Tienes una idea o cambiarías algo | [Abrir una «Idea o mejora»](https://github.com/ambarshot/asistente-montaje-v2/issues/new?template=idea.yml) |
-| Quieres preguntar o comentar cómo la usas | [Debates](https://github.com/ambarshot/asistente-montaje-v2/discussions) |
+| Algo va mal o se cuelga | [Abrir una incidencia «Algo va mal»](https://github.com/ambarshot/mise-video/issues/new?template=fallo.yml) |
+| Tienes una idea o cambiarías algo | [Abrir una «Idea o mejora»](https://github.com/ambarshot/mise-video/issues/new?template=idea.yml) |
+| Quieres preguntar o comentar cómo la usas | [Debates](https://github.com/ambarshot/mise-video/discussions) |
 | No tienes cuenta de GitHub | [El formulario de opinión](https://docs.google.com/forms/d/e/1FAIpQLSeipP3w3bXIguhocxrzyXbkyMjoii9i1dq--I78Nt3tHjSQ5A/viewform) (2 minutos, sin registrarte) |
 
 **No subas tus vídeos ni tu audio.** Si algo falla, adjunta el informe de la importación (carpeta «Informes» del proyecto). Con eso y tu explicación es suficiente.

@@ -13,7 +13,7 @@ def test_xml_en_el_proyecto(tmp_path):
 
 def test_sin_proyecto_va_a_documentos(tmp_path, monkeypatch):
     monkeypatch.setenv("ASISTENTE_SALIDA", str(tmp_path / "Documentos"))
-    assert salida.carpeta_xml() == tmp_path / "Documentos" / "Asistente de montaje" / "XML"
+    assert salida.carpeta_xml() == tmp_path / "Documentos" / "Mise" / "XML"
 
 
 def test_documentos_reales_de_windows(monkeypatch):

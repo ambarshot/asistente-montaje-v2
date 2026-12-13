@@ -18,7 +18,7 @@ from typing import Callable
 
 Avance = Callable[[int, int], None]   # (bytes bajados, bytes totales)
 BLOQUE = 1 << 20
-AGENTE = {"User-Agent": "AsistenteMontaje/2"}
+AGENTE = {"User-Agent": "Mise/2"}
 
 
 class ErrorDescarga(RuntimeError):

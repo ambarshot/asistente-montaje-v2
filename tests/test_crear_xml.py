@@ -104,7 +104,7 @@ def test_fotos_no_pasan_por_ffprobe(tmp_path, muestras):
 def test_no_crea_nada_si_el_destino_cae_en_el_material(tmp_path):
     from asistente.salida import carpeta_xml
     documentos = tmp_path / "documentos"
-    assert carpeta_xml() == documentos / "Asistente de montaje" / "XML"
+    assert carpeta_xml() == documentos / "Mise" / "XML"
     assert not documentos.exists()  # calcular la ruta no crea carpetas
     with pytest.raises(ErrorParaUsuario) as error:
         crear_xml(Ctx(), tmp_path, carpeta_xml())
